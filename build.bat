@@ -1,18 +1,22 @@
 @echo off
 setlocal
 
+:: Pin the console code page. CMake records "msvc_deps_prefix" (注意: 包含文件: ) using the
+:: encoding of the console it ran in; Ninja then matches cl's output byte-for-byte. If the
+:: build runs under UTF-8 (65001), the bytes differ, Ninja silently records #deps 0, and header
+:: changes stop triggering recompiles. Keep configure and build on the same code page (936).
+chcp 936 >nul
+
+:: Use the 64-bit VS command prompt when building with Ninja.
 set "PROJECT_ROOT=%~dp0"
 set "PROJECT_ROOT=%PROJECT_ROOT:~0,-1%"
 
-:: 询问使用哪种构建方式
-echo ========================================
-echo Choose build method:
-echo [1] Visual Studio (MSBuild) - For debugging in VS
-echo [2] Ninja (with compile_commands.json) - For clangd/IDE
-echo ========================================
-set /p "BUILD_METHOD=Enter 1 or 2: "
+:: Configuration: pass it as an argument for non-interactive builds
+:: ("Build.bat Debug" / "Build.bat Release"); otherwise ask.
+set "CONFIG=%~1"
+if /i "%CONFIG%"=="Debug" goto :config_ready
+if /i "%CONFIG%"=="Release" goto :config_ready
 
-:: 询问构建配置
 echo ========================================
 echo Choose build configuration:
 echo [1] Debug
@@ -26,89 +30,49 @@ if "%BUILD_CONFIG%"=="1" (
     set "CONFIG=Release"
 )
 
+:config_ready
 echo.
 echo Selected configuration: %CONFIG%
 
-if "%BUILD_METHOD%"=="2" goto :ninja_build
-goto :vs_build
-
-:ninja_build
-echo Using Ninja + CMake (for compile_commands.json)
-set "BUILD_DIR=%PROJECT_ROOT%\out\Ninja_%CONFIG%"
-
-if not exist "%BUILD_DIR%" mkdir "%BUILD_DIR%"
-cd /d "%BUILD_DIR%"
-
-echo Generating project files with Ninja...
-cmake "%PROJECT_ROOT%" -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
-if %errorlevel% neq 0 (
-    echo CMake failed!
-    pause
-    exit /b %errorlevel%
-)
-
-:: 复制 compile_commands.json 到 out 目录
-if exist "%BUILD_DIR%\compile_commands.json" (
-    copy /Y "%BUILD_DIR%\compile_commands.json" "%PROJECT_ROOT%\out\compile_commands.json"
-    echo compile_commands.json generated and copied to out directory!
+:: Ninja is a single-config generator, so the build type must be specified at configuration time.
+if /i "%CONFIG%"=="Debug" (
+    set "BUILD_TYPE=Debug"
+    set "CMAKE_BUILD_TYPE=-DCMAKE_BUILD_TYPE=Debug"
 ) else (
-    echo Warning: compile_commands.json not found!
+    set "BUILD_TYPE=Release"
+    set "CMAKE_BUILD_TYPE=-DCMAKE_BUILD_TYPE=Release"
 )
 
-echo Building project with Ninja (%CONFIG%)...
-cmake --build . --config %CONFIG%
-if %errorlevel% neq 0 (
-    echo Build failed!
-    pause
-    exit /b %errorlevel%
-)
+set "BUILD_DIR=%PROJECT_ROOT%\out\Ninja_%BUILD_TYPE%"
 
-echo Build completed successfully!
-echo compile_commands.json is at: %PROJECT_ROOT%\out\compile_commands.json
-pause
-exit /b 0
-
-:vs_build
-echo Using Visual Studio (for debugging in VS IDE)
-set "BUILD_DIR=%PROJECT_ROOT%\out\VS_%CONFIG%"
-
-set "VS_GENERATOR="
-set "SOLUTION_EXT="
-
-cmake --help | findstr "Visual Studio 18 2026" >nul
-if %errorlevel% equ 0 (
-    set "VS_GENERATOR=Visual Studio 18 2026"
-    set "SOLUTION_EXT=slnx"
-    echo Using Visual Studio 2026
-    goto :generate
-)
-
-cmake --help | findstr "Visual Studio 17 2022" >nul
-if %errorlevel% equ 0 (
-    set "VS_GENERATOR=Visual Studio 17 2022"
-    set "SOLUTION_EXT=sln"
-    echo Using Visual Studio 2022
-    goto :generate
-)
-
-echo No suitable VS found!
-pause
-exit /b 1
-
-:generate
 if not exist "%BUILD_DIR%" mkdir "%BUILD_DIR%"
 cd /d "%BUILD_DIR%"
 
-echo Generating project files...
-cmake "%PROJECT_ROOT%" -G "%VS_GENERATOR%" -A x64
+echo Generating project files with Ninja (%BUILD_TYPE%)...
+cmake "%PROJECT_ROOT%" -G Ninja %CMAKE_BUILD_TYPE% -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
 if %errorlevel% neq 0 (
     echo CMake failed!
     pause
     exit /b %errorlevel%
 )
 
-echo Building project (%CONFIG%)...
-cmake --build . --config %CONFIG%
+:: Copy compile_commands.json to the out directory for IDE tooling.
+if not exist "%BUILD_DIR%\compile_commands.json" (
+    echo Error: compile_commands.json was not generated!
+    pause
+    exit /b 1
+)
+
+copy /Y "%BUILD_DIR%\compile_commands.json" "%PROJECT_ROOT%\out\compile_commands.json"
+if errorlevel 1 (
+    echo Failed to copy compile_commands.json!
+    pause
+    exit /b 1
+)
+echo compile_commands.json generated and copied to the out directory.
+
+echo Building project with Ninja (%BUILD_TYPE%)...
+cmake --build .
 if %errorlevel% neq 0 (
     echo Build failed!
     pause
@@ -116,5 +80,7 @@ if %errorlevel% neq 0 (
 )
 
 echo Build completed successfully!
+echo Output directory: %PROJECT_ROOT%\Binary\%BUILD_TYPE%
+echo compile_commands.json: %PROJECT_ROOT%\out\compile_commands.json
 pause
 exit /b 0
