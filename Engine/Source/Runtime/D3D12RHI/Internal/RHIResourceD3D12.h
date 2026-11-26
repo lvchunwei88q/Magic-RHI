@@ -64,7 +64,11 @@ namespace RHI
         {
             if (GetHeapType() != BufferHeapType::Default){
                 void* pData = nullptr;
-                D3D12_RANGE readRange(0, 0);
+
+                // In DX12, the driver handles cache coherency automatically when you Map the resource.
+                // You just need to specify a non-empty readRange (size > 0) to tell the driver which part you intend to read.
+                D3D12_RANGE readRange(0, GetHeapType() == BufferHeapType::Readback
+                    ? static_cast<SIZE_T>(GetSize()) : 0);
                 HRESULT hr = m_pResource->Map(0, &readRange, &pData);
                 if (FAILED(hr))
                 {
@@ -84,6 +88,7 @@ namespace RHI
             {
                 D3D12_RANGE writeRange(0, 0);
                 m_pResource->Unmap(0, &writeRange);
+                return;
             }
 #if RHI_ENABLE_RESOURCE_INFO
             ThrowErrorMessage("Failed to unmap default buffer");

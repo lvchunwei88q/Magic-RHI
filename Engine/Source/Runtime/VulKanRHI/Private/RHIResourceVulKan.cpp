@@ -270,12 +270,28 @@ namespace RHI
     {
         if (GetHeapType() != BufferHeapType::Default)
         {
-            VkResult result = vkMapMemory(GetDevice(), m_Memory, 0, GetSize(), 0, &m_MappedData);
+            VkResult result = vkMapMemory(GetDevice(), m_Memory, 0, VK_WHOLE_SIZE, 0, &m_MappedData);
             if (result != VK_SUCCESS)
             {
                 m_MappedData = nullptr;
                 ThrowErrorMessage("BufferVulKan: Failed to map buffer memory");
                 return nullptr;
+            }
+            if (GetHeapType() == BufferHeapType::Readback)
+            {
+                VkMappedMemoryRange range{};
+                range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+                range.memory = m_Memory;
+                range.size = VK_WHOLE_SIZE;
+                
+                // If the CPU needs to read data written by the GPU, cache coherency must be ensured.
+                // In Vulkan, we must explicitly invalidate the CPU cache so it fetches the latest data from memory.
+                if (vkInvalidateMappedMemoryRanges(GetDevice(), 1, &range) != VK_SUCCESS)
+                {
+                    Unmap();
+                    ThrowErrorMessage("BufferVulKan: Failed to invalidate readback memory");
+                    return nullptr;
+                }
             }
             return m_MappedData;
         }
