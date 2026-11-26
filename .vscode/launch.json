@@ -22,7 +22,8 @@
             "options": [
                 "HelloTriangleTest.exe",
                 "TestSwapChain.exe",
-                "TestShaderCompile.exe"
+                "TestShaderCompile.exe",
+                "TestBufferCopy.exe",
             ]
         }
     ]
