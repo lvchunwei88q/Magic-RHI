@@ -2,7 +2,7 @@
 
 echo "========================="
 echo "Choose build method:"
-echo "[1] Ninja (with compile_commands.json)"
+echo "Ninja (with compile_commands.json)"
 echo "========================="
 read -p "Enter 1: " BUILD_METHOD
 
