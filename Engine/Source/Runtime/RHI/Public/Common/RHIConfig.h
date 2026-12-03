@@ -48,10 +48,10 @@
 #endif
 
 // Enable resource debug info
-#ifndef RHI_ENABLE_DEBUG_INFO 
-    #ifdef _DEBUG
-        #define RHI_ENABLE_DEBUG_INFO 1   // Debug: Run
+#ifndef RHI_ENABLE_DEBUG_INFO
+    #if defined(_DEBUG) || !defined(NDEBUG)
+        #define RHI_ENABLE_DEBUG_INFO 1
     #else
-        #define RHI_ENABLE_DEBUG_INFO 0   // Release: Close
+        #define RHI_ENABLE_DEBUG_INFO 0
     #endif
 #endif
