@@ -167,7 +167,8 @@ struct InputElementDesc
 	uint32_t AlignedByteOffset              = UINT_INITIAL_VALUE;           // Aligned Byte Offset（use APPDEND_ALIGNED_ELEMENT to calculate）
 	InputClassification InputSlotClass;                                     // Input Classification
 	uint32_t InstanceDataStepRate           = UINT_INITIAL_VALUE;           // Instance Data Step Rate
-	// Auxiliary Constants
+	// Tell the image API to automatically calculate the current data next to the next data, but this constant's 'alignment' behavior might vary slightly across different graphics APIs.
+    // In Direct3D, it usually takes packing/alignment requirements into account (for example, some hardware requires 4-byte alignment).
 	static constexpr uint32_t APPEND_ALIGNED_ELEMENT = 0xFFFFFFFF;
 };
 

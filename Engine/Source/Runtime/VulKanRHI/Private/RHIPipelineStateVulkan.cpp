@@ -1,12 +1,150 @@
 #include "RHIPipelineStateVulkan.h"
 #include "RHIRootSignatureVulKan.h"
 #include "RHIVulKan.h"
+#include "RHIFormatVulkan.h"
+
+#include <Common/Checker.h>
+
+#include <map>
+#include <string>
 
 namespace RHI
 {
     namespace
     {
+        /**
+        * @brief Convert D3D-style input layouts to Vulkan binding/attribute descriptions.
+        *
+        * - Each different InputSlot corresponds to a VkVertexInputBindingDescription.
+        * - The stride is the maximum (offset + element size) seen in that slot.
+        * - InputElementDesc::APPEND_ALIGNED_ELEMENT accumulates in each slot, starting from 0.
+        * - Vertex data maps to VK_VERTEX_INPUT_RATE_VERTEX, instance data maps to VK_VERTEX_INPUT_RATE_INSTANCE, using InstanceDataStepRate as the divisor.
+        * - Attribute locations follow the order of declaration in the array. DXC assigns SPIR-V input locations in the order of shader declarations, so the caller must list elements in the same order as the vertex shader input signature.
+        */
+        bool BuildVertexInputState(const GraphicsPipelineStateDesc& desc, VertexInputState& outState)
+        {
+            outState.Clear();
 
+            if (desc.NumInputElements == 0)
+            {
+                outState.RefreshCreateInfo();
+                return true;
+            }
+
+            if (desc.pInputElementDesc == nullptr)
+            {
+                ThrowErrorMessage("RHIPipelineStateVulkan: NumInputElements is non-zero but pInputElementDesc is null");
+                return false;
+            }
+
+            struct SlotState
+            {
+                uint32_t            RunningOffset = 0;   // Offset used by APPEND_ALIGNED_ELEMENT
+                uint32_t            Stride        = 0;   // Largest extent seen in this slot
+                uint32_t            StepRate      = 0;
+                InputClassification Classification = InputClassification::PerVertexData;
+                bool                bHasClassification = false;
+            };
+
+            std::map<uint32_t, SlotState> slots;
+            outState.Attributes.reserve(desc.NumInputElements);
+
+            for (uint32_t i = 0; i < desc.NumInputElements; ++i)
+            {
+                const InputElementDesc& element = desc.pInputElementDesc[i];
+
+                if (element.SemanticName == nullptr || element.SemanticName[0] == '\0')
+                {
+                    ThrowErrorMessage("RHIPipelineStateVulkan: input element " + std::to_string(i)
+                        + " has an empty semantic name");
+                    return false;
+                }
+
+                const VkFormat format = ToVkFormat(element.Format);
+                if (format == VK_FORMAT_UNDEFINED)
+                {
+                    ThrowErrorMessage("RHIPipelineStateVulkan: input element '" + std::string(element.SemanticName)
+                        + "' uses a format with no Vulkan equivalent");
+                    return false;
+                }
+
+                // Vertex inputs always describe individual components, so block-compressed
+                // formats (which report 0 bytes per pixel) are rejected here.
+                const uint32_t elementSize = GetTextureFormatBytesPerPixel(element.Format);
+                if (elementSize == 0)
+                {
+                    ThrowErrorMessage("RHIPipelineStateVulkan: input element '" + std::string(element.SemanticName)
+                        + "' uses a format that cannot be used as vertex input");
+                    return false;
+                }
+
+                SlotState& slot = slots[element.InputSlot];
+
+                // Classification must be consistent inside a slot; D3D12 has the same rule.
+                InputClassification classification = element.InputSlotClass;
+                if (classification != InputClassification::PerVertexData &&
+                    classification != InputClassification::PerInstanceData)
+                {
+                    // InputElementDesc::InputSlotClass Any matching read mode
+                    ThrowErrorMessage("RHIPipelineStateVulkan: input element '" + std::string(element.SemanticName)
+                        + "' uses an invalid InputSlotClass");
+                    return false;
+                }
+
+                if (slot.bHasClassification && slot.Classification != classification)
+                {
+                    ThrowErrorMessage("RHIPipelineStateVulkan: input slot " + std::to_string(element.InputSlot)
+                        + " mixes per-vertex and per-instance elements");
+                    return false;
+                }
+                // Update the slot classification and mark that we've seen a classification for this slot.
+                slot.Classification = classification;
+                slot.bHasClassification = true;
+
+                if (classification == InputClassification::PerInstanceData)
+                {
+                    if (slot.StepRate != 0 && slot.StepRate != element.InstanceDataStepRate)
+                    {
+                        ThrowErrorMessage("RHIPipelineStateVulkan: input slot " + std::to_string(element.InputSlot)
+                            + " uses inconsistent InstanceDataStepRate values");
+                        return false;
+                    }
+                    // Update the slot's step rate to match the element's step rate. Vulkan uses this value to determine how often to advance to the next instance data.
+                    slot.StepRate = element.InstanceDataStepRate;
+                }
+
+                const uint32_t offset = (element.AlignedByteOffset == InputElementDesc::APPEND_ALIGNED_ELEMENT)
+                    ? slot.RunningOffset
+                    : element.AlignedByteOffset;
+
+                // Update the running offset for APPEND_ALIGNED_ELEMENT, and update the stride if this element extends past the previous end of the slot.
+                slot.RunningOffset = offset + elementSize;
+                if (slot.RunningOffset > slot.Stride)
+                    slot.Stride = slot.RunningOffset;
+
+                VkVertexInputAttributeDescription attribute{};
+                attribute.location = i;                       // Declaration order == SPIR-V location
+                attribute.binding  = element.InputSlot;       // Binding index mirrors the D3D input slot
+                attribute.format   = format;
+                attribute.offset   = offset;
+                outState.Attributes.push_back(attribute);
+            }
+
+            outState.Bindings.reserve(slots.size());
+            for (const auto& [slotIndex, slot] : slots)
+            {
+                VkVertexInputBindingDescription binding{};
+                binding.binding   = slotIndex;
+                binding.stride    = slot.Stride;
+                binding.inputRate = (slot.Classification == InputClassification::PerInstanceData)
+                    ? VK_VERTEX_INPUT_RATE_INSTANCE
+                    : VK_VERTEX_INPUT_RATE_VERTEX;
+                outState.Bindings.push_back(binding);
+            }
+
+            outState.RefreshCreateInfo();
+            return true;
+        }
     }
 
     RHIPipelineStateVulkan::RHIPipelineStateVulkan()
@@ -153,6 +291,14 @@ namespace RHI
             shaderStages.push_back(dsStageInfo);
         }
 
+        // Translate the input layout into VkVertexInputBindingDescription / VkVertexInputAttributeDescription.
+        // The graphics pipeline itself is not created yet, but the layout is validated here so an
+        // invalid declaration fails early instead of producing a mismatched vertex shader at draw time.
+        if (!BuildVertexInputState(desc, m_VertexInputState))
+        {
+            return false;
+        }
+
         Type = PipelineStateType::Graphics;
         m_Device = VKDevice;
         return false;
@@ -247,7 +393,8 @@ namespace RHI
             m_Pipeline = VK_NULL_HANDLE;
         }
         m_Device = nullptr;
-        
+        m_VertexInputState.Clear();
+
         Type = PipelineStateType::Unknown;
     }
 
