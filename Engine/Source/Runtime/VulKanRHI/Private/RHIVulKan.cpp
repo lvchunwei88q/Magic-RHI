@@ -1,5 +1,6 @@
 #include <Common/Checker.h>
 #include <Common/RHIFeatureLevel.h>
+#include "CheckExtensionsAreSupportedVulKan.h"
 #include "RHICommandListVulKan.h"
 #include "RHIVulKan.h"
 #include <IO.h>
@@ -19,11 +20,37 @@ namespace RHI
         VkPhysicalDeviceFeatures2 GetPhysicalDeviceFeatures() {
             return features2;
         }
+
+        /**
+         * @brief Re-point the pNext chain at this object's own members.
+         *
+         * This struct is returned by value and then copied again in CreateLogicalDevice, so
+         * features2.pNext would otherwise keep pointing at the stack frame that built the
+         * chain. Call this on the object that is actually passed to vkCreateDevice.
+         */
+        void RebindChain() {
+            features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+            features2.pNext = &float16Int8Features;
+
+            float16Int8Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES;
+            float16Int8Features.pNext = &timelineFeatures;
+
+            timelineFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES;
+            timelineFeatures.pNext = &dynamicRenderingFeatures;
+
+            dynamicRenderingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR;
+            dynamicRenderingFeatures.pNext =  &extendedDynamicStateFeatures;
+
+            extendedDynamicStateFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
+            extendedDynamicStateFeatures.pNext = nullptr;
+        }
+
         VkPhysicalDeviceFeatures2 features2{};
         VkPhysicalDeviceShaderFloat16Int8Features float16Int8Features{};
         VkPhysicalDeviceTimelineSemaphoreFeatures timelineFeatures{};
         VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingFeatures{};
-        // You can add other extensions
+        VkPhysicalDeviceExtendedDynamicStateFeaturesEXT extendedDynamicStateFeatures{};
+        // You can add other extensions...
     };
 
     struct LocalVulkanPhysicalDeviceInfo
@@ -204,46 +231,12 @@ namespace RHI
 
             features.dynamicRenderingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR;
             features.dynamicRenderingFeatures.dynamicRendering = VK_TRUE;
-            features.timelineFeatures.pNext = &features.dynamicRenderingFeatures;
-            
+            features.dynamicRenderingFeatures.pNext = &features.extendedDynamicStateFeatures;
+
+            features.extendedDynamicStateFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
+            features.extendedDynamicStateFeatures.extendedDynamicState = VK_TRUE;
+
             return features;
-        }
-
-        bool SupportsDynamicRendering(VkPhysicalDevice physicalDevice)
-        {
-            uint32_t extensionCount = 0;
-            if (vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr) != VK_SUCCESS)
-            {
-                return false;
-            }
-
-            std::vector<VkExtensionProperties> extensions(extensionCount);
-            if (vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, extensions.data()) != VK_SUCCESS)
-            {
-                return false;
-            }
-
-            const bool hasDynamicRenderingExtension = std::any_of(
-                extensions.begin(),
-                extensions.end(),
-                [](const VkExtensionProperties& extension)
-                {
-                    return strcmp(extension.extensionName, VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME) == 0;
-                });
-            if (!hasDynamicRenderingExtension)
-            {
-                return false;
-            }
-
-            VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingFeatures{};
-            dynamicRenderingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR;
-
-            VkPhysicalDeviceFeatures2 features{};
-            features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-            features.pNext = &dynamicRenderingFeatures;
-            vkGetPhysicalDeviceFeatures2(physicalDevice, &features);
-
-            return dynamicRenderingFeatures.dynamicRendering == VK_TRUE;
         }
 
         bool IsPhysicalDeviceSuitable(VkPhysicalDevice physicalDevice, uint32_t& graphicsFamily, uint32_t& computeFamily, uint32_t& transferFamily)
@@ -589,7 +582,7 @@ namespace RHI
         for (VkPhysicalDevice device : devices)
         {
             // Check if the device supports dynamic rendering, which is required for this application
-            if (!SupportsDynamicRendering(device))
+            if (!SupportsDynamicRendering(device) && !SupportsExtendedDynamicState(device))
             {
                 continue;
             }
@@ -629,7 +622,7 @@ namespace RHI
         // IF no suitable GPU found, throw error
         if (candidates.empty())
         {
-            ThrowErrorMessage("No suitable GPU with VK_KHR_dynamic_rendering support found");
+            ThrowErrorMessage("No suitable GPU with VK_KHR_dynamic_rendering or VK_EXT_extended_dynamic_state support found");
             return false;
         }
         
@@ -711,6 +704,10 @@ namespace RHI
 
         // Get required features
         LocalVkPhysicalDeviceFeatures deviceFeatures = GetVkPhysicalDeviceFeatures();
+        // The struct was copied out of GetVkPhysicalDeviceFeatures(), so re-point pNext at
+        // this copy's members before handing it to vkCreateDevice.
+        deviceFeatures.RebindChain();
+
 		VkPhysicalDeviceFeatures2 features2 = deviceFeatures.GetPhysicalDeviceFeatures();
 
         // Set device extensions
@@ -718,7 +715,8 @@ namespace RHI
             // Swapchain extension (must) 
             VK_KHR_SWAPCHAIN_EXTENSION_NAME,
             VK_KHR_SWAPCHAIN_MUTABLE_FORMAT_EXTENSION_NAME,
-            VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME
+            VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME,
+            VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME
         };
 
         VkDeviceCreateInfo createInfo = {};
@@ -922,6 +920,20 @@ namespace RHI
             m_Device = VK_NULL_HANDLE;
         }
 
+        // The function pointers belong to the destroyed VkDevice.
+        pfnCmdBeginRenderingKHR         = nullptr;
+        pfnCmdEndRenderingKHR           = nullptr;
+        pfnCmdSetPrimitiveTopologyEXT   = nullptr;
+        pfnCmdSetCullModeEXT            = nullptr;
+        pfnCmdSetFrontFaceEXT           = nullptr;
+        pfnCmdSetDepthTestEnableEXT     = nullptr;
+        pfnCmdSetDepthWriteEnableEXT    = nullptr;
+        pfnCmdSetDepthCompareOpEXT      = nullptr;
+        pfnCmdSetStencilTestEnableEXT   = nullptr;
+        pfnCmdSetStencilOpEXT           = nullptr;
+        pfnCmdSetViewportWithCountEXT   = nullptr;
+        pfnCmdSetScissorWithCountEXT    = nullptr;
+
         if (m_DebugUtilsMessenger)
         {
             DestroyDebugUtilsMessengerEXT(m_Instance, m_DebugUtilsMessenger, nullptr);
@@ -992,13 +1004,33 @@ namespace RHI
 
     void DeviceVulKan::GetVkExtensionFunctionPointer() 
     {
-        pfnCmdBeginRenderingKHR = (PFN_vkCmdBeginRenderingKHR)vkGetDeviceProcAddr (m_Device, "vkCmdBeginRenderingKHR");
-        if (!pfnCmdBeginRenderingKHR) {
+#define LOAD_EXT_DYNAMIC_STATE_FN(member, vkName)                                          \
+    do {                                                                                    \
+        member = (PFN_##vkName)vkGetDeviceProcAddr(m_Device, #vkName);                       \
+    } while (0)
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdBeginRenderingKHR,  vkCmdBeginRenderingKHR);
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdEndRenderingKHR,    vkCmdEndRenderingKHR);
+        if (!pfnCmdBeginRenderingKHR || !pfnCmdEndRenderingKHR) {
             ThrowErrorMessage("failed to load dynamic rendering function pointers!");
         }
-        pfnCmdEndRenderingKHR = (PFN_vkCmdEndRenderingKHR)vkGetDeviceProcAddr (m_Device, "vkCmdEndRenderingKHR");
-        if (!pfnCmdEndRenderingKHR) {
-            ThrowErrorMessage("failed to load dynamic rendering function pointers!");
+
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdSetPrimitiveTopologyEXT, vkCmdSetPrimitiveTopologyEXT);
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdSetCullModeEXT,          vkCmdSetCullModeEXT);
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdSetFrontFaceEXT,         vkCmdSetFrontFaceEXT);
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdSetDepthTestEnableEXT,   vkCmdSetDepthTestEnableEXT);
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdSetDepthWriteEnableEXT,  vkCmdSetDepthWriteEnableEXT);
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdSetDepthCompareOpEXT,    vkCmdSetDepthCompareOpEXT);
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdSetStencilTestEnableEXT, vkCmdSetStencilTestEnableEXT);
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdSetStencilOpEXT,         vkCmdSetStencilOpEXT);
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdSetViewportWithCountEXT, vkCmdSetViewportWithCountEXT);
+        LOAD_EXT_DYNAMIC_STATE_FN(pfnCmdSetScissorWithCountEXT,  vkCmdSetScissorWithCountEXT);
+        if(!pfnCmdSetPrimitiveTopologyEXT || !pfnCmdSetCullModeEXT || !pfnCmdSetFrontFaceEXT ||
+           !pfnCmdSetDepthTestEnableEXT || !pfnCmdSetDepthWriteEnableEXT || !pfnCmdSetDepthCompareOpEXT ||
+           !pfnCmdSetStencilTestEnableEXT || !pfnCmdSetStencilOpEXT || !pfnCmdSetViewportWithCountEXT ||
+           !pfnCmdSetScissorWithCountEXT) {
+            ThrowErrorMessage("failed to load extended dynamic state function pointers!");
         }
+
+#undef LOAD_EXT_DYNAMIC_STATE_FN
     }
 }

@@ -108,15 +108,20 @@ namespace RHI
         uint32_t GetComputeQueueFamilyIndex() const { return m_ComputeQueueFamilyIndex; }
         uint32_t GetCopyQueueFamilyIndex() const { return m_CopyQueueFamilyIndex; }
 
-        [[nodiscard]] PFN_vkCmdBeginRenderingKHR vkCmdBeginRenderingKHR() const noexcept
-        {
-            return pfnCmdBeginRenderingKHR;
-        }
+        // VK_EXT_extended_dynamic_state entry points. All are nullptr when the extension is absent.
+        [[nodiscard]] PFN_vkCmdBeginRenderingKHR vkCmdBeginRenderingKHR() const noexcept{ return pfnCmdBeginRenderingKHR; }
+        [[nodiscard]] PFN_vkCmdEndRenderingKHR vkCmdEndRenderingKHR() const noexcept    { return pfnCmdEndRenderingKHR; }
 
-        [[nodiscard]] PFN_vkCmdEndRenderingKHR vkCmdEndRenderingKHR() const noexcept
-        {
-            return pfnCmdEndRenderingKHR;
-        }
+        [[nodiscard]] PFN_vkCmdSetPrimitiveTopologyEXT  vkCmdSetPrimitiveTopologyEXT()  const noexcept { return pfnCmdSetPrimitiveTopologyEXT; }
+        [[nodiscard]] PFN_vkCmdSetCullModeEXT           vkCmdSetCullModeEXT()           const noexcept { return pfnCmdSetCullModeEXT; }
+        [[nodiscard]] PFN_vkCmdSetFrontFaceEXT          vkCmdSetFrontFaceEXT()          const noexcept { return pfnCmdSetFrontFaceEXT; }
+        [[nodiscard]] PFN_vkCmdSetDepthTestEnableEXT    vkCmdSetDepthTestEnableEXT()    const noexcept { return pfnCmdSetDepthTestEnableEXT; }
+        [[nodiscard]] PFN_vkCmdSetDepthWriteEnableEXT   vkCmdSetDepthWriteEnableEXT()   const noexcept { return pfnCmdSetDepthWriteEnableEXT; }
+        [[nodiscard]] PFN_vkCmdSetDepthCompareOpEXT     vkCmdSetDepthCompareOpEXT()     const noexcept { return pfnCmdSetDepthCompareOpEXT; }
+        [[nodiscard]] PFN_vkCmdSetStencilTestEnableEXT  vkCmdSetStencilTestEnableEXT()  const noexcept { return pfnCmdSetStencilTestEnableEXT; }
+        [[nodiscard]] PFN_vkCmdSetStencilOpEXT          vkCmdSetStencilOpEXT()          const noexcept { return pfnCmdSetStencilOpEXT; }
+        [[nodiscard]] PFN_vkCmdSetViewportWithCountEXT  vkCmdSetViewportWithCountEXT()  const noexcept { return pfnCmdSetViewportWithCountEXT; }
+        [[nodiscard]] PFN_vkCmdSetScissorWithCountEXT   vkCmdSetScissorWithCountEXT()   const noexcept { return pfnCmdSetScissorWithCountEXT; }
     private:
         bool CreateInstance();
         void SetupDebugMessenger();
@@ -155,6 +160,18 @@ namespace RHI
         // Dynamic rendering is required; on the Vulkan 1.2 path it is provided by VK_KHR_dynamic_rendering.
         PFN_vkCmdBeginRenderingKHR pfnCmdBeginRenderingKHR = nullptr;
         PFN_vkCmdEndRenderingKHR pfnCmdEndRenderingKHR = nullptr;
+
+        // VK_EXT_extended_dynamic_state: It’s optional in Vulkan 1.2, but it’s required for RHI.
+        PFN_vkCmdSetPrimitiveTopologyEXT pfnCmdSetPrimitiveTopologyEXT = nullptr;
+        PFN_vkCmdSetCullModeEXT          pfnCmdSetCullModeEXT = nullptr;
+        PFN_vkCmdSetFrontFaceEXT         pfnCmdSetFrontFaceEXT = nullptr;
+        PFN_vkCmdSetDepthTestEnableEXT   pfnCmdSetDepthTestEnableEXT = nullptr;
+        PFN_vkCmdSetDepthWriteEnableEXT  pfnCmdSetDepthWriteEnableEXT = nullptr;
+        PFN_vkCmdSetDepthCompareOpEXT    pfnCmdSetDepthCompareOpEXT = nullptr;
+        PFN_vkCmdSetStencilTestEnableEXT pfnCmdSetStencilTestEnableEXT = nullptr;
+        PFN_vkCmdSetStencilOpEXT         pfnCmdSetStencilOpEXT = nullptr;
+        PFN_vkCmdSetViewportWithCountEXT pfnCmdSetViewportWithCountEXT = nullptr;
+        PFN_vkCmdSetScissorWithCountEXT  pfnCmdSetScissorWithCountEXT = nullptr;
     };
 
     class VULKANRHI_API SwapChainVulKan : public SwapChain
