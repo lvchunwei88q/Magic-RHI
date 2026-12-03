@@ -36,7 +36,7 @@ After cloning, make sure LFS-managed dependencies have been downloaded and are n
 git lfs pull
 ```
 
-The ThirdParty directory in the repository contains dependencies such as DirectX Shader Compiler and SPIRV-Cross. The Vulkan SDK must be installed separately by the user. To update an existing checkout, you can run `update.bat`; it executes `git pull` and `git lfs pull`. Resolve any local uncommitted changes before updating.
+The ThirdParty directory in the repository contains dependencies such as DirectX Shader Compiler and SPIRV-Cross. The Vulkan SDK must be installed separately by the user. To update an existing checkout, run `git pull` followed by `git lfs pull`. Resolve any local uncommitted changes before updating.
 
 ## Building
 

@@ -36,7 +36,7 @@ cd Magic-RHI
 git lfs pull
 ```
 
-仓库内的 ThirdParty 目录包含 DirectX Shader Compiler 和 SPIRV-Cross 等依赖；Vulkan SDK 需由用户自行安装。更新已有源码时可运行 `update.bat`；该脚本会执行 `git pull` 和 `git lfs pull`。更新前请先处理本地未提交的修改。
+仓库内的 ThirdParty 目录包含 DirectX Shader Compiler 和 SPIRV-Cross 等依赖；Vulkan SDK 需由用户自行安装。更新已有源码时请依次执行 `git pull` 和 `git lfs pull`。更新前请先处理本地未提交的修改。
 
 ## 构建
 
