@@ -344,12 +344,12 @@ namespace RHI
         // pInputAssemblyState is mandatory for graphics pipelines. Topology is declared dynamic
         // through VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY_EXT and overridden per draw by
         // IASetPrimitiveTopology, but the value stored here must still be a legal topology.
-        VkPipelineInputAssemblyStateCreateInfo m_InputAssemblyState = {};
-        m_InputAssemblyState.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-        m_InputAssemblyState.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+        VkPipelineInputAssemblyStateCreateInfo InputAssemblyState = {};
+        InputAssemblyState.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+        InputAssemblyState.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
         // Primitive restart is not covered by VK_EXT_extended_dynamic_state (making it dynamic
         // requires extended_dynamic_state2), so it stays baked into the pipeline.
-        m_InputAssemblyState.primitiveRestartEnable = VK_FALSE;
+        InputAssemblyState.primitiveRestartEnable = VK_FALSE;
 
         // ---- Dynamic states ----
         
@@ -408,9 +408,135 @@ namespace RHI
         renderingInfo.depthAttachmentFormat   = depthFormat;
         renderingInfo.stencilAttachmentFormat = stencilFormat;
 
+        // ---- Viewport & scissor ----
+        // Both are dynamic (see m_DynamicStates), so the arrays stay null, but the counts are still
+        // declared and must match what vkCmdSetViewport/vkCmdSetScissor pass at draw time.
+        // TODO: support multiple viewports through VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT_EXT /
+        //       SCISSOR_WITH_COUNT_EXT, which also requires switching CommandListVK_Rasterizer to
+        //       pfnCmdSetViewportWithCountEXT / pfnCmdSetScissorWithCountEXT.
+        VkPipelineViewportStateCreateInfo viewportState{};
+        viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+        viewportState.viewportCount = 1;
+        viewportState.pViewports = nullptr;
+        viewportState.scissorCount = 1;
+        viewportState.pScissors = nullptr;
+
+        // ---- Rasterization ----
+        // RHIRasterizerState carries no data yet, and the D3D12 backend just uses
+        // D3D12_RASTERIZER_DESC(D3D12_DEFAULT), so mirror those defaults to keep both backends
+        // behaviourally identical.
+        // TODO: read desc.pRasterizerState once RHIRasterizerState has real fields.
+        VkPipelineRasterizationStateCreateInfo rasterizationState{};
+        rasterizationState.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+        rasterizationState.depthClampEnable = VK_FALSE;          // D3D12 DepthClipEnable = TRUE
+        rasterizationState.rasterizerDiscardEnable = VK_FALSE;
+        rasterizationState.polygonMode = VK_POLYGON_MODE_FILL;   // D3D12 FillMode = SOLID
+        rasterizationState.cullMode = VK_CULL_MODE_BACK_BIT;     // D3D12 CullMode = BACK
+        // RSSetViewports flips Y (origin + height, negative height), so clip space keeps D3D's
+        // convention and a clockwise triangle is front facing, matching FrontCounterClockwise = FALSE.
+        rasterizationState.frontFace = VK_FRONT_FACE_CLOCKWISE;
+        rasterizationState.depthBiasEnable = VK_FALSE;
+        rasterizationState.depthBiasConstantFactor = 0.0f;
+        rasterizationState.depthBiasClamp = 0.0f;
+        rasterizationState.depthBiasSlopeFactor = 0.0f;
+        rasterizationState.lineWidth = 1.0f;
+
+        // ---- Multisample ----
+        // TODO: read the sample count once GraphicsPipelineStateDesc carries one (D3D12 SampleDesc.Count = 1).
+        VkPipelineMultisampleStateCreateInfo multisampleState{};
+        multisampleState.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+        multisampleState.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+        multisampleState.sampleShadingEnable = VK_FALSE;
+        multisampleState.minSampleShading = 0.0f;
+        multisampleState.pSampleMask = nullptr;                  // null means every sample is enabled
+        multisampleState.alphaToCoverageEnable = VK_FALSE;
+        multisampleState.alphaToOneEnable = VK_FALSE;
+
+        // ---- Depth-stencil ----
+        // TODO: read desc.pDepthStencilState once RHIDepthStencilState has real fields.
+        // Depth test may only be enabled when the pipeline declares a depth attachment, otherwise
+        // dynamic rendering rejects every draw that binds this pipeline.
+        const VkBool32 depthTestEnable = (depthFormat != VK_FORMAT_UNDEFINED) ? VK_TRUE : VK_FALSE;
+        VkPipelineDepthStencilStateCreateInfo depthStencilState{};
+        depthStencilState.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+        depthStencilState.depthTestEnable = depthTestEnable;
+        depthStencilState.depthWriteEnable = depthTestEnable;    // D3D12 DepthWriteMask = ALL
+        depthStencilState.depthCompareOp = VK_COMPARE_OP_LESS;   // D3D12 DepthFunc = LESS
+        depthStencilState.depthBoundsTestEnable = VK_FALSE;
+        depthStencilState.stencilTestEnable = VK_FALSE;          // D3D12 StencilEnable = FALSE
+        depthStencilState.front = {};
+        depthStencilState.back = {};
+        depthStencilState.minDepthBounds = 0.0f;
+        depthStencilState.maxDepthBounds = 1.0f;
+
+        // ---- Color blend ----
+        // attachmentCount has to equal NumRenderTargets, the same value that drives renderingInfo.
+        // TODO: read desc.pBlendState once RHIBlendState has real fields.
+        VkPipelineColorBlendAttachmentState colorBlendAttachment{};
+        colorBlendAttachment.blendEnable = VK_FALSE;
+        colorBlendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+        colorBlendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
+        colorBlendAttachment.colorBlendOp = VK_BLEND_OP_ADD;
+        colorBlendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        colorBlendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+        colorBlendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
+        colorBlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT
+                                            | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+
+        std::vector<VkPipelineColorBlendAttachmentState> colorBlendAttachments(desc.NumRenderTargets, colorBlendAttachment);
+
+        VkPipelineColorBlendStateCreateInfo colorBlendState{};
+        colorBlendState.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+        colorBlendState.logicOpEnable = VK_FALSE;                // D3D12 LogicOpEnable = FALSE
+        colorBlendState.logicOp = VK_LOGIC_OP_NO_OP;
+        colorBlendState.attachmentCount = static_cast<uint32_t>(colorBlendAttachments.size());
+        colorBlendState.pAttachments = colorBlendAttachments.empty() ? nullptr : colorBlendAttachments.data();
+        colorBlendState.blendConstants[0] = 0.0f;
+        colorBlendState.blendConstants[1] = 0.0f;
+        colorBlendState.blendConstants[2] = 0.0f;
+        colorBlendState.blendConstants[3] = 0.0f;
+
+        // ---- Graphics pipeline ----
+        // TODO: hull/domain shaders additionally need VkPipelineTessellationStateCreateInfo
+        //       (patchControlPoints); they are currently accepted by the stage list but not valid to create.
+        VkGraphicsPipelineCreateInfo graphicsInfo{};
+        graphicsInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+        // Dynamic rendering: the attachment formats travel in pNext and renderPass must stay null.
+        graphicsInfo.pNext = &renderingInfo;
+        graphicsInfo.stageCount = static_cast<uint32_t>(shaderStages.size());
+        graphicsInfo.pStages = shaderStages.data();
+        graphicsInfo.pVertexInputState = &vertexInputState.CreateInfo;
+        graphicsInfo.pInputAssemblyState = &InputAssemblyState;
+        graphicsInfo.pViewportState = &viewportState;
+        graphicsInfo.pRasterizationState = &rasterizationState;
+        graphicsInfo.pMultisampleState = &multisampleState;
+        graphicsInfo.pDepthStencilState = &depthStencilState;
+        graphicsInfo.pColorBlendState = &colorBlendState;
+        graphicsInfo.pDynamicState = &m_DynamicState;
+        graphicsInfo.pTessellationState = nullptr;
+        graphicsInfo.layout = rootSig->GetPipelineLayout();
+        graphicsInfo.renderPass = VK_NULL_HANDLE;
+        graphicsInfo.subpass = 0;
+        graphicsInfo.basePipelineHandle = VK_NULL_HANDLE;
+        graphicsInfo.basePipelineIndex = -1;
+
+        VkPipeline graphicsPipeline = VK_NULL_HANDLE;
+        if (vkCreateGraphicsPipelines(
+                *VKDevice,
+                VK_NULL_HANDLE,   // no pipeline cache
+                1,
+                &graphicsInfo,
+                nullptr,
+                &graphicsPipeline) != VK_SUCCESS)
+        {
+            ThrowErrorMessage("RHIPipelineStateVulkan::Initialize: Failed to create graphics pipeline");
+            return false;
+        }
+
+        m_Pipeline = graphicsPipeline;
         Type = PipelineStateType::Graphics;
         m_Device = VKDevice;
-        return false;
+        return true;
     }
 
     bool RHIPipelineStateVulkan::Initialize(Device* device, const ComputePipelineStateDesc& desc)
