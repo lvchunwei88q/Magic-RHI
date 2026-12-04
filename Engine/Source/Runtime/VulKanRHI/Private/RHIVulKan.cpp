@@ -622,7 +622,7 @@ namespace RHI
         // IF no suitable GPU found, throw error
         if (candidates.empty())
         {
-            ThrowErrorMessage("No suitable GPU with VK_KHR_dynamic_rendering or VK_EXT_extended_dynamic_state support found");
+            ThrowErrorMessage("No suitable GPU with VK_KHR_dynamic_rendering and VK_EXT_extended_dynamic_state support found");
             return false;
         }
         
