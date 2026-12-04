@@ -50,15 +50,17 @@ namespace RHI
     // ==================================================== Tools ====================================================
     std::string ShaderCompilerBackendVulKan::SPIRVCompileEnvironment() const
     {
+        // The correspondence between SPIR-V versions and target environments:
+        //   vulkan1.0 -> SPIR-V 1.0
+        //   vulkan1.1 -> SPIR-V 1.3
+        //   vulkan1.2 -> SPIR-V 1.5
+        //   vulkan1.3 and above -> SPIR-V 1.6
         uint32_t PhysicalDeviceApiVersion = SharedVulkanContextLoacl.PhysicalDeviceApiVersion;
         uint32_t major = VK_VERSION_MAJOR (PhysicalDeviceApiVersion);
         uint32_t minor = VK_VERSION_MINOR (PhysicalDeviceApiVersion);
 
-        // If a higher version comes out in the future
-        if (major > 1)          return "vulkan1.3";
-        // Convert to string
-        if (minor >= 3)         return "vulkan1.3";
-        if (minor == 2)         return "vulkan1.2";
+        if (major > 1)          return "vulkan1.2"; // The upper limit is fixed, Vk1.2
+        if (minor >= 2)         return "vulkan1.2";
         if (minor == 1)         return "vulkan1.1";
         return "vulkan1.0";
     }

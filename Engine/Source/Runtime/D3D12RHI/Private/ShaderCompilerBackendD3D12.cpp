@@ -53,6 +53,6 @@ namespace RHI
     {
         // If we're just generating reflection data or compiling HLSL to SPIR-V bytecode,
         // then we can just fix the version instead of fetching it in real time.
-        return "vulkan1.3";
+        return "vulkan1.2";
     }
 }
