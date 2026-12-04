@@ -12,7 +12,7 @@ namespace RHI
     {
         VkFormat SwapChainFormat_Vulkan = VK_FORMAT_B8G8R8A8_SRGB; // Use sRGB format for correct color space
         VkColorSpaceKHR SwapChainColorSpace_Vulkan = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR; // Use sRGB format for correct color space
-        RHITextureFormat SwapChainFormat_RHI = RHITextureFormat::R8G8B8A8_SRGB; // Use sRGB format for correct color space
+        RHITextureFormat SwapChainFormat_RHI = RHITextureFormat::B8G8R8A8_SRGB; // Use sRGB format for correct color space
     }
 
     SwapChainVulKan::SwapChainVulKan()
