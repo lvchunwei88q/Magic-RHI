@@ -9,7 +9,7 @@ namespace RHI
         ThrowIf(numRenderTargets > 0 && ppViews == nullptr, "Render target views are null");
 
         // If dynamic rendering is already active, end it before starting a new one
-        if(IsDynamicRendering()){
+        if(InProgressDynamicRendering()){
             Core::ErrorCapture::Capture("OMSetRenderTargets is being called right now, but dynamic rendering is already active. Please fix any possible issues in the list.");
             EndDynamicRendering();
         }
@@ -94,20 +94,20 @@ namespace RHI
 
     void CommandListVulKan::BeginDynamicRendering(const VkRenderingInfoKHR& renderingInfo)
     {
-        ThrowIf(m_IsDynamicRendering, "Dynamic rendering is already active");
+        ThrowIf(m_InProgressDynamicRendering, "Dynamic rendering is already active");
         ThrowIf(m_pfnCmdBeginRenderingKHR == nullptr, "vkCmdBeginRenderingKHR was not loaded");
         // Start dynamic rendering
         m_pfnCmdBeginRenderingKHR(m_CommandBuffer, &renderingInfo);
-        m_IsDynamicRendering = true;
+        m_InProgressDynamicRendering = true;
     }
 
     void CommandListVulKan::EndDynamicRendering()
     {
-        ThrowIf(!m_IsDynamicRendering, "Dynamic rendering isn't activated, so it can't finish.");
+        ThrowIf(!m_InProgressDynamicRendering, "Dynamic rendering isn't activated, so it can't finish.");
         ThrowIf(m_pfnCmdEndRenderingKHR == nullptr, "vkCmdEndRenderingKHR was not loaded");
         // Stop dynamic rendering (if in active mode)
         m_pfnCmdEndRenderingKHR(m_CommandBuffer);
-        m_IsDynamicRendering = false;
+        m_InProgressDynamicRendering = false;
     }
 
     void CommandListVulKan::OMSetBlendState(RHIBlendState* pState, const float* blendFactor, uint32_t sampleMask)

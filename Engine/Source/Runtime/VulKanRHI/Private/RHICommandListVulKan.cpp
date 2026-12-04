@@ -108,7 +108,8 @@ namespace RHI
             pPool,
             commandBuffer,
             vkCmdBeginRenderingKHR(),
-            vkCmdEndRenderingKHR());
+            vkCmdEndRenderingKHR(),
+            vkCmdSetPrimitiveTopologyEXT());
     }
     // ===========================================================================
 
@@ -158,7 +159,7 @@ namespace RHI
     void CommandListVulKan::EndRecording()
     {
         // End dynamic rendering if it is still active
-        if (IsDynamicRendering())
+        if (InProgressDynamicRendering())
             EndDynamicRendering();
 
         VkResult result = vkEndCommandBuffer(m_CommandBuffer);

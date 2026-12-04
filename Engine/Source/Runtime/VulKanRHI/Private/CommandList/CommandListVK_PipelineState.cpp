@@ -29,12 +29,10 @@ namespace RHI
         if (stateType == PipelineStateType::Graphics)
         {
             vkCmdBindPipeline(m_CommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pso->GetPipeline());
-            m_pCurrentGraphicsPSO = pso;
         }
         else if (stateType == PipelineStateType::Compute)
         {
             vkCmdBindPipeline(m_CommandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, pso->GetPipeline());
-            m_pCurrentComputePSO = pso;
         }
     }
 }

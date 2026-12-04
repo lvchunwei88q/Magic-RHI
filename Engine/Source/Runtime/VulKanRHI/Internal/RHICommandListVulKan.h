@@ -54,11 +54,13 @@ namespace RHI
             RHICommandPoolPtr pCommandPool,
             VkCommandBuffer commandBuffer,
             PFN_vkCmdBeginRenderingKHR beginRendering,
-            PFN_vkCmdEndRenderingKHR endRendering)
+            PFN_vkCmdEndRenderingKHR endRendering,
+            PFN_vkCmdSetPrimitiveTopologyEXT setPrimitiveTopology = nullptr)
             : RHICommandList(pCommandPool)
             , m_CommandBuffer(commandBuffer)
             , m_pfnCmdBeginRenderingKHR(beginRendering)
-            , m_pfnCmdEndRenderingKHR(endRendering) {}
+            , m_pfnCmdEndRenderingKHR(endRendering)
+            , m_pfnCmdSetPrimitiveTopologyEXT(setPrimitiveTopology) {}
         ~CommandListVulKan() override = default;
 
         void BeginRecording() override;
@@ -125,7 +127,7 @@ namespace RHI
         VkCommandBuffer GetCommandBuffer() const { return m_CommandBuffer; }
 
     private:
-        bool IsDynamicRendering() const { return m_IsDynamicRendering; }
+        bool InProgressDynamicRendering() const { return m_InProgressDynamicRendering; }
         void BeginDynamicRendering(const VkRenderingInfoKHR& renderingInfo);
         void EndDynamicRendering();
 
@@ -136,19 +138,20 @@ namespace RHI
         // Dynamic rendering function pointers (loaded from the Vulkan device)
         PFN_vkCmdBeginRenderingKHR m_pfnCmdBeginRenderingKHR = nullptr;
         PFN_vkCmdEndRenderingKHR m_pfnCmdEndRenderingKHR = nullptr;
-        bool m_IsDynamicRendering = false;
+        bool m_InProgressDynamicRendering = false;
 
-        // Cached currently-bound render targets and depth-stencil view for dynamic rendering
+        // Topology is saved in the pipeline object by default. After using VK_EXT_extended_dynamic_state, 
+        // it can be declared as dynamic and changed for each draw call via vkCmdSetPrimitiveTopologyEXT, 
+        // which is exactly what D3D12-style IASetPrimitiveTopology expects. The value stored here is just a placeholder.
+        PFN_vkCmdSetPrimitiveTopologyEXT m_pfnCmdSetPrimitiveTopologyEXT = nullptr;
+
+        // Cache the current bound render target and its size info, you'll need this later when clearing the render target.
         std::vector<RenderTargetViewVulKan*> m_CurrentRenderTargets;
         VkRect2D m_CurrentRenderArea{};
 
         // Cached currently-bound root signatures (for vkCmdBindDescriptorSets / vkCmdPushConstants access)
         RHIRootSignatureVulKan* m_pCurrentGraphicsRS = nullptr;
         RHIRootSignatureVulKan* m_pCurrentComputeRS = nullptr;
-
-        // Current bound PSO: Check topology/validation before Draw, also makes deduping easier later in SetPipelineState
-        RHIPipelineStateVulkan* m_pCurrentGraphicsPSO = nullptr;
-        RHIPipelineStateVulkan* m_pCurrentComputePSO = nullptr;
     };
 
     using GraphicsCommandListVulKan = CommandListVulKan;

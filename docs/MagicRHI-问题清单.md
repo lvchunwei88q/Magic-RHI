@@ -485,14 +485,14 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 
 **位置**：`CommandListVK_OutputMerger.cpp:104-111`
 
-**当前状态：未修复 | 复核 2026-11-12 | 证据 `EndDynamicRendering:109-110`（只 `vkCmdEndRenderingKHR` + `m_IsDynamicRendering=false`，无 `m_CurrentRenderTargets.clear()`）；追加在 `:45`**
+**当前状态：未修复 | 复核 2026-11-12 | 证据 `EndDynamicRendering:109-110`（只 `vkCmdEndRenderingKHR` + `m_InProgressDynamicRendering=false`，无 `m_CurrentRenderTargets.clear()`）；追加在 `:45`**
 
 ```cpp
     void CommandListVulKan::EndDynamicRendering()
     {
         ...
         m_pfnCmdEndRenderingKHR(m_CommandBuffer);
-        m_IsDynamicRendering = false;   // 没有 m_CurrentRenderTargets.clear()
+        m_InProgressDynamicRendering = false;   // 没有 m_CurrentRenderTargets.clear()
     }
 ```
 

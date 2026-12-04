@@ -109,7 +109,7 @@ namespace RHI
             return;
 
         // If dynamic rendering is active, we need to end it before issuing resource barriers
-        if (IsDynamicRendering())
+        if (InProgressDynamicRendering())
             EndDynamicRendering();
 
         for (uint32_t i = 0; i < numBarriers; ++i)

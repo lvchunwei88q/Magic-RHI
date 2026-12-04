@@ -10,6 +10,45 @@
 
 namespace RHI
 {
+    /**
+     * @brief Translated vertex input state.
+     *
+     * Owns the binding/attribute arrays, because VkPipelineVertexInputStateCreateInfo only
+     * stores pointers into them. Keep this object alive until vkCreateGraphicsPipelines has
+     * returned, and never copy it (the CreateInfo would keep pointing at the old arrays).
+     */
+    struct VertexInputStateVulkan
+    {
+        std::vector<VkVertexInputBindingDescription>   Bindings;
+        std::vector<VkVertexInputAttributeDescription> Attributes;
+        VkPipelineVertexInputStateCreateInfo           CreateInfo{};
+
+        VertexInputStateVulkan() = default;
+        VertexInputStateVulkan(const VertexInputStateVulkan&) = delete;
+        VertexInputStateVulkan& operator=(const VertexInputStateVulkan&) = delete;
+
+        /**
+         * @brief Point CreateInfo at the current arrays and fill the counts.
+         *        Must be called after Bindings/Attributes have been populated.
+         */
+        void RefreshCreateInfo()
+        {
+            CreateInfo = {};
+            CreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+            CreateInfo.vertexBindingDescriptionCount   = static_cast<uint32_t>(Bindings.size());
+            CreateInfo.pVertexBindingDescriptions      = Bindings.empty() ? nullptr : Bindings.data();
+            CreateInfo.vertexAttributeDescriptionCount = static_cast<uint32_t>(Attributes.size());
+            CreateInfo.pVertexAttributeDescriptions    = Attributes.empty() ? nullptr : Attributes.data();
+        }
+
+        void Clear()
+        {
+            Bindings.clear();
+            Attributes.clear();
+            CreateInfo = {};
+        }
+    };
+
     namespace
     {
         /**
@@ -21,7 +60,7 @@ namespace RHI
         * - Vertex data maps to VK_VERTEX_INPUT_RATE_VERTEX, instance data maps to VK_VERTEX_INPUT_RATE_INSTANCE, using InstanceDataStepRate as the divisor.
         * - Attribute locations follow the order of declaration in the array. DXC assigns SPIR-V input locations in the order of shader declarations, so the caller must list elements in the same order as the vertex shader input signature.
         */
-        bool BuildVertexInputState(const GraphicsPipelineStateDesc& desc, VertexInputState& outState)
+        bool BuildVertexInputState(const GraphicsPipelineStateDesc& desc, VertexInputStateVulkan& outState)
         {
             outState.Clear();
 
@@ -294,10 +333,26 @@ namespace RHI
         // Translate the input layout into VkVertexInputBindingDescription / VkVertexInputAttributeDescription.
         // The graphics pipeline itself is not created yet, but the layout is validated here so an
         // invalid declaration fails early instead of producing a mismatched vertex shader at draw time.
-        if (!BuildVertexInputState(desc, m_VertexInputState))
+        VertexInputStateVulkan vertexInputState;
+        if (!BuildVertexInputState(desc, vertexInputState))
         {
+            ThrowErrorMessage("Error building vertex input state for VertexInputStateVulkan");
             return false;
         }
+
+        // ---- Dynamic states ----
+        
+        m_DynamicStates.clear();
+        // Viewport and scissor are already set per frame by RSSetViewports/RSSetScissorRects.
+        m_DynamicStates.push_back(VK_DYNAMIC_STATE_VIEWPORT);
+        m_DynamicStates.push_back(VK_DYNAMIC_STATE_SCISSOR);
+        // VK_EXT_extended_dynamic_state allows you to set the primitive topology for each draw call, which is necessary for IASetPrimitiveTopology.
+        m_DynamicStates.push_back(VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY_EXT);
+
+        m_DynamicState = {};
+        m_DynamicState.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+        m_DynamicState.dynamicStateCount = static_cast<uint32_t>(m_DynamicStates.size());
+        m_DynamicState.pDynamicStates = m_DynamicStates.data();
 
         Type = PipelineStateType::Graphics;
         m_Device = VKDevice;
@@ -393,7 +448,9 @@ namespace RHI
             m_Pipeline = VK_NULL_HANDLE;
         }
         m_Device = nullptr;
-        m_VertexInputState.Clear();
+
+        m_DynamicStates.clear();
+        m_DynamicState = {};
 
         Type = PipelineStateType::Unknown;
     }

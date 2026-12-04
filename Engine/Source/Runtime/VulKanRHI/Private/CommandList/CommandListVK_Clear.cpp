@@ -6,7 +6,7 @@ namespace RHI
     {
         ThrowIf(pView == nullptr, "Render target view is null");
         ThrowIf(colorRGBA == nullptr, "Clear color is null");
-        ThrowIf(!m_IsDynamicRendering, "ClearRenderTargetView requires active dynamic rendering");
+        ThrowIf(!m_InProgressDynamicRendering, "ClearRenderTargetView requires active dynamic rendering");
 
         auto* renderTarget = SafeCast<RenderTargetViewVulKan>(pView);
         ThrowIf(renderTarget == nullptr, "Render target view is not a Vulkan render target view");
