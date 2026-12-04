@@ -5,7 +5,7 @@ namespace RHI
 {
     void CommandListVulKan::OMSetRenderTargets(uint32_t numRenderTargets, RHIRenderTargetView* const* ppViews, bool RTsSingleHandleToDescriptorRange, RHIDepthStencilView* pDepthStencilView)
     {
-        ThrowIf(numRenderTargets > DRAW_MAX_RENDER_TARGETS, "numRenderTargets must be less than or equal to DRAW_MAX_RENDER_TARGETS");
+        ThrowIf(numRenderTargets > MAX_RENDER_TARGETS, "numRenderTargets must be less than or equal to MAX_RENDER_TARGETS");
         ThrowIf(numRenderTargets > 0 && ppViews == nullptr, "Render target views are null");
 
         // If dynamic rendering is already active, end it before starting a new one

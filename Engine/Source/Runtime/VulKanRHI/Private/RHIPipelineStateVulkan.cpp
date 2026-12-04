@@ -368,13 +368,13 @@ namespace RHI
         // ---- Dynamic rendering attachment formats ----
         // With VK_KHR_dynamic_rendering the pipeline describes its attachments here instead of a
         // VkRenderPass; when the pipeline is created, renderPass must stay VK_NULL_HANDLE.
-        if (desc.NumRenderTargets > DRAW_MAX_RENDER_TARGETS)
+        if (desc.NumRenderTargets > MAX_RENDER_TARGETS)
         {
             ThrowErrorMessage("RHIPipelineStateVulkan: NumRenderTargets exceeds 8");
             return false;
         }
 
-        VkFormat colorFormats[DRAW_MAX_RENDER_TARGETS] = {};
+        VkFormat colorFormats[MAX_RENDER_TARGETS] = {};
         for (uint32_t i = 0; i < desc.NumRenderTargets; ++i)
         {
             const VkFormat format = ToVkFormat(desc.RenderTargetFormats[i]);

@@ -1,4 +1,5 @@
 #include "RHICommandListD3D12.h"
+#include <CoreMinimal.h>
 #include <Common/Checker.h>
 
 namespace RHI
@@ -90,13 +91,26 @@ namespace RHI
         std::vector<D3D12_VERTEX_BUFFER_VIEW> vertexBufferViews;
         vertexBufferViews.reserve(numBuffers);
 
+        if (startSlot >= MAX_VERTEX_BUFFER_SLOTS || numBuffers > MAX_VERTEX_BUFFER_SLOTS - startSlot)
+        {
+            Core::WarningCapture::Capture("CommandListD3D12: IASetVertexBuffers exceeds the supported vertex buffer slot count, ignored");
+            return;
+        }
+
         for (uint32_t i = 0; i < numBuffers; ++i)
         {
             BufferD3D12* dxBuffer = static_cast<BufferD3D12*>(ppBuffers[i]);
+
+            // Get the GPU virtual address of the buffer resource
+            D3D12_GPU_VIRTUAL_ADDRESS baseAddress = SafeCast<ID3D12Resource>(dxBuffer->GetResource())->GetGPUVirtualAddress();
+            UINT64 totalSize = dxBuffer->GetSize();
+            UINT64 offset = (pOffsets != nullptr) ? pOffsets[i] : 0;
+
             D3D12_VERTEX_BUFFER_VIEW view = {};
-            view.BufferLocation = SafeCast<ID3D12Resource>(dxBuffer->GetResource())->GetGPUVirtualAddress();
+            // Set the buffer location, stride, and size for the vertex buffer view
+            view.BufferLocation = baseAddress + offset; // If an offset is specified, start reading from the offset
             view.StrideInBytes = dxBuffer->GetStride();
-            view.SizeInBytes = (UINT)dxBuffer->GetSize();
+            view.SizeInBytes = (UINT)(totalSize - offset);
             vertexBufferViews.push_back(view);
         }
 
@@ -111,7 +125,7 @@ namespace RHI
             D3D12_INDEX_BUFFER_VIEW view = {};  
             view.BufferLocation = SafeCast<ID3D12Resource>(dxBuffer->GetResource())->GetGPUVirtualAddress() + offset;
             view.Format = ConvertIndexFormat(format);
-            view.SizeInBytes = (UINT)dxBuffer->GetSize() - (UINT)offset;
+            view.SizeInBytes = (UINT)(dxBuffer->GetSize() - offset);
             m_pCommandList->IASetIndexBuffer(&view);
         }
         else

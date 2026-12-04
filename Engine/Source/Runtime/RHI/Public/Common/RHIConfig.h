@@ -43,8 +43,12 @@
 #define RHI_MULTI_BUFFERING 3
 #endif
 
-#ifndef DRAW_MAX_RENDER_TARGETS
-#define DRAW_MAX_RENDER_TARGETS 8 // Maximum number of render targets
+#ifndef MAX_RENDER_TARGETS
+#define MAX_RENDER_TARGETS 8 // Maximum number of render targets
+#endif
+
+#ifndef MAX_VERTEX_BUFFER_SLOTS
+#define MAX_VERTEX_BUFFER_SLOTS 16 // Maximum number of vertex buffer slots
 #endif
 
 // Enable resource debug info

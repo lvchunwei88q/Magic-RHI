@@ -43,7 +43,7 @@ namespace RHI
         RHIDepthStencilState* pDepthStencilState = nullptr;
 
         uint32_t NumRenderTargets = 0;
-        RHITextureFormat RenderTargetFormats[DRAW_MAX_RENDER_TARGETS] = {};
+        RHITextureFormat RenderTargetFormats[MAX_RENDER_TARGETS] = {};
         RHITextureFormat DepthStencilFormat = RHITextureFormat::Unknown;
     };
 

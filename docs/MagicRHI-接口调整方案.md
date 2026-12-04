@@ -271,7 +271,7 @@ enum class RHILoadOp : uint8_t { Load = 0, Clear, DontCare };
 
 struct RenderPassDesc
 {
-    RHIRenderTargetView* pColorViews[DRAW_MAX_RENDER_TARGETS] = {};
+    RHIRenderTargetView* pColorViews[MAX_RENDER_TARGETS] = {};
     uint32_t             NumColorTargets = 0;
     RHIDepthStencilView* pDepthView      = nullptr;
 
@@ -279,7 +279,7 @@ struct RenderPassDesc
     RHILoadOp DepthLoadOp = RHILoadOp::Load;
     RHILoadOp StencilLoadOp = RHILoadOp::DontCare;
 
-    float   ColorClear[DRAW_MAX_RENDER_TARGETS][4] = {};
+    float   ColorClear[MAX_RENDER_TARGETS][4] = {};
     float   DepthClear   = 1.0f;
     uint8_t StencilClear = 0;
 
