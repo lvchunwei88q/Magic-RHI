@@ -1,4 +1,5 @@
 #include <Subsystem/Subsystem.h>
+#include <chrono>
 #include <cstdint>
 #include <iostream>
 #include <windows.h>
@@ -51,8 +52,8 @@ std::wstring GetRHIWindowName(RHI::RHIType type)
     }
 }
 
-// tests function
-void TestHelloTriangle()
+
+void RunHelloTriangleTest(RHI::RHIType type)
 {
     {
         struct Vertex
@@ -62,20 +63,7 @@ void TestHelloTriangle()
         };
 
         std::cout << "Engine Version: " << Core::Core::GetVersion() << std::endl;
-
-        RHI::RHIType type = RHI::GetBestAvailableRHI();
-        std::string SupportTable = RHITypeToString(type);
-        type = RHI::RHIType::None; 
-
-        std::cout << "Best Available RHI: " << SupportTable << std::endl;
-        std::cout << "Select RHI Type: ";
-        std::cin >> SupportTable;
-        
-        if (SupportTable == "dx12") {
-            type |= RHI::RHIType::D3D12;
-        } else if (SupportTable == "vk") {
-            type |= RHI::RHIType::VulKan;
-        }
+        std::cout << "Backend: " << RHITypeToString(type) << std::endl;
 
         Core::SubsystemControl::Init();
 
@@ -271,14 +259,37 @@ void TestHelloTriangle()
         std::cout << "CommandList created successfully!" << std::endl;
 
         MSG msg = {};
-        while (GetMessage(&msg, nullptr, 0, 0))
+        
+        const auto StartTime = std::chrono::steady_clock::now();
+        bool bShouldQuit = false;
+
+        while (!bShouldQuit)
         {
-            if (msg.message == WM_QUIT){
+            while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
+            {
+                if (msg.message == WM_QUIT) {
+                    // When the previous backend window closed, WM_DESTROY -> PostQuitMessage would leave a WM_QUIT in the thread queue.
+                    // If this window is still alive, ignore it (exit relies only on the timer below); only really exit if this window has been closed.
+                    if (!IsWindow(hwnd)) {
+                        bShouldQuit = true;
+                        break;
+                    }
+                    continue;
+                }
+                TranslateMessage(&msg);
+                DispatchMessage(&msg);
+            }
+            if (bShouldQuit) {
                 break;
             }
-            TranslateMessage(&msg);
-            DispatchMessage(&msg);
-            
+
+            const auto ElapsedSeconds = std::chrono::duration_cast<std::chrono::seconds>(
+                std::chrono::steady_clock::now() - StartTime).count();
+            if (ElapsedSeconds >= 5) {
+                std::cout << "5 seconds elapsed. Closing automatically..." << std::endl;
+                break;
+            }
+
             device->GetFrameCommandQueue()->BeginFrame();
             uint32_t ImageIndex = swapChain->AcquireNextImage ();
             device->GetFrameCommandQueue()->ResetCommandPoolMemory(cmdPools[ImageIndex].get ());
@@ -350,10 +361,41 @@ void TestHelloTriangle()
         device->GetFrameCommandQueue ()->WaitForGPU ();
         // ========== cleanup compiler context ==========
         compilerContextController->ShutdownCompilerThreadContext();
+
+        // Close the window first and unregister the window class, so the next backend can recreate a window with the same class name
+        if (hwnd) {
+            DestroyWindow(hwnd);
+            hwnd = nullptr;
+        }
+        UnregisterClass(CLASS_NAME, GetModuleHandle(nullptr));
     }
     // cleanup subsystem
     Core::SubsystemControl::Uninstall();
 }
 
-// Use the macro-defined main function of the test framework to drive test cases
-TEST_MAIN(TestHelloTriangle)
+int TestCount = 0;
+RHI::RHIType AvailableRHIType = RHI::GetBestAvailableRHI();
+
+void TestHelloTriangleVulkan()
+{
+    if (EnumHasAnyFlags(AvailableRHIType, RHI::RHIType::VulKan)) {
+        std::cout << "========== Running HelloTriangle Test with Vulkan ==========" << std::endl;
+        RunHelloTriangleTest(RHI::RHIType::VulKan);
+        TestCount++;
+    }
+}
+
+void TestHelloTriangleD3D12()
+{
+    if (EnumHasAnyFlags(AvailableRHIType, RHI::RHIType::D3D12)) {
+        std::cout << "========== Running HelloTriangle Test with D3D12 ==========" << std::endl;
+        RunHelloTriangleTest(RHI::RHIType::D3D12);
+        TestCount++;
+    }
+
+    if (TestCount == 0) {
+        std::cerr << "No suitable RHI found!" << std::endl;
+    }
+}
+
+TEST_MAIN(TestHelloTriangleVulkan, TestHelloTriangleD3D12)
