@@ -340,6 +340,17 @@ namespace RHI
             return false;
         }
 
+        // ---- Input assembly ----
+        // pInputAssemblyState is mandatory for graphics pipelines. Topology is declared dynamic
+        // through VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY_EXT and overridden per draw by
+        // IASetPrimitiveTopology, but the value stored here must still be a legal topology.
+        VkPipelineInputAssemblyStateCreateInfo m_InputAssemblyState = {};
+        m_InputAssemblyState.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+        m_InputAssemblyState.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+        // Primitive restart is not covered by VK_EXT_extended_dynamic_state (making it dynamic
+        // requires extended_dynamic_state2), so it stays baked into the pipeline.
+        m_InputAssemblyState.primitiveRestartEnable = VK_FALSE;
+
         // ---- Dynamic states ----
         
         m_DynamicStates.clear();
