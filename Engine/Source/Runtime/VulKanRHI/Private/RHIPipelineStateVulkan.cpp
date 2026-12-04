@@ -365,6 +365,49 @@ namespace RHI
         m_DynamicState.dynamicStateCount = static_cast<uint32_t>(m_DynamicStates.size());
         m_DynamicState.pDynamicStates = m_DynamicStates.data();
 
+        // ---- Dynamic rendering attachment formats ----
+        // With VK_KHR_dynamic_rendering the pipeline describes its attachments here instead of a
+        // VkRenderPass; when the pipeline is created, renderPass must stay VK_NULL_HANDLE.
+        if (desc.NumRenderTargets > DRAW_MAX_RENDER_TARGETS)
+        {
+            ThrowErrorMessage("RHIPipelineStateVulkan: NumRenderTargets exceeds 8");
+            return false;
+        }
+
+        VkFormat colorFormats[DRAW_MAX_RENDER_TARGETS] = {};
+        for (uint32_t i = 0; i < desc.NumRenderTargets; ++i)
+        {
+            const VkFormat format = ToVkFormat(desc.RenderTargetFormats[i]);
+            if (format == VK_FORMAT_UNDEFINED)
+            {
+                ThrowErrorMessage("RHIPipelineStateVulkan: render target " + std::to_string(i)
+                    + " uses a format with no Vulkan equivalent");
+                return false;
+            }
+            colorFormats[i] = format;
+        }
+
+        // Unknown depth means "no depth attachment"; any other value must map to a real format.
+        const VkFormat depthFormat = ToVkFormat(desc.DepthStencilFormat);
+        if (depthFormat == VK_FORMAT_UNDEFINED && desc.DepthStencilFormat != RHITextureFormat::Unknown)
+        {
+            ThrowErrorMessage("RHIPipelineStateVulkan: depth-stencil format has no Vulkan equivalent");
+            return false;
+        }
+
+        // Combined depth-stencil formats must also be declared for the stencil aspect.
+        const VkFormat stencilFormat =
+            (depthFormat == VK_FORMAT_D24_UNORM_S8_UINT || depthFormat == VK_FORMAT_D32_SFLOAT_S8_UINT)
+                ? depthFormat
+                : VK_FORMAT_UNDEFINED;
+
+        VkPipelineRenderingCreateInfo renderingInfo{};
+        renderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+        renderingInfo.colorAttachmentCount    = desc.NumRenderTargets;
+        renderingInfo.pColorAttachmentFormats = desc.NumRenderTargets > 0 ? colorFormats : nullptr;
+        renderingInfo.depthAttachmentFormat   = depthFormat;
+        renderingInfo.stencilAttachmentFormat = stencilFormat;
+
         Type = PipelineStateType::Graphics;
         m_Device = VKDevice;
         return false;

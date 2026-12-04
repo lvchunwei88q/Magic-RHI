@@ -1,6 +1,7 @@
 #pragma once
 #include "Common/RHI_API.h"
 #include "Common/RHIDefinitions.h"
+#include "Common/RHIConfig.h"
 #include <cstdint>
 
 namespace RHI
@@ -42,7 +43,7 @@ namespace RHI
         RHIDepthStencilState* pDepthStencilState = nullptr;
 
         uint32_t NumRenderTargets = 0;
-        RHITextureFormat RenderTargetFormats[8] = {};
+        RHITextureFormat RenderTargetFormats[DRAW_MAX_RENDER_TARGETS] = {};
         RHITextureFormat DepthStencilFormat = RHITextureFormat::Unknown;
     };
 
