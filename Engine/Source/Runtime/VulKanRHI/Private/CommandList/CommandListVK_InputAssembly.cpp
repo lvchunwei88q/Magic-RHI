@@ -51,6 +51,54 @@ namespace RHI
 
     void CommandListVulKan::IASetVertexBuffers(uint32_t startSlot, uint32_t numBuffers, RHIVertexBuffer* const* ppBuffers, const uint64_t* pOffsets)
     {
+        if (m_CommandBuffer == VK_NULL_HANDLE || ppBuffers == nullptr || numBuffers == 0)
+            return;
+
+        // The RHI slot index maps 1:1 onto the Vulkan vertex binding index, so the array is
+        // filled by slot position and never compacted (a hole stays VK_NULL_HANDLE = unbound).
+        if (startSlot >= MAX_VERTEX_BUFFER_SLOTS || numBuffers > MAX_VERTEX_BUFFER_SLOTS - startSlot)
+        {
+            Core::WarningCapture::Capture("CommandListVulKan: IASetVertexBuffers exceeds the supported vertex buffer slot count, ignored");
+            return;
+        }
+
+        VkBuffer vkBuffers[MAX_VERTEX_BUFFER_SLOTS] = {};
+        VkDeviceSize vkOffsets[MAX_VERTEX_BUFFER_SLOTS] = {};
+        uint32_t bindingCount = 0;
+        uint32_t nullSlots = 0;
+
+        for (uint32_t i = 0; i < numBuffers; ++i)
+        {
+            vkOffsets[i] = pOffsets != nullptr ? pOffsets[i] : 0;
+
+            if (ppBuffers[i] != nullptr)
+            {
+                vkBuffers[i] = SafeCast<BufferVulKan>(ppBuffers[i])->GetBuffer();
+            }
+
+            if (vkBuffers[i] == VK_NULL_HANDLE)
+            {
+                ++nullSlots; continue;
+            }
+
+            // Only bind up to the last slot that really holds a buffer.
+            bindingCount = i + 1;
+        }
+
+        if (nullSlots > 0)
+        {
+            Core::WarningCapture::Capture("CommandListVulKan: IASetVertexBuffers received a null vertex buffer, that slot is left unbound");
+        }
+
+        if (bindingCount == 0)
+        {
+            Core::WarningCapture::Capture("CommandListVulKan: IASetVertexBuffers has no valid vertex buffer to bind, ignored");
+            return;
+        }
+
+        // NOTE: vkOffsets is required to be 8-byte aligned; a non-zero RHI offset is added on top of
+        // the buffer start, matching the D3D12 VertexBufferView semantics.
+        vkCmdBindVertexBuffers(m_CommandBuffer, startSlot, bindingCount, vkBuffers, vkOffsets);
     }
 
     void CommandListVulKan::IASetIndexBuffer(RHIIndexBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset)
