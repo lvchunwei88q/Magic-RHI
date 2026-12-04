@@ -39,6 +39,7 @@ struct GraphicsQueueRequirements
     virtual RHIType GetType() const = 0;
 
     GraphicsQueueRequirements(){}
+    virtual ~GraphicsQueueRequirements() = default;
 };
 
 /**
