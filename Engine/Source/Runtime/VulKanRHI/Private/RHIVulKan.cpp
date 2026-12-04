@@ -582,7 +582,7 @@ namespace RHI
         for (VkPhysicalDevice device : devices)
         {
             // Check if the device supports dynamic rendering, which is required for this application
-            if (!SupportsDynamicRendering(device) && !SupportsExtendedDynamicState(device))
+            if (!SupportsDynamicRendering(device) || !SupportsExtendedDynamicState(device))
             {
                 continue;
             }
