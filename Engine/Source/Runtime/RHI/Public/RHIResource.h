@@ -243,7 +243,7 @@ namespace RHI
         SamplerAddressMode AddressW = SamplerAddressMode::Wrap;
         float MipLODBias = 0.0f;
         uint32_t MaxAnisotropy = 1;
-        SamplerComparisonFunc ComparisonFunc = SamplerComparisonFunc::Never;
+        RHICompareFunc ComparisonFunc = RHICompareFunc::Never;
         float BorderColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
         float MinLOD = 0.0f;
         float MaxLOD = 3.402823466e+38f;

@@ -118,9 +118,10 @@ enum class SamplerAddressMode : uint8_t
 };
 
 /**
- * @brief
+ * @brief Comparison function, shared by depth, stencil and comparison samplers.
+ * The eight values line up one-to-one with D3D12_COMPARISON_FUNC and VkCompareOp.
  */
-enum class SamplerComparisonFunc : uint8_t
+enum class RHICompareFunc : uint8_t
 {
 	Never,
 	Less,
@@ -131,12 +132,6 @@ enum class SamplerComparisonFunc : uint8_t
 	GreaterEqual,
 	Always
 };
-
-/**
- * @brief Comparison function, shared by depth, stencil and comparison samplers.
- * The eight values line up one-to-one with D3D12_COMPARISON_FUNC and VkCompareOp.
- */
-using RHICompareFunc = SamplerComparisonFunc;
 
 /**
  * @brief Polygon fill mode（D3D12_FILL_MODE / VkPolygonMode）。

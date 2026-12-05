@@ -69,25 +69,25 @@ namespace RHI
             }
         }
 
-        D3D12_COMPARISON_FUNC ConvertComparisonFunc(SamplerComparisonFunc func)
+        D3D12_COMPARISON_FUNC ConvertComparisonFunc(RHICompareFunc func)
         {
             switch (func)
             {
-            case SamplerComparisonFunc::Never:
+            case RHICompareFunc::Never:
                 return D3D12_COMPARISON_FUNC_NEVER;
-            case SamplerComparisonFunc::Less:
+            case RHICompareFunc::Less:
                 return D3D12_COMPARISON_FUNC_LESS;
-            case SamplerComparisonFunc::Equal:
+            case RHICompareFunc::Equal:
                 return D3D12_COMPARISON_FUNC_EQUAL;
-            case SamplerComparisonFunc::LessEqual:
+            case RHICompareFunc::LessEqual:
                 return D3D12_COMPARISON_FUNC_LESS_EQUAL;
-            case SamplerComparisonFunc::Greater:
+            case RHICompareFunc::Greater:
                 return D3D12_COMPARISON_FUNC_GREATER;
-            case SamplerComparisonFunc::NotEqual:
+            case RHICompareFunc::NotEqual:
                 return D3D12_COMPARISON_FUNC_NOT_EQUAL;
-            case SamplerComparisonFunc::GreaterEqual:
+            case RHICompareFunc::GreaterEqual:
                 return D3D12_COMPARISON_FUNC_GREATER_EQUAL;
-            case SamplerComparisonFunc::Always:
+            case RHICompareFunc::Always:
                 return D3D12_COMPARISON_FUNC_ALWAYS;
             default:
                 return D3D12_COMPARISON_FUNC_NEVER;
