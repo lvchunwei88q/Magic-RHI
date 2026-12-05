@@ -61,7 +61,6 @@ namespace RHI
         // Output merger stage
         void OMSetRenderTargets(uint32_t numRenderTargets, RHIRenderTargetView* const* ppViews, bool RTsSingleHandleToDescriptorRange, RHIDepthStencilView* pDepthStencilView = nullptr) override;
         void OMSetBlendState(RHIBlendState* pState, const float* blendFactor = nullptr, uint32_t sampleMask = 0xFFFFFFFF) override;
-        void OMSetDepthStencilState(RHIDepthStencilState* pState, uint32_t stencilRef = 0) override;
 
         // Draw
         void Draw(uint32_t vertexCount, uint32_t startVertexLocation) override;

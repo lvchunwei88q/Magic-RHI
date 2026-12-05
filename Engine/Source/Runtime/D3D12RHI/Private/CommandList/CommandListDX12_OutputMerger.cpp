@@ -33,9 +33,4 @@ namespace RHI
     {
         // TODO: 实现混合状态设置
     }
-
-    void CommandListD3D12::OMSetDepthStencilState(RHIDepthStencilState* pState, uint32_t stencilRef)
-    {
-        // TODO: 实现深度模板状态设置
-    }
 }

@@ -128,12 +128,6 @@ namespace RHI
          * @param sampleMask
          */
         virtual void OMSetBlendState(class RHIBlendState* pState, const float* blendFactor = nullptr, uint32_t sampleMask = 0xFFFFFFFF) = 0;
-        /**
-         * @brief
-         * @param pState
-         * @param stencilRef
-         */
-        virtual void OMSetDepthStencilState(class RHIDepthStencilState* pState, uint32_t stencilRef = 0) = 0;
 
         // Draw
         /**
