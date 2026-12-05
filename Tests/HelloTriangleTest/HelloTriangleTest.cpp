@@ -184,19 +184,19 @@ void RunHelloTriangleTest(RHI::RHIType type)
         psOption.entryPoint = "main";
         psOption.includePaths.push_back(std::string(ShaderPath + "\\"));
 
-        RHI::ShaderCompileRequest vsRequest{};
+        RHI::ShaderBuildRequest vsRequest{};
         vsRequest.options = vsOption;
         vsRequest.source.sourceType = RHI::ShaderCompileSource::SourceType::SourcePath;
         vsRequest.source.sourceDescription = vsshaderPath;
         vsRequest.source.postProcessArgs = std::make_shared<RHI::VertexShaderPostProcessArgs>(inputLayout);
-        RHI::ShaderCompileOutput vsOutput = compiler->Compile(vsRequest);
+        RHI::ShaderBuildOutput vsOutput = compiler->BuildShaderArtifacts(vsRequest);
 
-        RHI::ShaderCompileRequest psRequest{};
+        RHI::ShaderBuildRequest psRequest{};
         psRequest.options = psOption;
         psRequest.source.sourceType = RHI::ShaderCompileSource::SourceType::SourcePath;
         psRequest.source.sourceDescription = psshaderPath;
         psRequest.generateReflection = true;
-        RHI::ShaderCompileOutput psOutput = compiler->Compile(psRequest);
+        RHI::ShaderBuildOutput psOutput = compiler->BuildShaderArtifacts(psRequest);
 
         const RHI::ShaderCompileResult& vsResult = vsOutput.result;
         const RHI::ShaderCompileResult& psResult = psOutput.result;

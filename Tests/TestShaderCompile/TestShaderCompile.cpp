@@ -225,11 +225,11 @@ namespace
                       << (useSourceCode ? "memory" : "file")
                       << ", optimize=" << optimize << ", debug=" << debugInfo << ")\n";
 
-        RHI::ShaderCompileRequest request{};
+        RHI::ShaderBuildRequest request{};
         request.options = options;
         request.source = source;
         request.generateReflection = true;
-        RHI::ShaderCompileOutput output = compiler.Compile(request);
+        RHI::ShaderBuildOutput output = compiler.BuildShaderArtifacts(request);
         const RHI::ShaderCompileResult& compileResult = output.result;
         if (!compileResult.success)
         {

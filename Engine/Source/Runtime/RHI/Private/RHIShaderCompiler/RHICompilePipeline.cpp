@@ -8,9 +8,9 @@
 namespace RHI {
     namespace {
 
-        ShaderCompileOutput MakeErrorOutput(const std::string& message)
+        ShaderBuildOutput MakeErrorOutput(const std::string& message)
         {
-            ShaderCompileOutput output;
+            ShaderBuildOutput output;
             output.result.errorMessage = message;
             Core::ErrorCapture::Capture(message);
             return output;
@@ -98,10 +98,10 @@ namespace RHI {
     }
 
     bool ShaderCompiler::GenerateReflection(
-        const ShaderCompileRequest& request,
+        const ShaderBuildRequest& request,
         const ShaderCompileOptionInternal& options,
         const ShaderCompileResult& initialResult,
-        ShaderCompileOutput& output) const
+        ShaderBuildOutput& output) const
     {
         ShaderCompilerBackend* backend = m_Context.backend.get();
         const ShaderPipelineGenerationMode mode = backend->GetShaderPipelineGenerationMode();
@@ -149,7 +149,7 @@ namespace RHI {
         return true;
     }
 
-    ShaderCompileOutput ShaderCompiler::Compile(const ShaderCompileRequest& request)
+    ShaderBuildOutput ShaderCompiler::BuildShaderArtifacts(const ShaderBuildRequest& request)
     {
         if (!m_Context.IsInitialized() || m_Context.backend == nullptr ||
             !m_Context.backend->IsValid())
@@ -167,7 +167,7 @@ namespace RHI {
         const ShaderCompileOptionInternal internalOptions =
             backend->AddBackendArguments(request.options);
 
-        ShaderCompileOutput output;
+        ShaderBuildOutput output;
         const ShaderCompileResult initialResult = CompileSource(request.source, internalOptions);
         if (!initialResult.success)
         {

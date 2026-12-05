@@ -13,17 +13,18 @@ namespace RHI
     class IRHILoader;
     class IShaderCompiler;
 
-    // A single, self-contained shader compilation request.
-    struct ShaderCompileRequest
+    // A single, self-contained shader build request.
+    struct ShaderBuildRequest
     {
         ShaderCompileOptions options;
         ShaderCompileSource source;
         bool generateReflection = false;
     };
 
-    // All products of one compilation are returned together. No global or
+    // All products of one build are returned together: the compile result, the
+    // shader description, and (when requested) reflection. No global or
     // thread-local "last compile" cache is required.
-    struct ShaderCompileOutput
+    struct ShaderBuildOutput
     {
         ShaderCompileResult result;
         CreateShaderDesc shaderDesc;
@@ -67,7 +68,9 @@ namespace RHI
     public:
         virtual ~IShaderCompiler() = default;
 
-        virtual ShaderCompileOutput Compile(const ShaderCompileRequest& request) = 0;
+        // Runs one full build: invoke DXC, apply backend post-processing, produce
+        // the shader description, and optionally generate reflection.
+        virtual ShaderBuildOutput BuildShaderArtifacts(const ShaderBuildRequest& request) = 0;
     };
 
 } // namespace RHI

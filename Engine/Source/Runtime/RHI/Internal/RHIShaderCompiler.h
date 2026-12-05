@@ -71,6 +71,8 @@ public:
 };
 
 // Public compiler facade implemented through composition.
+// BuildShaderArtifacts() is a pipeline, not a raw DXC call: it compiles,
+// post-processes, builds the shader description, and optionally reflects.
 class ShaderCompiler final : public IShaderCompiler
 {
 public:
@@ -78,7 +80,7 @@ public:
     ~ShaderCompiler() override = default;
 
     bool Initialize();
-    ShaderCompileOutput Compile(const ShaderCompileRequest& request) override;
+    ShaderBuildOutput BuildShaderArtifacts(const ShaderBuildRequest& request) override;
 
 private:
     ShaderCompileResult CompileSource(
@@ -90,10 +92,10 @@ private:
         const ShaderCompileResult& result) const;
 
     bool GenerateReflection(
-        const ShaderCompileRequest& request,
+        const ShaderBuildRequest& request,
         const ShaderCompileOptionInternal& options,
         const ShaderCompileResult& initialResult,
-        ShaderCompileOutput& output) const;
+        ShaderBuildOutput& output) const;
 
     CompilerContext m_Context;
     DxcCompiler m_Compiler;
