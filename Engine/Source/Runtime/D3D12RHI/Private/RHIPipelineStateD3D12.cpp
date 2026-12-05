@@ -151,6 +151,13 @@ namespace RHI
         if (desc.DepthStencilFormat != RHITextureFormat::Unknown && !IsDepthFormat(desc.DepthStencilFormat))
             ThrowErrorMessage("DepthStencil format is not depth format");
         psoDesc.DSVFormat = ToDXGIFormat(desc.DepthStencilFormat);
+        // If the depth stencil format is unknown, disable depth and stencil testing.
+        if (desc.DepthStencilFormat == RHITextureFormat::Unknown)
+        {
+            psoDesc.DepthStencilState.DepthEnable = FALSE;
+            psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+            psoDesc.DepthStencilState.StencilEnable = FALSE;
+        }
 
         psoDesc.NumRenderTargets = desc.NumRenderTargets;
         for (UINT i = 0; i < desc.NumRenderTargets; ++i)
