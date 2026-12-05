@@ -1,8 +1,9 @@
 # Magic-RHI 接口调整方案
 
 > 面向对象：公共 RHI 接口及 D3D12、Vulkan 实现。
-> 当前代码基线：HEAD `e033f86`，本轮设计复核日期为 2026-12-05。
-> 本文只描述接口方向和实施顺序，具体缺陷以 [问题清单](MagicRHI-问题清单.md) 为准。本文中的“拟调整”不代表已经实现；本轮仅更新设计文档，未执行构建或运行测试。
+> 当前代码基线：HEAD `f862722`，`VERSION` 0.6.5.22，本轮复核日期 2026-12-05。
+> 本文只描述接口方向和实施顺序，具体缺陷以 [问题清单](MagicRHI-问题清单.md) 为准。本文中的“拟调整”不代表已经实现；**已经落地并验证的部分集中于第 5.4 节和第 11 节**。
+> 本轮已执行全量 Debug 构建，并实跑 `HelloTriangleTest`（D3D12 + Vulkan）、`TestSwapChain`、`TestBufferCopy`、`TestShaderCompile`，全部通过。
 
 ---
 
@@ -21,9 +22,12 @@ Magic-RHI 的目标不是照搬 D3D12，也不是把 Vulkan 的 `set / binding /
 2. Root CBV/SRV/UAV 直接接收 GPU Virtual Address，Vulkan 没有原生等价物；
 3. `DescriptorHeap + Table Offset` 的绑定方式接近 D3D12，Vulkan 需要额外构造和缓存 Descriptor Set；
 4. 纹理和采样器 View 创建参数不足，后端只能分配空槽位；
-5. 动态状态契约没有区分 D3D12 的 PSO 静态状态与真正可动态修改的状态。
+5. 动态状态契约没有区分 D3D12 的 PSO 静态状态与真正可动态修改的状态；
+6. 固定功能状态用「状态对象指针」表达，而两个后端都只接受**值**（`D3D12_*_DESC` / `VkPipeline*CreateInfo`），这层对象在任何后端都没有对应物。
 
 因此本轮原则是：**保留公共骨架，集中修正高摩擦接口，不做整套推倒重写。**
+
+> 第 6 条是本轮新增并已落地：`RHIRasterizerState / RHIBlendState / RHIDepthStencilState` 三个空类已删除，改为 `RHIDefinitions.h` 中的值类型描述，详见 5.4。
 
 ---
 
@@ -63,7 +67,10 @@ Magic-RHI 的目标不是照搬 D3D12，也不是把 Vulkan 的 `set / binding /
 1. **表达的是两个后端都需要的语义**，而不是某个 API 的实现细节；
 2. **无法从现有描述稳定推导**，或者现有推导会造成双后端行为不同；
 3. **能消除一个明确的正确性、生命周期或表达能力问题**；
-4. 公共头中不出现 `Vk*`、`D3D12_*`、原生句柄或原生布局类型。
+4. 公共头中不出现 `Vk*`、`D3D12_*`、原生句柄或原生布局类型；
+5. **字段必须能被两个后端真正兑现**。只有一个后端能生效的字段（例如 D3D11 遗留的 `ScissorEnable`、D3D12 不存在的 `LineWidth`、需要 Vulkan 扩展的线抗锯齿开关）不得进入公共描述——它们会让调用方写出“看起来生效、实际被静默丢弃”的配置。
+
+第 5 条是本轮新增的硬性约束，起因是第一版 `RasterizerStateDesc` 按 D3D11/D3D12 混合模型写了 12 个字段，其中 5 个只有单侧有效。
 
 后端专有信息继续放在各自的 `Internal` 中。`GraphicsQueueRequirements` 这类中性基类若继续用于多态交接，必须先保证基类具有虚析构。
 
@@ -330,16 +337,91 @@ Buffer View 后续同样需要 Offset、Size、Stride 等描述，不能默认�
 - 具体 PrimitiveTopology；
 - Vulkan PatchList 还需要匹配的 Tessellation 状态。
 
-现有 `OMSetBlendState / OMSetDepthStencilState` 若短期保留，必须明确它们是“后端通过 PSO 缓存模拟的完整状态切换”，不能继续留空却让用户以为已经支持。
+现有 `OMSetBlendState / OMSetDepthStencilState` 已在 2026-12-05 从公共接口删除（见 5.4）。理由不是“暂时没实现”，而是**D3D12 完全没有对应能力**：完整 Blend/DepthStencil 只能编进 PSO，命令级仅剩 `OMSetBlendFactor` 与 `OMSetStencilRef` 两个参数级入口。保留它们等于让公共层承诺一个只有 Vulkan 配合扩展才能兑现的能力。
 
-### 5.3 当前实现需要补齐的地方
+### 5.3 当前实现状态
 
-- D3D12 PSO 的 Blend/Rasterizer/DepthStencil 转换不能继续只返回默认值；
-- D3D12 的 PrimitiveTopologyType 不能固定为 Triangle；
-- Vulkan Graphics PSO 已建立动态渲染和动态状态路径，后续修改必须保持声明与命令侧一致；
-- Vulkan 的 Viewport、Scissor、Topology、VertexBuffer 已有实现，IndexBuffer 仍为空；
-- 两端 `ClearDepthStencilView` 仍需完成；
-- 动态 Viewport/Scissor 的 PSO 声明、数量和命令调用必须配套验证。
+- **D3D12 的 Blend/Rasterizer/DepthStencil 转换已完成**：`ConvertBlendState` / `ConvertRasterizerState` / `ConvertDepthStencilState` 按描述逐字段映射，枚举一律用 `switch` 显式转换，不用 `static_cast`（两边数值顺序不同）；
+- **D3D12 的 `PrimitiveTopologyType` 仍写死 `TRIANGLE`**，尚未从公共描述推导，属于现存缺口；
+- **Vulkan 的 Rasterization / DepthStencil / ColorBlend / Multisample 已按描述填充**，与 D3D12 共用同一套字段语义；
+- **两端的 `ClearDepthStencilView` 仍为空**，是深度链路最后一个空函数；
+- **两端都没有纹理创建入口**（`Device` 没有 `CreateTexture`），`CreateDSVHeapDescriptorView` 只 `Allocate()` 一个槽位、不创建真正的 DSV / `VkImageView`。因此当前**无法构造深度缓冲**，这是 3D 渲染的前置阻塞项；
+- **Vulkan 的 IndexBuffer 仍为空**，动态 Viewport/Scissor 的 PSO 声明与命令侧已配套。
+
+### 5.4 固定功能状态改用值语义（已落地）
+
+#### 5.4.1 删除三个空状态类
+
+`RHIRasterizerState / RHIBlendState / RHIDepthStencilState` 及其后端子类（`RasterizerStateD3D12`、`BlendStateVulKan` 等）全部删除。依据：
+
+- `D3D12_GRAPHICS_PIPELINE_STATE_DESC` 里 `BlendState / RasterizerState / DepthStencilState` 都是**值**字段，不存在 `ID3D12DepthStencilState` 这类对象；
+- `VkGraphicsPipelineCreateInfo` 同理，`VkPipelineDepthStencilStateCreateInfo` 按值嵌入；
+- 三个类都没有字段、没有创建入口，永远只能是 `nullptr`，即使造出对象也只能被读一次然后展开成值。
+
+它们与 `OMSetBlendState / OMSetDepthStencilState` 同源，都是 D3D11「状态对象 + 运行时绑定」模型的残留。
+
+#### 5.4.2 描述结构放入 `RHIDefinitions.h`
+
+```cpp
+struct RasterizerStateDesc;      // FillMode / CullMode / FrontCounterClockwise /
+                                 // DepthBias / DepthBiasClamp / SlopeScaledDepthBias / DepthClipEnable
+struct RenderTargetBlendDesc;    // 单 RT 混合配置 + ColorWriteMask
+struct BlendStateDesc;           // AlphaToCoverage + IndependentBlend + RenderTarget[8]
+struct StencilOpDesc;            // 单面模板操作 + StencilFunc
+struct DepthStencilStateDesc;    // 深度开关 / 写开关 / 比较函数 + 模板 + 掩码
+```
+
+配套枚举加入 `RHITypes.h`：`RHIFillMode`、`RHICullMode`、`RHIBlendFactor`、`RHIBlendOp`、`RHIColorWriteMask`、`RHIStencilOp`。比较函数**不新造枚举**，用 `using RHICompareFunc = SamplerComparisonFunc;` 复用已有八值，它与 `D3D12_COMPARISON_FUNC`、`VkCompareOp` 顺序完全一致。
+
+`GraphicsPipelineStateDesc` 相应改为：
+
+```cpp
+RasterizerStateDesc   RasterizerState{};
+BlendStateDesc        BlendState{};
+DepthStencilStateDesc DepthStencilState{};
+```
+
+字段名刻意与 D3D12 一致，后端转换几乎是逐行对应。
+
+#### 5.4.3 光栅化描述只保留双向可表达字段
+
+第一版按 D3D11/D3D12 混合模型写了 12 个字段，其中 5 个违反 1.3 第 5 条，已删除：
+
+| 删除字段 | 原因 |
+|---|---|
+| `ScissorEnable` | D3D11 独有，`D3D12_RASTERIZER_DESC` 无此成员；D3D12 恒定应用 scissor |
+| `LineWidth` | D3D12 无此字段，线宽恒为 1.0 |
+| `MultisampleEnable` | D3D12 的 MSAA 由 `SampleDesc.Count` 决定，此字段只选择线光栅化算法 |
+| `AntialiasedLineEnable` | 同上，且 Vulkan 侧需 `VK_EXT_line_rasterization` |
+| `DepthBiasEnable` | D3D12 无此概念，偏移由 `DepthBias`/`SlopeScaledDepthBias` 是否为零决定；保留会造成“开关开了但数值全零”这种 D3D12 无法表达的状态 |
+
+最终 7 个字段对 7 条映射，没有一条是“忽略”或“补默认值”。`DepthClipEnable` 映射到 Vulkan 的 `depthClampEnable = !DepthClipEnable`，是同一概念的两个名字，不是缺字段补齐。
+
+#### 5.4.4 矛盾配置抛异常，不做静默修正
+
+早期实现提供一个 `ResolveDepthStencilState`，在“想要深度测试但没有深度格式”时自动把测试关掉。这个做法被否决：它会掩盖调用方错误，而且一旦两端各自“修正”的规则不同，就会出现 D3D12 关了、Vulkan 没关。
+
+改为校验式接口：
+
+```cpp
+inline void ValidateDepthStencilState(const GraphicsPipelineStateDesc& Desc);
+```
+
+两端在 `Initialize` 第一行调用，校验通过后**原样转换，一个字段都不改**。当前拦截四类矛盾：
+
+1. `DepthStencilFormat` 非 `Unknown` 但不是深度格式；
+2. `DepthEnable == true` 但 `DepthStencilFormat == Unknown`；
+3. `DepthEnable == false` 但 `DepthWriteEnable == true`（API 合法但必然是用错了）；
+4. `StencilEnable == true` 但没有深度格式，或格式不含模板分量。
+
+报错信息直接点名字段，例如：
+
+```text
+GraphicsPipelineStateDesc: DepthStencilState.DepthEnable is true but DepthStencilFormat is Unknown;
+declare a depth format or set DepthEnable to false
+```
+
+这条校验上线后立刻暴露了 `HelloTriangleTest` 自身的错误配置：它声明 `DepthStencilFormat = Unknown` 却依赖 `DepthEnable` 的默认 `true`。这正是 D3D12 校验层 ID 680 的成因。测试已改为显式关闭。
 
 ---
 
@@ -401,15 +483,17 @@ virtual void  Unmap(uint64_t Offset = 0, uint64_t Size = 0) = 0;
 
 ## 8. 实施顺序
 
-| 里程碑 | 内容 | 公共接口变化 | 完成判据 |
-|---|---|---|---|
-| M0 | 固定本文契约，更新问题清单对应状态 | 无 | 双后端对 Rendering、View、静态/动态状态的理解一致 |
-| M1 | 增加 `BeginRendering / EndRendering`，保留旧路径兼容 | 新增两个命令 | 两端编译；HelloTriangle 可逐步迁移；Vulkan 不再依赖 Barrier 隐式结束 Rendering |
-| M2 | 增加 View 描述，落实 Texture/Sampler/RTV/DSV 创建 | 增描述结构和参数 | SRV 能读取真实纹理；RTV/DSV 原生 View 非空；Mip/Layer/Aspect 正确 |
-| M3 | 修复 Vulkan 表级 DescriptorSet、Offset、缓存和根描述符回退 | 原则上不改表绑定签名 | 多 Table、多 SRV、非零 Offset 和第二个资源均能正确绑定 |
-| M4 | 收敛 PSO 静态/动态状态，补 IndexBuffer 和 ClearDepthStencil | 以契约和描述补充为主 | D3D12/Vulkan 对同一绘制状态有一致结果，校验层无相关错误 |
-| M5 | 统一子资源、InitialState、CreateBuffer const、Map 范围 | 小规模签名和默认值调整 | 回读、上传、首次 Barrier、子资源和 ConstantBuffer 测试通过 |
-| M6 | 删除 Rendering 和 Root Descriptor 的兼容旧路径 | 删除已弃用接口 | 仓库调用方全部使用新契约，无双套语义继续漂移 |
+| 里程碑 | 内容 | 公共接口变化 | 完成判据 | 现状（2026-12-05） |
+|---|---|---|---|---|
+| M0 | 固定本文契约，更新问题清单对应状态 | 无 | 双后端对 Rendering、View、静态/动态状态的理解一致 | **部分完成**：静态/动态边界与状态值语义已落地（5.4、11） |
+| M1 | 增加 `BeginRendering / EndRendering`，保留旧路径兼容 | 新增两个命令 | 两端编译；HelloTriangle 可逐步迁移；Vulkan 不再依赖 Barrier 隐式结束 Rendering | 未开始 |
+| M2 | 增加 View 描述，落实 Texture/Sampler/RTV/DSV 创建 | 增描述结构和参数 | SRV 能读取真实纹理；RTV/DSV 原生 View 非空；Mip/Layer/Aspect 正确 | 未开始（当前连 `CreateTexture` 都没有） |
+| M3 | 修复 Vulkan 表级 DescriptorSet、Offset、缓存和根描述符回退 | 原则上不改表绑定签名 | 多 Table、多 SRV、非零 Offset 和第二个资源均能正确绑定 | 未开始 |
+| M4 | 收敛 PSO 静态/动态状态，补 IndexBuffer 和 ClearDepthStencil | 以契约和描述补充为主 | D3D12/Vulkan 对同一绘制状态有一致结果，校验层无相关错误 | **状态部分完成**：转换与校验已落地；IndexBuffer、ClearDepthStencilView、TopologyType 仍缺 |
+| M5 | 统一子资源、InitialState、CreateBuffer const、Map 范围 | 小规模签名和默认值调整 | 回读、上传、首次 Barrier、子资源和 ConstantBuffer 测试通过 | 未开始 |
+| M6 | 删除 Rendering 和 Root Descriptor 的兼容旧路径 | 删除已弃用接口 | 仓库调用方全部使用新契约，无双套语义继续漂移 | 未开始 |
+
+> 表格新增“现状”列，口径为 2026-12-05、HEAD `f862722`。M4 的状态部分已在本轮完成，这是当前唯一有实质推进的里程碑。
 
 M2、M3 和 M5 的部分工作可以并行，但 M1 的公共 Rendering 契约应先确定，避免继续扩大隐式行为。
 
@@ -436,9 +520,12 @@ M2、M3 和 M5 的部分工作可以并行，但 M1 的公共 Rendering 契约�
 
 ### PSO 与资源
 
-- [ ] D3D12 不再忽略调用方 Blend/Rasterizer/DepthStencil 描述；
-- [ ] 动态状态与 PSO 静态状态的边界和文档一致；
-- [ ] IndexBuffer、ClearDepthStencilView 在两端可用；
+- [x] D3D12 不再忽略调用方 Blend/Rasterizer/DepthStencil 描述（2026-12-05 已实现并双后端实跑）；
+- [x] 矛盾状态配置由 `ValidateDepthStencilState` 抛异常，不再静默修正；
+- [x] 动态状态与 PSO 静态状态的边界和文档一致：完整状态进入 PSO，命令级只保留 Viewport/Scissor/BlendFactor/StencilRef；
+- [ ] IndexBuffer、ClearDepthStencilView 在两端可用（**未满足**：两端 `ClearDepthStencilView` 为空，Vulkan `IASetIndexBuffer` 为空）；
+- [ ] 能真正创建并使用深度缓冲（**未满足**：`Device` 无纹理创建入口，`CreateDSVHeapDescriptorView` 只占槽）；
+- [ ] D3D12 的 `PrimitiveTopologyType` 从公共描述推导（**未满足**：仍写死 `TRIANGLE`）；
 - [ ] 首次和后续 Barrier 的 Layout/State 均正确；
 - [ ] ConstantBuffer 对齐不修改调用方 Desc，也不越界读取初始数据；
 - [ ] Map/Unmap 范围与非 Coherent 内存路径有覆盖。
@@ -456,10 +543,62 @@ M2、M3 和 M5 的部分工作可以并行，但 M1 的公共 Rendering 契约�
 7. **不新增平行的 ResourceAccess 状态系统。** 继续复用 RHIResourceState。
 8. **不在本轮扩展 Bindless、多 GPU、Mesh Shader 或自动同步系统。** 这些不应阻塞当前公共语义收敛。
 9. **不继续维护大量易过期的逐行号“当前状态”快照。** 具体落地状态在提交和问题清单中更新，本文保持方向稳定。
+10. **不替调用方修正配置。** 参数矛盾一律抛异常并点名字段，不做“猜意图”的静默降级——静默修正会让同一个错误在两端被修正成不同的结果。
 
 ---
 
-## 11. 最终设计判断
+## 11. 本轮已落地（2026-12-05，HEAD `f862722`）
+
+以下内容不是方案，而是已经在代码里并经过构建与运行验证的现状。
+
+### 11.1 公共接口变化
+
+| 变化 | 内容 |
+|---|---|
+| 删除 | `OMSetDepthStencilState`、`OMSetBlendState`（含两端 `override` 与空实现） |
+| 删除 | `RHIRasterizerState`、`RHIBlendState`、`RHIDepthStencilState` 及两端的空子类 |
+| 新增 | `RasterizerStateDesc`、`RenderTargetBlendDesc`、`BlendStateDesc`、`StencilOpDesc`、`DepthStencilStateDesc`（`RHIDefinitions.h`） |
+| 新增 | `RHIFillMode`、`RHICullMode`、`RHIBlendFactor`、`RHIBlendOp`、`RHIColorWriteMask`、`RHIStencilOp`、`using RHICompareFunc`（`RHITypes.h`） |
+| 新增 | `ValidateDepthStencilState`（`RHIPipelineState.h`，inline，抛 `std::runtime_error`） |
+| 变更 | `GraphicsPipelineStateDesc` 的三个状态指针改为值类型字段 |
+
+### 11.2 后端实现
+
+- **D3D12**：补齐 8 个转换函数（FillMode / CullMode / ComparisonFunc / StencilOp / BlendFactor / BlendOp / RenderTargetBlend / 三个主转换）；
+- **Vulkan**：补齐 5 个 `ToVk*` 映射，接上 `depthClampEnable`、`frontFace`、`alphaToCoverageEnable`、`IndependentBlendEnable`、逐 RT 混合、模板前后两面；
+- **两端一致**：`ResolveDepthStencilState` 已不存在，`ValidateDepthStencilState` 在 `Initialize` 入口统一调用。
+
+### 11.3 着色器编译器（同一基线，前序轮次落地）
+
+- 公共层收敛为 `RHIModule::CreateShaderCompiler()` + `IShaderCompiler::BuildShaderArtifacts(const ShaderBuildRequest&) -> ShaderBuildOutput`；
+- 内部由继承树改为组合：`ShaderCompiler` 持有 `CompilerContext`（DXC COM 对象 + 后端策略）、`DxcCompiler`、`SPIRVReflector`；
+- 删除 `BeginCompiler/EndCompiler`、`thread_local IShaderCompiler*`、各单例与 `Internal::GetCompilerContext()` 补丁；
+- DXC 升级到 1.10（`1.10.2611.19`），引入 `Internal/DxcCompat.h` 做平台桥接：Windows 侧保留 `<windows.h>`（`dxcapi.h` 依赖它提供 `HRESULT`/`GUID`/SAL），POSIX 侧靠 `dxcapi.h` 自动拉 `WinAdapter.h`；COM 对象统一用 `DxcPtr = std::unique_ptr<T, DxcReleaser>` 管理，不再出现 `Microsoft::WRL::ComPtr`；
+- 按需求未引入 `dxil.dll` / `libdxil`：实测 `dxcompiler.dll` 的导入表不含 `dxil.dll`，把 `dxil.dll` 改名后编译仍成功，仅跳过官方 DXIL 校验。
+
+### 11.4 验证记录
+
+```text
+构建：Debug 全量通过（Core / RHI / D3D12RHI / VulKanRHI / 4 个测试目标）
+HelloTriangleTest：Vulkan Passed、D3D12 Passed，无 D3D12 校验层警告（ID 680 已消失）
+TestSwapChain：2/2 passed
+TestBufferCopy：1/1 passed
+TestShaderCompile：D3D12 DXIL、Vulkan SPIR-V、三线程并发、文件/内存源码、反射全部通过
+```
+
+### 11.5 下一步的真实阻塞
+
+深度链路距离“能用”还差三件，按依赖顺序（对应[问题清单](MagicRHI-问题清单.md)的 N15、N16、P1-5/P1-16）：
+
+1. `Device::CreateTexture(const TextureDesc&)` —— 当前完全没有纹理创建入口，纹理只能来自 SwapChain 后缓冲（N15）；
+2. `CreateDSVHeapDescriptorView` 真正创建 DSV / `VkImageView`，而不是只 `Allocate()` 槽位（N16）；
+3. `ClearDepthStencilView` 两端实现（D3D12 一行 `ClearDepthStencilView`；Vulkan 需 `vkCmdClearAttachments` + `VK_IMAGE_ASPECT_DEPTH_BIT`，且 `loadOp` 必须是 `LOAD`）。
+
+第 1 项是最大的工程，建议单独立项。三项之外还有一个不等人的小项：D3D12 的 `PrimitiveTopologyType` 仍写死 `TRIANGLE`（问题清单 P1-7），改动点就在刚重写的 PSO 转换函数附近。
+
+---
+
+## 12. 最终设计判断
 
 这套 RHI 可以继续采用“D3D12 直接转发、Vulkan 负责翻译”的实现方式。中间层的关键不在于两端代码行数是否相似，而在于：
 
