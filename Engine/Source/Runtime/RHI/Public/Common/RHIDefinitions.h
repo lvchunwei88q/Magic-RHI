@@ -107,7 +107,7 @@ struct RasterizerStateDesc
 	int32_t DepthBias                   = 0;                     // Constant Depth Bias (non-zero enables)
 	float DepthBiasClamp                = 0.0f;                  // Depth Bias Clamp
 	float SlopeScaledDepthBias          = 0.0f;                  // Slope-Scaled Depth Bias
-	bool DepthClipEnable                = true;                  // Depth Clipping
+	bool DepthClipEnable                = true;                  // Depth Clipping (FALSE is equivalent to Vulkan's depthClamp)
 };
 
 /**
