@@ -546,7 +546,9 @@ namespace RHI
         rasterizationState.depthBiasConstantFactor = static_cast<float>(rasterizer.DepthBias);
         rasterizationState.depthBiasClamp = rasterizer.DepthBiasClamp;
         rasterizationState.depthBiasSlopeFactor = rasterizer.SlopeScaledDepthBias;
-        rasterizationState.lineWidth = rasterizer.LineWidth;
+        // D3D12 has no LineWidth and is fixed at 1.0, so keep both backends identical. Wide lines
+        // would additionally require the wideLines feature, which is not requested.
+        rasterizationState.lineWidth = 1.0f;
 
         // ---- Multisample ----
         // TODO: read the sample count once GraphicsPipelineStateDesc carries one (D3D12 SampleDesc.Count = 1).

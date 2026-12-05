@@ -89,23 +89,25 @@ struct BarrierDesc
 
 /**
  * @brief Rasterizer state description.
- * Field layout follows D3D12_RASTERIZER_DESC; the Vulkan backend maps it onto
- * VkPipelineRasterizationStateCreateInfo.
+ *
+ * Only fields that both backends can honour are exposed. D3D11 leftovers with no D3D12
+ * counterpart (ScissorEnable, LineWidth) and line-anti-aliasing switches that require a Vulkan
+ * extension (MultisampleEnable, AntialiasedLineEnable) are deliberately absent: exposing them
+ * would let callers configure something one backend silently drops.
+ *
+ * Depth bias is enabled by the values, not by a flag: D3D12 has no DepthBiasEnable and applies
+ * the bias whenever DepthBias or SlopeScaledDepthBias is non-zero, which the Vulkan backend
+ * mirrors through depthBiasEnable.
  */
 struct RasterizerStateDesc
 {
 	RHIFillMode FillMode                = RHIFillMode::Solid;    // 多边形填充模式
 	RHICullMode CullMode                = RHICullMode::Back;     // 背面剔除
 	bool FrontCounterClockwise          = false;                 // 正面为逆时针
-	bool DepthBiasEnable                = false;                 // 是否开启深度偏移
-	int32_t DepthBias                   = 0;                     // 常量深度偏移
+	int32_t DepthBias                   = 0;                     // 常量深度偏移（非零即启用）
 	float DepthBiasClamp                = 0.0f;                  // 深度偏移钳制
 	float SlopeScaledDepthBias          = 0.0f;                  // 斜率缩放深度偏移
-	bool DepthClipEnable                = true;                  // 深度裁剪
-	bool MultisampleEnable              = false;                 // 多重采样
-	bool AntialiasedLineEnable          = false;                 // 抗锯齿线
-	bool ScissorEnable                  = false;                 // 裁剪矩形测试
-	float LineWidth                     = 1.0f;                  // 线宽
+	bool DepthClipEnable                = true;                  // 深度裁剪（FALSE 等价于 Vulkan 的 depthClamp）
 };
 
 /**

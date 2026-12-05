@@ -151,10 +151,11 @@ namespace RHI
             desc.DepthBiasClamp        = rasterizerState.DepthBiasClamp;
             desc.SlopeScaledDepthBias  = rasterizerState.SlopeScaledDepthBias;
             desc.DepthClipEnable       = rasterizerState.DepthClipEnable;
-            desc.MultisampleEnable     = rasterizerState.MultisampleEnable;
-            desc.AntialiasedLineEnable = rasterizerState.AntialiasedLineEnable;
-            // D3D12 always applies the scissor rect；RasterizerStateDesc::ScissorEnable is a
-            // D3D11 leftover that only Vulkan can honour, so it is intentionally ignored here.
+            // Line anti-aliasing and scissor toggles are not exposed by the RHI: D3D12 has no
+            // ScissorEnable / LineWidth, and its MultisampleEnable / AntialiasedLineEnable only
+            // select a line rasterization algorithm, which Vulkan cannot mirror without an extension.
+            desc.MultisampleEnable     = FALSE;
+            desc.AntialiasedLineEnable = FALSE;
             desc.ForcedSampleCount     = 0;
             desc.ConservativeRaster    = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF;
             return desc;
