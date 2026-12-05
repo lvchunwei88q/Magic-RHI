@@ -133,7 +133,97 @@ enum class SamplerComparisonFunc : uint8_t
 };
 
 /**
- * @brief 缓冲区堆类型，决定缓冲区的内存位置和 CPU/GPU 访问权限。
+ * @brief Comparison function, shared by depth, stencil and comparison samplers.
+ * The eight values line up one-to-one with D3D12_COMPARISON_FUNC and VkCompareOp.
+ */
+using RHICompareFunc = SamplerComparisonFunc;
+
+/**
+ * @brief Polygon fill mode（D3D12_FILL_MODE / VkPolygonMode）。
+ */
+enum class RHIFillMode : uint8_t
+{
+	Wireframe,
+	Solid
+};
+
+/**
+ * @brief Triangle culling mode（D3D12_CULL_MODE / VkCullModeFlags）。
+ */
+enum class RHICullMode : uint8_t
+{
+	None,
+	Front,
+	Back
+};
+
+/**
+ * @brief Blend factor（D3D12_BLEND / VkBlendFactor）。
+ */
+enum class RHIBlendFactor : uint8_t
+{
+	Zero,
+	One,
+	SrcColor,
+	InvSrcColor,
+	SrcAlpha,
+	InvSrcAlpha,
+	DestAlpha,
+	InvDestAlpha,
+	DestColor,
+	InvDestColor,
+	SrcAlphaSaturate,
+	BlendFactor,
+	InvBlendFactor,
+	Src1Color,
+	InvSrc1Color,
+	Src1Alpha,
+	InvSrc1Alpha
+};
+
+/**
+ * @brief Blend operation（D3D12_BLEND_OP / VkBlendOp）。
+ */
+enum class RHIBlendOp : uint8_t
+{
+	Add,
+	Subtract,
+	ReverseSubtract,
+	Min,
+	Max
+};
+
+/**
+ * @brief Color write mask bits（D3D12_COLOR_WRITE_ENABLE / VkColorComponentFlagBits）。
+ */
+enum class RHIColorWriteMask : uint8_t
+{
+	None  = 0,
+	Red   = 1 << 0,
+	Green = 1 << 1,
+	Blue  = 1 << 2,
+	Alpha = 1 << 3,
+	All   = Red | Green | Blue | Alpha
+};
+ENUM_CLASS_FLAGS(RHIColorWriteMask);
+
+/**
+ * @brief Stencil operation（D3D12_STENCIL_OP / VkStencilOp）。
+ */
+enum class RHIStencilOp : uint8_t
+{
+	Keep,
+	Zero,
+	Replace,
+	IncrementSaturate,
+	DecrementSaturate,
+	Invert,
+	Increment,
+	Decrement
+};
+
+/**
+ * @brief Buffer heap type, which determines the buffer's memory location and CPU/GPU access permissions.
  */
 enum class BufferHeapType : uint8_t
 {

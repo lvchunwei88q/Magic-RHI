@@ -22,33 +22,164 @@ namespace RHI
             }
         }
         
-        D3D12_BLEND_DESC ConvertBlendState(RHIBlendState* blendState)
+        D3D12_FILL_MODE ConvertFillMode(RHIFillMode fillMode)
         {
-            D3D12_BLEND_DESC desc = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
-            if (blendState)
+            switch (fillMode)
             {
-                // TODO: Blend state data initialization
+            case RHIFillMode::Wireframe: return D3D12_FILL_MODE_WIREFRAME;
+            case RHIFillMode::Solid:     return D3D12_FILL_MODE_SOLID;
+            default:                     return D3D12_FILL_MODE_SOLID;
             }
+        }
+
+        D3D12_CULL_MODE ConvertCullMode(RHICullMode cullMode)
+        {
+            switch (cullMode)
+            {
+            case RHICullMode::None:  return D3D12_CULL_MODE_NONE;
+            case RHICullMode::Front: return D3D12_CULL_MODE_FRONT;
+            case RHICullMode::Back:  return D3D12_CULL_MODE_BACK;
+            default:                 return D3D12_CULL_MODE_BACK;
+            }
+        }
+
+        // RHICompareFunc orders its values exactly like D3D12_COMPARISON_FUNC (NEVER = 1 ... ALWAYS = 8).
+        D3D12_COMPARISON_FUNC ConvertComparisonFunc(RHICompareFunc func)
+        {
+            switch (func)
+            {
+            case RHICompareFunc::Never:        return D3D12_COMPARISON_FUNC_NEVER;
+            case RHICompareFunc::Less:         return D3D12_COMPARISON_FUNC_LESS;
+            case RHICompareFunc::Equal:        return D3D12_COMPARISON_FUNC_EQUAL;
+            case RHICompareFunc::LessEqual:    return D3D12_COMPARISON_FUNC_LESS_EQUAL;
+            case RHICompareFunc::Greater:      return D3D12_COMPARISON_FUNC_GREATER;
+            case RHICompareFunc::NotEqual:     return D3D12_COMPARISON_FUNC_NOT_EQUAL;
+            case RHICompareFunc::GreaterEqual: return D3D12_COMPARISON_FUNC_GREATER_EQUAL;
+            case RHICompareFunc::Always:       return D3D12_COMPARISON_FUNC_ALWAYS;
+            default:                           return D3D12_COMPARISON_FUNC_ALWAYS;
+            }
+        }
+
+        D3D12_STENCIL_OP ConvertStencilOp(RHIStencilOp op)
+        {
+            switch (op)
+            {
+            case RHIStencilOp::Keep:              return D3D12_STENCIL_OP_KEEP;
+            case RHIStencilOp::Zero:              return D3D12_STENCIL_OP_ZERO;
+            case RHIStencilOp::Replace:           return D3D12_STENCIL_OP_REPLACE;
+            case RHIStencilOp::IncrementSaturate: return D3D12_STENCIL_OP_INCR_SAT;
+            case RHIStencilOp::DecrementSaturate: return D3D12_STENCIL_OP_DECR_SAT;
+            case RHIStencilOp::Invert:            return D3D12_STENCIL_OP_INVERT;
+            case RHIStencilOp::Increment:         return D3D12_STENCIL_OP_INCR;
+            case RHIStencilOp::Decrement:         return D3D12_STENCIL_OP_DECR;
+            default:                              return D3D12_STENCIL_OP_KEEP;
+            }
+        }
+
+        D3D12_BLEND ConvertBlendFactor(RHIBlendFactor factor)
+        {
+            switch (factor)
+            {
+            case RHIBlendFactor::Zero:             return D3D12_BLEND_ZERO;
+            case RHIBlendFactor::One:              return D3D12_BLEND_ONE;
+            case RHIBlendFactor::SrcColor:         return D3D12_BLEND_SRC_COLOR;
+            case RHIBlendFactor::InvSrcColor:      return D3D12_BLEND_INV_SRC_COLOR;
+            case RHIBlendFactor::SrcAlpha:         return D3D12_BLEND_SRC_ALPHA;
+            case RHIBlendFactor::InvSrcAlpha:      return D3D12_BLEND_INV_SRC_ALPHA;
+            case RHIBlendFactor::DestAlpha:        return D3D12_BLEND_DEST_ALPHA;
+            case RHIBlendFactor::InvDestAlpha:     return D3D12_BLEND_INV_DEST_ALPHA;
+            case RHIBlendFactor::DestColor:        return D3D12_BLEND_DEST_COLOR;
+            case RHIBlendFactor::InvDestColor:     return D3D12_BLEND_INV_DEST_COLOR;
+            case RHIBlendFactor::SrcAlphaSaturate: return D3D12_BLEND_SRC_ALPHA_SAT;
+            case RHIBlendFactor::BlendFactor:      return D3D12_BLEND_BLEND_FACTOR;
+            case RHIBlendFactor::InvBlendFactor:   return D3D12_BLEND_INV_BLEND_FACTOR;
+            case RHIBlendFactor::Src1Color:        return D3D12_BLEND_SRC1_COLOR;
+            case RHIBlendFactor::InvSrc1Color:     return D3D12_BLEND_INV_SRC1_COLOR;
+            case RHIBlendFactor::Src1Alpha:        return D3D12_BLEND_SRC1_ALPHA;
+            case RHIBlendFactor::InvSrc1Alpha:     return D3D12_BLEND_INV_SRC1_ALPHA;
+            default:                               return D3D12_BLEND_ONE;
+            }
+        }
+
+        D3D12_BLEND_OP ConvertBlendOp(RHIBlendOp op)
+        {
+            switch (op)
+            {
+            case RHIBlendOp::Add:             return D3D12_BLEND_OP_ADD;
+            case RHIBlendOp::Subtract:        return D3D12_BLEND_OP_SUBTRACT;
+            case RHIBlendOp::ReverseSubtract: return D3D12_BLEND_OP_REV_SUBTRACT;
+            case RHIBlendOp::Min:             return D3D12_BLEND_OP_MIN;
+            case RHIBlendOp::Max:             return D3D12_BLEND_OP_MAX;
+            default:                          return D3D12_BLEND_OP_ADD;
+            }
+        }
+
+        D3D12_RENDER_TARGET_BLEND_DESC ConvertRenderTargetBlend(const RenderTargetBlendDesc& desc)
+        {
+            D3D12_RENDER_TARGET_BLEND_DESC d3dDesc{};
+            d3dDesc.BlendEnable           = desc.BlendEnable;
+            d3dDesc.LogicOpEnable         = FALSE;   // RHI has no logic op yet
+            d3dDesc.LogicOp               = D3D12_LOGIC_OP_NOOP;
+            d3dDesc.SrcBlend              = ConvertBlendFactor(desc.SrcColorBlendFactor);
+            d3dDesc.DestBlend             = ConvertBlendFactor(desc.DestColorBlendFactor);
+            d3dDesc.BlendOp               = ConvertBlendOp(desc.ColorBlendOp);
+            d3dDesc.SrcBlendAlpha         = ConvertBlendFactor(desc.SrcAlphaBlendFactor);
+            d3dDesc.DestBlendAlpha        = ConvertBlendFactor(desc.DestAlphaBlendFactor);
+            d3dDesc.BlendOpAlpha          = ConvertBlendOp(desc.AlphaBlendOp);
+            // RHIColorWriteMask uses the same bit layout as D3D12_COLOR_WRITE_ENABLE
+            d3dDesc.RenderTargetWriteMask = static_cast<UINT8>(desc.ColorWriteMask);
+            return d3dDesc;
+        }
+
+        D3D12_BLEND_DESC ConvertBlendState(const BlendStateDesc& blendState)
+        {
+            D3D12_BLEND_DESC desc{};
+            desc.AlphaToCoverageEnable  = blendState.AlphaToCoverageEnable;
+            desc.IndependentBlendEnable = blendState.IndependentBlendEnable;
+            for (UINT i = 0; i < D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT; ++i)
+                desc.RenderTarget[i] = ConvertRenderTargetBlend(blendState.RenderTarget[i]);
             return desc;
         }
 
-        D3D12_RASTERIZER_DESC ConvertRasterizerState(RHIRasterizerState* rasterizerState)
+        D3D12_RASTERIZER_DESC ConvertRasterizerState(const RasterizerStateDesc& rasterizerState)
         {
-            D3D12_RASTERIZER_DESC desc = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
-            if (rasterizerState)
-            {
-                // TODO: Rasterizer state data initialization
-            }
+            D3D12_RASTERIZER_DESC desc{};
+            desc.FillMode              = ConvertFillMode(rasterizerState.FillMode);
+            desc.CullMode              = ConvertCullMode(rasterizerState.CullMode);
+            desc.FrontCounterClockwise = rasterizerState.FrontCounterClockwise;
+            desc.DepthBias             = rasterizerState.DepthBias;
+            desc.DepthBiasClamp        = rasterizerState.DepthBiasClamp;
+            desc.SlopeScaledDepthBias  = rasterizerState.SlopeScaledDepthBias;
+            desc.DepthClipEnable       = rasterizerState.DepthClipEnable;
+            desc.MultisampleEnable     = rasterizerState.MultisampleEnable;
+            desc.AntialiasedLineEnable = rasterizerState.AntialiasedLineEnable;
+            // D3D12 always applies the scissor rect；RasterizerStateDesc::ScissorEnable is a
+            // D3D11 leftover that only Vulkan can honour, so it is intentionally ignored here.
+            desc.ForcedSampleCount     = 0;
+            desc.ConservativeRaster    = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF;
             return desc;
         }
 
-        D3D12_DEPTH_STENCIL_DESC ConvertDepthStencilState(RHIDepthStencilState* depthStencilState)
+        D3D12_DEPTH_STENCIL_DESC ConvertDepthStencilState(const DepthStencilStateDesc& depthStencilState)
         {
-            D3D12_DEPTH_STENCIL_DESC desc = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
-            if (depthStencilState)
-            {
-                // TODO: Depth stencil state data initialization
-            }
+            D3D12_DEPTH_STENCIL_DESC desc{};
+            desc.DepthEnable      = depthStencilState.DepthEnable;
+            desc.DepthWriteMask   = depthStencilState.DepthWriteEnable ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+            desc.DepthFunc        = ConvertComparisonFunc(depthStencilState.DepthFunc);
+            desc.StencilEnable    = depthStencilState.StencilEnable;
+            desc.StencilReadMask  = depthStencilState.StencilReadMask;
+            desc.StencilWriteMask = depthStencilState.StencilWriteMask;
+
+            desc.FrontFace.StencilFailOp      = ConvertStencilOp(depthStencilState.FrontFace.StencilFailOp);
+            desc.FrontFace.StencilDepthFailOp = ConvertStencilOp(depthStencilState.FrontFace.StencilDepthFailOp);
+            desc.FrontFace.StencilPassOp      = ConvertStencilOp(depthStencilState.FrontFace.StencilPassOp);
+            desc.FrontFace.StencilFunc        = ConvertComparisonFunc(depthStencilState.FrontFace.StencilFunc);
+            desc.BackFace = desc.FrontFace;
+
+            desc.BackFace.StencilFailOp      = ConvertStencilOp(depthStencilState.BackFace.StencilFailOp);
+            desc.BackFace.StencilDepthFailOp = ConvertStencilOp(depthStencilState.BackFace.StencilDepthFailOp);
+            desc.BackFace.StencilPassOp      = ConvertStencilOp(depthStencilState.BackFace.StencilPassOp);
+            desc.BackFace.StencilFunc        = ConvertComparisonFunc(depthStencilState.BackFace.StencilFunc);
             return desc;
         }
 
@@ -77,6 +208,9 @@ namespace RHI
 
     bool RHIPipelineStateD3D12::Initialize(Device* device, const GraphicsPipelineStateDesc& desc)
     {
+        // Reject contradictory fixed-function state before creating any D3D12 object.
+        ValidateDepthStencilState(desc);
+
         // check params
         if (!device || !desc.pRootSignature || !desc.pVertexShader || !desc.pPixelShader)
         {
@@ -143,21 +277,11 @@ namespace RHI
             psoDesc.DS = CD3DX12_SHADER_BYTECODE(dsShader->GetBytecode().data(), static_cast<UINT>(dsShader->GetBytecode().size()));
         }
 
-        psoDesc.BlendState = ConvertBlendState(desc.pBlendState);
+        psoDesc.BlendState = ConvertBlendState(desc.BlendState);
         psoDesc.SampleMask = UINT_MAX;
-        psoDesc.RasterizerState = ConvertRasterizerState(desc.pRasterizerState);
-        psoDesc.DepthStencilState = ConvertDepthStencilState(desc.pDepthStencilState);
-
-        if (desc.DepthStencilFormat != RHITextureFormat::Unknown && !IsDepthFormat(desc.DepthStencilFormat))
-            ThrowErrorMessage("DepthStencil format is not depth format");
+        psoDesc.RasterizerState = ConvertRasterizerState(desc.RasterizerState);
+        psoDesc.DepthStencilState = ConvertDepthStencilState(desc.DepthStencilState);
         psoDesc.DSVFormat = ToDXGIFormat(desc.DepthStencilFormat);
-        // If the depth stencil format is unknown, disable depth and stencil testing.
-        if (desc.DepthStencilFormat == RHITextureFormat::Unknown)
-        {
-            psoDesc.DepthStencilState.DepthEnable = FALSE;
-            psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
-            psoDesc.DepthStencilState.StencilEnable = FALSE;
-        }
 
         psoDesc.NumRenderTargets = desc.NumRenderTargets;
         for (UINT i = 0; i < desc.NumRenderTargets; ++i)

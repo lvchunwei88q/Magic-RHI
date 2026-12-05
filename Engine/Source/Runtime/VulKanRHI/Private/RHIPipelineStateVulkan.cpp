@@ -51,6 +51,106 @@ namespace RHI
 
     namespace
     {
+        // ---- Fixed-function state conversion ----
+        // RHICompareFunc orders its values exactly like VkCompareOp (NEVER = 0 ... ALWAYS = 7).
+        VkCompareOp ToVkCompareOp(RHICompareFunc func)
+        {
+            switch (func)
+            {
+            case RHICompareFunc::Never:        return VK_COMPARE_OP_NEVER;
+            case RHICompareFunc::Less:         return VK_COMPARE_OP_LESS;
+            case RHICompareFunc::Equal:        return VK_COMPARE_OP_EQUAL;
+            case RHICompareFunc::LessEqual:    return VK_COMPARE_OP_LESS_OR_EQUAL;
+            case RHICompareFunc::Greater:      return VK_COMPARE_OP_GREATER;
+            case RHICompareFunc::NotEqual:     return VK_COMPARE_OP_NOT_EQUAL;
+            case RHICompareFunc::GreaterEqual: return VK_COMPARE_OP_GREATER_OR_EQUAL;
+            case RHICompareFunc::Always:       return VK_COMPARE_OP_ALWAYS;
+            default:                           return VK_COMPARE_OP_ALWAYS;
+            }
+        }
+
+        VkStencilOp ToVkStencilOp(RHIStencilOp op)
+        {
+            switch (op)
+            {
+            case RHIStencilOp::Keep:              return VK_STENCIL_OP_KEEP;
+            case RHIStencilOp::Zero:              return VK_STENCIL_OP_ZERO;
+            case RHIStencilOp::Replace:           return VK_STENCIL_OP_REPLACE;
+            case RHIStencilOp::IncrementSaturate: return VK_STENCIL_OP_INCREMENT_AND_CLAMP;
+            case RHIStencilOp::DecrementSaturate: return VK_STENCIL_OP_DECREMENT_AND_CLAMP;
+            case RHIStencilOp::Invert:            return VK_STENCIL_OP_INVERT;
+            case RHIStencilOp::Increment:         return VK_STENCIL_OP_INCREMENT_AND_WRAP;
+            case RHIStencilOp::Decrement:         return VK_STENCIL_OP_DECREMENT_AND_WRAP;
+            default:                              return VK_STENCIL_OP_KEEP;
+            }
+        }
+
+        VkBlendFactor ToVkBlendFactor(RHIBlendFactor factor)
+        {
+            switch (factor)
+            {
+            case RHIBlendFactor::Zero:             return VK_BLEND_FACTOR_ZERO;
+            case RHIBlendFactor::One:              return VK_BLEND_FACTOR_ONE;
+            case RHIBlendFactor::SrcColor:         return VK_BLEND_FACTOR_SRC_COLOR;
+            case RHIBlendFactor::InvSrcColor:      return VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
+            case RHIBlendFactor::SrcAlpha:         return VK_BLEND_FACTOR_SRC_ALPHA;
+            case RHIBlendFactor::InvSrcAlpha:      return VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+            case RHIBlendFactor::DestAlpha:        return VK_BLEND_FACTOR_DST_ALPHA;
+            case RHIBlendFactor::InvDestAlpha:     return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
+            case RHIBlendFactor::DestColor:        return VK_BLEND_FACTOR_DST_COLOR;
+            case RHIBlendFactor::InvDestColor:     return VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
+            case RHIBlendFactor::SrcAlphaSaturate: return VK_BLEND_FACTOR_SRC_ALPHA_SATURATE;
+            case RHIBlendFactor::BlendFactor:      return VK_BLEND_FACTOR_CONSTANT_COLOR;
+            case RHIBlendFactor::InvBlendFactor:   return VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR;
+            case RHIBlendFactor::Src1Color:        return VK_BLEND_FACTOR_SRC1_COLOR;
+            case RHIBlendFactor::InvSrc1Color:     return VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR;
+            case RHIBlendFactor::Src1Alpha:        return VK_BLEND_FACTOR_SRC1_ALPHA;
+            case RHIBlendFactor::InvSrc1Alpha:     return VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA;
+            default:                               return VK_BLEND_FACTOR_ONE;
+            }
+        }
+
+        VkBlendOp ToVkBlendOp(RHIBlendOp op)
+        {
+            switch (op)
+            {
+            case RHIBlendOp::Add:             return VK_BLEND_OP_ADD;
+            case RHIBlendOp::Subtract:        return VK_BLEND_OP_SUBTRACT;
+            case RHIBlendOp::ReverseSubtract: return VK_BLEND_OP_REVERSE_SUBTRACT;
+            case RHIBlendOp::Min:             return VK_BLEND_OP_MIN;
+            case RHIBlendOp::Max:             return VK_BLEND_OP_MAX;
+            default:                          return VK_BLEND_OP_ADD;
+            }
+        }
+
+        VkStencilOpState ToVkStencilOpState(const StencilOpDesc& desc, uint32_t compareMask, uint32_t writeMask)
+        {
+            VkStencilOpState state{};
+            state.failOp      = ToVkStencilOp(desc.StencilFailOp);
+            state.passOp      = ToVkStencilOp(desc.StencilPassOp);
+            state.depthFailOp = ToVkStencilOp(desc.StencilDepthFailOp);
+            state.compareOp   = ToVkCompareOp(desc.StencilFunc);
+            state.compareMask = compareMask;
+            state.writeMask   = writeMask;
+            state.reference   = 0;           // supplied at runtime by vkCmdSetStencilReference
+            return state;
+        }
+
+        VkPipelineColorBlendAttachmentState ToVkColorBlendAttachment(const RenderTargetBlendDesc& desc)
+        {
+            VkPipelineColorBlendAttachmentState attachment{};
+            attachment.blendEnable         = desc.BlendEnable ? VK_TRUE : VK_FALSE;
+            attachment.srcColorBlendFactor = ToVkBlendFactor(desc.SrcColorBlendFactor);
+            attachment.dstColorBlendFactor = ToVkBlendFactor(desc.DestColorBlendFactor);
+            attachment.colorBlendOp        = ToVkBlendOp(desc.ColorBlendOp);
+            attachment.srcAlphaBlendFactor = ToVkBlendFactor(desc.SrcAlphaBlendFactor);
+            attachment.dstAlphaBlendFactor = ToVkBlendFactor(desc.DestAlphaBlendFactor);
+            attachment.alphaBlendOp        = ToVkBlendOp(desc.AlphaBlendOp);
+            // RHIColorWriteMask uses the same R/G/B/A bit order as VkColorComponentFlagBits
+            attachment.colorWriteMask      = static_cast<VkColorComponentFlags>(desc.ColorWriteMask);
+            return attachment;
+        }
+
         /**
         * @brief Convert D3D-style input layouts to Vulkan binding/attribute descriptions.
         *
@@ -196,6 +296,9 @@ namespace RHI
 
     bool RHIPipelineStateVulkan::Initialize(Device* device, const GraphicsPipelineStateDesc& desc)
     {
+        // Reject contradictory fixed-function state before touching any Vulkan object.
+        ValidateDepthStencilState(desc);
+
         // check params
         if (!device || !desc.pRootSignature || !desc.pVertexShader || !desc.pPixelShader)
         {
@@ -422,24 +525,28 @@ namespace RHI
         viewportState.pScissors = nullptr;
 
         // ---- Rasterization ----
-        // RHIRasterizerState carries no data yet, and the D3D12 backend just uses
-        // D3D12_RASTERIZER_DESC(D3D12_DEFAULT), so mirror those defaults to keep both backends
-        // behaviourally identical.
-        // TODO: read desc.pRasterizerState once RHIRasterizerState has real fields.
+        const RasterizerStateDesc& rasterizer = desc.RasterizerState;
         VkPipelineRasterizationStateCreateInfo rasterizationState{};
         rasterizationState.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-        rasterizationState.depthClampEnable = VK_FALSE;          // D3D12 DepthClipEnable = TRUE
+        // D3D12 DepthClipEnable = TRUE maps to depthClampEnable = VK_FALSE (clipping, not clamping).
+        rasterizationState.depthClampEnable = rasterizer.DepthClipEnable ? VK_FALSE : VK_TRUE;
         rasterizationState.rasterizerDiscardEnable = VK_FALSE;
-        rasterizationState.polygonMode = VK_POLYGON_MODE_FILL;   // D3D12 FillMode = SOLID
-        rasterizationState.cullMode = VK_CULL_MODE_BACK_BIT;     // D3D12 CullMode = BACK
+        rasterizationState.polygonMode = (rasterizer.FillMode == RHIFillMode::Wireframe) ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL;
+        switch (rasterizer.CullMode)
+        {
+        case RHICullMode::None:  rasterizationState.cullMode = VK_CULL_MODE_NONE;      break;
+        case RHICullMode::Front: rasterizationState.cullMode = VK_CULL_MODE_FRONT_BIT; break;
+        case RHICullMode::Back:
+        default:                 rasterizationState.cullMode = VK_CULL_MODE_BACK_BIT;  break;
+        }
         // RSSetViewports flips Y (origin + height, negative height), so clip space keeps D3D's
         // convention and a clockwise triangle is front facing, matching FrontCounterClockwise = FALSE.
-        rasterizationState.frontFace = VK_FRONT_FACE_CLOCKWISE;
-        rasterizationState.depthBiasEnable = VK_FALSE;
-        rasterizationState.depthBiasConstantFactor = 0.0f;
-        rasterizationState.depthBiasClamp = 0.0f;
-        rasterizationState.depthBiasSlopeFactor = 0.0f;
-        rasterizationState.lineWidth = 1.0f;
+        rasterizationState.frontFace = rasterizer.FrontCounterClockwise ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
+        rasterizationState.depthBiasEnable = (rasterizer.DepthBias != 0 || rasterizer.SlopeScaledDepthBias != 0.0f) ? VK_TRUE : VK_FALSE;
+        rasterizationState.depthBiasConstantFactor = static_cast<float>(rasterizer.DepthBias);
+        rasterizationState.depthBiasClamp = rasterizer.DepthBiasClamp;
+        rasterizationState.depthBiasSlopeFactor = rasterizer.SlopeScaledDepthBias;
+        rasterizationState.lineWidth = rasterizer.LineWidth;
 
         // ---- Multisample ----
         // TODO: read the sample count once GraphicsPipelineStateDesc carries one (D3D12 SampleDesc.Count = 1).
@@ -449,45 +556,43 @@ namespace RHI
         multisampleState.sampleShadingEnable = VK_FALSE;
         multisampleState.minSampleShading = 0.0f;
         multisampleState.pSampleMask = nullptr;                  // null means every sample is enabled
-        multisampleState.alphaToCoverageEnable = VK_FALSE;
+        multisampleState.alphaToCoverageEnable = desc.BlendState.AlphaToCoverageEnable ? VK_TRUE : VK_FALSE;
         multisampleState.alphaToOneEnable = VK_FALSE;
 
         // ---- Depth-stencil ----
-        // TODO: read desc.pDepthStencilState once RHIDepthStencilState has real fields.
-        // Depth test may only be enabled when the pipeline declares a depth attachment, otherwise
-        // dynamic rendering rejects every draw that binds this pipeline.
-        const VkBool32 depthTestEnable = (depthFormat != VK_FORMAT_UNDEFINED) ? VK_TRUE : VK_FALSE;
+        // ValidateDepthStencilState has already rejected any configuration that cannot be honoured,
+        // so the description can be translated as-is.
+        const DepthStencilStateDesc& depthStencil = desc.DepthStencilState;
         VkPipelineDepthStencilStateCreateInfo depthStencilState{};
         depthStencilState.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-        depthStencilState.depthTestEnable = depthTestEnable;
-        depthStencilState.depthWriteEnable = depthTestEnable;    // D3D12 DepthWriteMask = ALL
-        depthStencilState.depthCompareOp = VK_COMPARE_OP_LESS;   // D3D12 DepthFunc = LESS
+        depthStencilState.depthTestEnable  = depthStencil.DepthEnable ? VK_TRUE : VK_FALSE;
+        depthStencilState.depthWriteEnable = depthStencil.DepthWriteEnable ? VK_TRUE : VK_FALSE;
+        depthStencilState.depthCompareOp   = ToVkCompareOp(depthStencil.DepthFunc);
+        // D3D12 has no depth bounds test, so keep it disabled to stay behaviourally identical.
         depthStencilState.depthBoundsTestEnable = VK_FALSE;
-        depthStencilState.stencilTestEnable = VK_FALSE;          // D3D12 StencilEnable = FALSE
-        depthStencilState.front = {};
-        depthStencilState.back = {};
+        depthStencilState.stencilTestEnable = depthStencil.StencilEnable ? VK_TRUE : VK_FALSE;
+        depthStencilState.front = ToVkStencilOpState(depthStencil.FrontFace,
+            depthStencil.StencilReadMask, depthStencil.StencilWriteMask);
+        depthStencilState.back = ToVkStencilOpState(depthStencil.BackFace,
+            depthStencil.StencilReadMask, depthStencil.StencilWriteMask);
         depthStencilState.minDepthBounds = 0.0f;
         depthStencilState.maxDepthBounds = 1.0f;
 
         // ---- Color blend ----
         // attachmentCount has to equal NumRenderTargets, the same value that drives renderingInfo.
-        // TODO: read desc.pBlendState once RHIBlendState has real fields.
-        VkPipelineColorBlendAttachmentState colorBlendAttachment{};
-        colorBlendAttachment.blendEnable = VK_FALSE;
-        colorBlendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
-        colorBlendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
-        colorBlendAttachment.colorBlendOp = VK_BLEND_OP_ADD;
-        colorBlendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-        colorBlendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
-        colorBlendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
-        colorBlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT
-                                            | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
-
-        std::vector<VkPipelineColorBlendAttachmentState> colorBlendAttachments(desc.NumRenderTargets, colorBlendAttachment);
+        // Without independent blend every target reuses slot 0, which is what D3D12 does with
+        // IndependentBlendEnable = FALSE.
+        std::vector<VkPipelineColorBlendAttachmentState> colorBlendAttachments;
+        colorBlendAttachments.reserve(desc.NumRenderTargets);
+        for (uint32_t i = 0; i < desc.NumRenderTargets; ++i)
+        {
+            const uint32_t slot = desc.BlendState.IndependentBlendEnable ? i : 0;
+            colorBlendAttachments.push_back(ToVkColorBlendAttachment(desc.BlendState.RenderTarget[slot]));
+        }
 
         VkPipelineColorBlendStateCreateInfo colorBlendState{};
         colorBlendState.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-        colorBlendState.logicOpEnable = VK_FALSE;                // D3D12 LogicOpEnable = FALSE
+        colorBlendState.logicOpEnable = VK_FALSE;                // RHI has no logic op yet
         colorBlendState.logicOp = VK_LOGIC_OP_NO_OP;
         colorBlendState.attachmentCount = static_cast<uint32_t>(colorBlendAttachments.size());
         colorBlendState.pAttachments = colorBlendAttachments.empty() ? nullptr : colorBlendAttachments.data();

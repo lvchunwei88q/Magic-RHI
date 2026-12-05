@@ -8,48 +8,6 @@
 namespace RHI
 {
     // ==================================================== State
-    class RasterizerStateVulKan : public RHIRasterizerState
-    {
-    public:
-        RasterizerStateVulKan(const VkPipelineRasterizationStateCreateInfo& info)
-            : m_RasterizationInfo(info) {}
-        ~RasterizerStateVulKan() override = default;
-
-        const VkPipelineRasterizationStateCreateInfo& GetRasterizationInfo() const { return m_RasterizationInfo; }
-
-    private:
-        VkDescriptorType m_DescriptorType = VK_DESCRIPTOR_TYPE_MAX_ENUM;
-        VkPipelineRasterizationStateCreateInfo m_RasterizationInfo;
-    };
-
-    class BlendStateVulKan : public RHIBlendState
-    {
-    public:
-        BlendStateVulKan(const VkPipelineColorBlendStateCreateInfo& info)
-            : m_BlendInfo(info) {}
-        ~BlendStateVulKan() override = default;
-
-        const VkPipelineColorBlendStateCreateInfo& GetBlendInfo() const { return m_BlendInfo; }
-
-    private:
-        VkDescriptorType m_DescriptorType = VK_DESCRIPTOR_TYPE_MAX_ENUM;
-        VkPipelineColorBlendStateCreateInfo m_BlendInfo;
-    };
-
-    class DepthStencilStateVulKan : public RHIDepthStencilState
-    {
-    public:
-        DepthStencilStateVulKan(const VkPipelineDepthStencilStateCreateInfo& info)
-            : m_DepthStencilInfo(info) {}
-        ~DepthStencilStateVulKan() override = default;
-
-        const VkPipelineDepthStencilStateCreateInfo& GetDepthStencilInfo() const { return m_DepthStencilInfo; }
-
-    private:
-        VkDescriptorType m_DescriptorType = VK_DESCRIPTOR_TYPE_MAX_ENUM;
-        VkPipelineDepthStencilStateCreateInfo m_DepthStencilInfo;
-    };
-
     class SamplerStateVulKan : public RHISamplerState
     {
     public:

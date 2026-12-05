@@ -448,33 +448,6 @@ namespace RHI
         virtual ~RHIComputeShader() = default;
     };
 
-    class RHI_API RHIRasterizerState : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIRasterizerState() : RHIResource(RRT_RasterizerState) {}
-    };
-
-    class RHI_API RHIBlendState : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIBlendState() : RHIResource(RRT_BlendState) {}
-    };
-
-    class RHI_API RHIDepthStencilState : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIDepthStencilState() : RHIResource(RRT_DepthStencilState) {}
-    };
-
     class RHI_API RHITexture : public RHIResource
     {
     public:

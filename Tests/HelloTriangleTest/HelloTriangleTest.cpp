@@ -236,7 +236,10 @@ void RunHelloTriangleTest(RHI::RHIType type)
         graphicsDesc.pPixelShader = pixelShader.get();
         graphicsDesc.NumRenderTargets = 1;
         graphicsDesc.RenderTargetFormats[0] = swapChain->GetRenderTargetFormat();
-        graphicsDesc.DepthStencilFormat = RHI::RHITextureFormat::Unknown;       
+        graphicsDesc.DepthStencilFormat = RHI::RHITextureFormat::Unknown;
+        // No depth buffer is bound anywhere in this test, so depth testing must be off explicitly.
+        graphicsDesc.DepthStencilState.DepthEnable = false;
+        graphicsDesc.DepthStencilState.DepthWriteEnable = false;       
 
         auto graphicsPSO = device->CreateGraphicsPipelineState(graphicsDesc);
         ASSERT_TRUE(graphicsPSO && graphicsPSO->IsValid());

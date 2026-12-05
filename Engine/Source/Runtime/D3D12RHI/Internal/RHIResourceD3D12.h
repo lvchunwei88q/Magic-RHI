@@ -9,28 +9,6 @@ using Microsoft::WRL::ComPtr;
 namespace RHI
 {
     // ==================================================== State
-    class RasterizerStateD3D12 : public RHIRasterizerState
-    {
-    public:
-        RasterizerStateD3D12(ID3D12RootSignature* /*pRootSignature*/) {}
-        ~RasterizerStateD3D12() override = default;
-    };
-
-    class BlendStateD3D12 : public RHIBlendState
-
-    {
-    public:
-        BlendStateD3D12(ID3D12RootSignature* /*pRootSignature*/) {}
-        ~BlendStateD3D12() override = default;
-    };
-
-    class DepthStencilStateD3D12 : public RHIDepthStencilState
-    {
-    public:
-        DepthStencilStateD3D12(ID3D12RootSignature* /*pRootSignature*/) {}
-        ~DepthStencilStateD3D12() override = default;
-    };
-
     class SamplerStateD3D12 : public RHISamplerState
     {
     public:

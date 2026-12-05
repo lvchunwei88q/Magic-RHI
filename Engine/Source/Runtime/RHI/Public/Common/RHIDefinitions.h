@@ -1,4 +1,5 @@
 #pragma once
+#include "RHIConfig.h"
 #include "RHITypes.h"
 #include <memory>
 #include <limits>
@@ -87,7 +88,81 @@ struct BarrierDesc
 };
 
 /**
- * @brief
+ * @brief Rasterizer state description.
+ * Field layout follows D3D12_RASTERIZER_DESC; the Vulkan backend maps it onto
+ * VkPipelineRasterizationStateCreateInfo.
+ */
+struct RasterizerStateDesc
+{
+	RHIFillMode FillMode                = RHIFillMode::Solid;    // 多边形填充模式
+	RHICullMode CullMode                = RHICullMode::Back;     // 背面剔除
+	bool FrontCounterClockwise          = false;                 // 正面为逆时针
+	bool DepthBiasEnable                = false;                 // 是否开启深度偏移
+	int32_t DepthBias                   = 0;                     // 常量深度偏移
+	float DepthBiasClamp                = 0.0f;                  // 深度偏移钳制
+	float SlopeScaledDepthBias          = 0.0f;                  // 斜率缩放深度偏移
+	bool DepthClipEnable                = true;                  // 深度裁剪
+	bool MultisampleEnable              = false;                 // 多重采样
+	bool AntialiasedLineEnable          = false;                 // 抗锯齿线
+	bool ScissorEnable                  = false;                 // 裁剪矩形测试
+	float LineWidth                     = 1.0f;                  // 线宽
+};
+
+/**
+ * @brief Per-render-target blend description.
+ */
+struct RenderTargetBlendDesc
+{
+	bool BlendEnable                        = false;
+	RHIBlendFactor SrcColorBlendFactor      = RHIBlendFactor::One;
+	RHIBlendFactor DestColorBlendFactor     = RHIBlendFactor::Zero;
+	RHIBlendOp ColorBlendOp                 = RHIBlendOp::Add;
+	RHIBlendFactor SrcAlphaBlendFactor      = RHIBlendFactor::One;
+	RHIBlendFactor DestAlphaBlendFactor     = RHIBlendFactor::Zero;
+	RHIBlendOp AlphaBlendOp                 = RHIBlendOp::Add;
+	RHIColorWriteMask ColorWriteMask        = RHIColorWriteMask::All;
+};
+
+/**
+ * @brief Blend state description（D3D12_BLEND_DESC / VkPipelineColorBlendStateCreateInfo）。
+ */
+struct BlendStateDesc
+{
+	bool AlphaToCoverageEnable      = false;
+	bool IndependentBlendEnable     = false;
+	RenderTargetBlendDesc RenderTarget[MAX_RENDER_TARGETS] = {};
+};
+
+/**
+ * @brief Stencil face description（D3D12_DEPTH_STENCILOP_DESC）。
+ */
+struct StencilOpDesc
+{
+	RHIStencilOp StencilFailOp      = RHIStencilOp::Keep;        // 模板测试失败
+	RHIStencilOp StencilDepthFailOp = RHIStencilOp::Keep;        // 模板通过、深度失败
+	RHIStencilOp StencilPassOp      = RHIStencilOp::Keep;        // 全部通过
+	RHICompareFunc StencilFunc      = RHICompareFunc::Always;    // 模板比较函数
+};
+
+/**
+ * @brief Depth-stencil state description.
+ * D3D12 and Vulkan both take this as a value embedded in the pipeline description,
+ * so there is no state object to create or release.
+ */
+struct DepthStencilStateDesc
+{
+	bool DepthEnable                = true;                      // 是否进行深度测试
+	bool DepthWriteEnable           = true;                      // 测试通过后是否写深度
+	RHICompareFunc DepthFunc        = RHICompareFunc::Less;      // 深度比较函数
+	bool StencilEnable              = false;                     // 是否进行模板测试
+	uint8_t StencilReadMask         = 0xFF;                      // 模板读掩码
+	uint8_t StencilWriteMask        = 0xFF;                      // 模板写掩码
+	StencilOpDesc FrontFace{};                                   // 正面模板操作
+	StencilOpDesc BackFace{};                                    // 背面模板操作
+};
+
+/**
+ * @brief Texture Description.
  */
 struct TextureDesc
 {
