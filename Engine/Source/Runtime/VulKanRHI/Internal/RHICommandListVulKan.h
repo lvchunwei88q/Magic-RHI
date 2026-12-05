@@ -77,7 +77,6 @@ namespace RHI
         
         // Output merger state
         virtual void OMSetRenderTargets(uint32_t numRenderTargets, class RHIRenderTargetView* const* ppViews, bool RTsSingleHandleToDescriptorRange, class RHIDepthStencilView* pDepthStencilView = nullptr) override;
-        virtual void OMSetBlendState(class RHIBlendState* pState, const float* blendFactor = nullptr, uint32_t sampleMask = 0xFFFFFFFF) override;
 
         // Draw
         virtual void Draw(uint32_t vertexCount, uint32_t startVertexLocation) override;

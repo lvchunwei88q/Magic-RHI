@@ -109,9 +109,4 @@ namespace RHI
         m_pfnCmdEndRenderingKHR(m_CommandBuffer);
         m_InProgressDynamicRendering = false;
     }
-
-    void CommandListVulKan::OMSetBlendState(RHIBlendState* pState, const float* blendFactor, uint32_t sampleMask)
-    {
-        // TODO: 实现混合状态设置
-    }
 }

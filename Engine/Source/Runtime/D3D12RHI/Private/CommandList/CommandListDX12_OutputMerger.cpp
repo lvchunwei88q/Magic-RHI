@@ -28,9 +28,4 @@ namespace RHI
         
         m_pCommandList->OMSetRenderTargets(numRenderTargets, pRTHandles.data(), RTsSingleHandleToDescriptorRange, pDSVHandle);
     }
-
-    void CommandListD3D12::OMSetBlendState(RHIBlendState* pState, const float* blendFactor, uint32_t sampleMask)
-    {
-        // TODO: 实现混合状态设置
-    }
 }

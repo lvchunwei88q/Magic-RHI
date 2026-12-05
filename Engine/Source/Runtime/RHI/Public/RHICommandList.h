@@ -121,14 +121,6 @@ namespace RHI
          * @param pDepthStencilView
          */
         virtual void OMSetRenderTargets(uint32_t numRenderTargets, class RHIRenderTargetView* const* ppViews, bool RTsSingleHandleToDescriptorRange, class RHIDepthStencilView* pDepthStencilView = nullptr) = 0;
-        /**
-         * @brief
-         * @param pState
-         * @param blendFactor
-         * @param sampleMask
-         */
-        virtual void OMSetBlendState(class RHIBlendState* pState, const float* blendFactor = nullptr, uint32_t sampleMask = 0xFFFFFFFF) = 0;
-
         // Draw
         /**
          * @brief
