@@ -101,13 +101,13 @@ struct BarrierDesc
  */
 struct RasterizerStateDesc
 {
-	RHIFillMode FillMode                = RHIFillMode::Solid;    // 多边形填充模式
-	RHICullMode CullMode                = RHICullMode::Back;     // 背面剔除
-	bool FrontCounterClockwise          = false;                 // 正面为逆时针
-	int32_t DepthBias                   = 0;                     // 常量深度偏移（非零即启用）
-	float DepthBiasClamp                = 0.0f;                  // 深度偏移钳制
-	float SlopeScaledDepthBias          = 0.0f;                  // 斜率缩放深度偏移
-	bool DepthClipEnable                = true;                  // 深度裁剪（FALSE 等价于 Vulkan 的 depthClamp）
+	RHIFillMode FillMode                = RHIFillMode::Solid;    // Polygon Fill Pattern
+	RHICullMode CullMode                = RHICullMode::Back;     // Back Face Culling
+	bool FrontCounterClockwise          = false;                 // Front Face Is Counter-Clockwise
+	int32_t DepthBias                   = 0;                     // Constant Depth Bias (non-zero enables)
+	float DepthBiasClamp                = 0.0f;                  // Depth Bias Clamp
+	float SlopeScaledDepthBias          = 0.0f;                  // Slope-Scaled Depth Bias
+	bool DepthClipEnable                = true;                  // Depth Clipping
 };
 
 /**
@@ -140,10 +140,10 @@ struct BlendStateDesc
  */
 struct StencilOpDesc
 {
-	RHIStencilOp StencilFailOp      = RHIStencilOp::Keep;        // 模板测试失败
-	RHIStencilOp StencilDepthFailOp = RHIStencilOp::Keep;        // 模板通过、深度失败
-	RHIStencilOp StencilPassOp      = RHIStencilOp::Keep;        // 全部通过
-	RHICompareFunc StencilFunc      = RHICompareFunc::Always;    // 模板比较函数
+	RHIStencilOp StencilFailOp      = RHIStencilOp::Keep;        // Stencil Test Fail
+	RHIStencilOp StencilDepthFailOp = RHIStencilOp::Keep;        // Stencil Pass, Depth Fail
+	RHIStencilOp StencilPassOp      = RHIStencilOp::Keep;        // All Pass
+	RHICompareFunc StencilFunc      = RHICompareFunc::Always;    // Stencil Compare Function
 };
 
 /**
@@ -153,14 +153,14 @@ struct StencilOpDesc
  */
 struct DepthStencilStateDesc
 {
-	bool DepthEnable                = true;                      // 是否进行深度测试
-	bool DepthWriteEnable           = true;                      // 测试通过后是否写深度
-	RHICompareFunc DepthFunc        = RHICompareFunc::Less;      // 深度比较函数
-	bool StencilEnable              = false;                     // 是否进行模板测试
-	uint8_t StencilReadMask         = 0xFF;                      // 模板读掩码
-	uint8_t StencilWriteMask        = 0xFF;                      // 模板写掩码
-	StencilOpDesc FrontFace{};                                   // 正面模板操作
-	StencilOpDesc BackFace{};                                    // 背面模板操作
+	bool DepthEnable                = true;                      // Depth testing enable
+	bool DepthWriteEnable           = true;                      // Depth writing enable
+	RHICompareFunc DepthFunc        = RHICompareFunc::Less;      // depth comparison function
+	bool StencilEnable              = false;                     // Stencil testing enable
+	uint8_t StencilReadMask         = 0xFF;                      // stencil read mask
+	uint8_t StencilWriteMask        = 0xFF;                      // stencil write mask
+	StencilOpDesc FrontFace{};                                   // front face stencil operations
+	StencilOpDesc BackFace{};                                    // back face stencil operations
 };
 
 /**
