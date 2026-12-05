@@ -8,17 +8,7 @@
 #include <spirv_common.hpp>
 
 namespace RHI {
-    // ========== SPIR-V Reflection ==========
-    // Get SPIR-V reflection instance
-    IShaderCompiler* Internal::GetSPIRVReflectionGenerator(){
-        return &SPIRVGenerationReflection::Get();
-    }
-
-    SPIRVGenerationReflection::SPIRVGenerationReflection() = default;
-
-    SPIRVGenerationReflection::~SPIRVGenerationReflection() = default;
-
-    SPIRVReflection SPIRVGenerationReflection::ExtractReflection(const std::vector<uint32_t>& spirv) {
+    SPIRVReflection SPIRVReflector::ExtractReflection(const std::vector<uint32_t>& spirv) const {
         SPIRVReflection reflection;
 
         // Check input SPIR-V data

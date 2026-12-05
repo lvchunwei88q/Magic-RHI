@@ -1,284 +1,221 @@
 #include <Common/Checker.h>
 #include "CoreMinimal.h"
-#include "IRHIModule.h"
 #include "RHIShaderCompiler.h"
 
+#include <cstring>
+#include <type_traits>
+
 namespace RHI {
-    namespace {
-        std::vector<uint32_t> ConvertUint8ToUint32(const std::vector<uint8_t>& byteCode) {
-            // Check the alignment of the byte code
-            if (byteCode.size() % sizeof(uint32_t) != 0) {
-                ThrowErrorMessage("Bytecode size is not a multiple of 4");
-            }
-            
-            const uint32_t* data = reinterpret_cast<const uint32_t*>(byteCode.data());
-            size_t count = byteCode.size() / sizeof(uint32_t);
-            return std::vector<uint32_t>(data, data + count);
-        }
+namespace {
 
-        bool CheckCompilerResult(ShaderCompileResult& result){
-            if(result.success == false || result.errorMessage.size() > 0){
-#if RHI_ENABLE_DEBUG_INFO
-                ThrowErrorMessage(result.errorMessage);
-#endif
-                Core::ErrorCapture::Capture(result.errorMessage);
-                Core::WarningCapture::Capture(result.errorMessage);
-                return false;
-            }
-            // if warning message is not empty, then capture it
-            if(result.warningMessage.size() > 0){
-                Core::WarningCapture::Capture(result.warningMessage);
-            }
-            return true;
-        }
+    ShaderCompileOutput MakeErrorOutput(const std::string& message)
+    {
+        ShaderCompileOutput output;
+        output.result.errorMessage = message;
+        Core::ErrorCapture::Capture(message);
+        return output;
     }
 
-    // ========== Compiler Pipeline ==========
-    // Get compiler pipeline instance
-    IShaderCompiler* IRHIModule::GetCompilerPipeline(){
-        return &CompilerPipeline::Get();
+    std::vector<uint32_t> ConvertBytesToWords(const std::vector<uint8_t>& bytes)
+    {
+        if (bytes.empty() || bytes.size() % sizeof(uint32_t) != 0)
+        {
+            return {};
+        }
+
+        std::vector<uint32_t> words(bytes.size() / sizeof(uint32_t));
+        std::memcpy(words.data(), bytes.data(), bytes.size());
+        return words;
     }
 
-    CompilerPipeline::CompilerPipeline() = default;
-    CompilerPipeline::~CompilerPipeline() = default;
-
-    // ============================================================= Set Compiler Pipeline State =============================================================
-    // State machine
-    void CompilerPipeline::BeginCompiler() {
-        IShaderCompiler* compilerContext = GetCompilerContext();
-        CompilerContextController* controller = SafeCast<CompilerContextController>(compilerContext);
-        if (!controller) {
-#if RHI_ENABLE_DEBUG_INFO
-            ThrowErrorMessage("Compiler context controller is null");
-#endif
-        }
-
-        if(controller->GetCompilerPipelineState() != CompilerContextController::CompilerPipelineState::End){
-            ThrowErrorMessage("The compiler state machine hasn't finished yet, so don't call it again.");
-            return;
-        }
-        controller->SetCompilerPipelineState(CompilerContextController::CompilerPipelineState::Start);
+    size_t GetShaderDescByteSize(const CreateShaderDesc& desc)
+    {
+        return std::visit(
+            [](const auto& bytecode)
+            {
+                using VectorType = std::decay_t<decltype(bytecode)>;
+                return bytecode.size() * sizeof(typename VectorType::value_type);
+            },
+            desc.byteCode);
     }
 
-    void CompilerPipeline::EndCompiler() {
-        IShaderCompiler* compilerContext = GetCompilerContext();
-        CompilerContextController* controller = SafeCast<CompilerContextController>(compilerContext);
-        if (!controller) {
-#if RHI_ENABLE_DEBUG_INFO
-            ThrowErrorMessage("Compiler context controller is null");
-#endif
-        }
-        controller->ClearCompilerPipelineCache();
-        if(controller->GetCompilerPipelineState() == CompilerContextController::CompilerPipelineState::End){
-            ThrowErrorMessage("The compiler state machine is already shut down, so don't call it anymore..");
-            return;
-        }
-        controller->SetCompilerPipelineState(CompilerContextController::CompilerPipelineState::End);
+} // namespace
+
+ShaderCompileResult ShaderCompiler::CompileSource(
+    const ShaderCompileSource& source,
+    const ShaderCompileOptionInternal& options) const
+{
+    switch (source.sourceType)
+    {
+    case ShaderCompileSource::SourceType::SourcePath:
+        return m_Compiler.CompileFromFile(m_Context, source.sourceDescription, options);
+    case ShaderCompileSource::SourceType::SourceCode:
+        return m_Compiler.CompileFromString(m_Context, source.sourceDescription, options);
+    default:
+    {
+        ShaderCompileResult result;
+        result.errorMessage = "Unsupported shader source type.";
+        return result;
     }
-    // ============================================================= Compile =============================================================
-
-    ShaderCompileResult CompilerPipeline::Compile(const ShaderCompileOptions& options, const ShaderCompileSource& source) {
-        // Get compilerContext
-        IShaderCompiler* compilerContext = GetCompilerContext();
-        CompilerContextController* controller = SafeCast<CompilerContextController>(compilerContext);
-        if (!controller) {
-#if RHI_ENABLE_DEBUG_INFO
-            ThrowErrorMessage("Compiler context controller is null");
-#endif
-            // Default implementation
-            return {};
-        }
-        
-        // Default implementation
-        ShaderCompileResult InitialCompileResult;
-        InitialCompileResult.success = false;
-        InitialCompileResult.errorMessage = "Not implemented";
-
-        // Get backend
-        ShaderCompilerBackend* backend = controller->GetCompilerContext()->m_Backend.get();
-        if (!backend || !backend->IsValid()) {
-            ThrowErrorMessage("Shader compiler backend is null");
-        }
-
-        // Use ShaderCompilerBackend to generate parameters for a specific backend API
-        ShaderCompileOptionInternal CompilerOptions = backend->AddBackendArguments(options);
-        IShaderCompiler* compiler = Internal::GetCompilerInstance();
-        if (!compiler) {    
-            ThrowErrorMessage("Shader compiler instance is null");
-        }
-
-        // Compile shader from source
-        if(source.sourceType == ShaderCompileSource::SourceType::SourcePath){
-            InitialCompileResult = compiler->CompileFromFile(source.sourceDescription, CompilerOptions);
-        }else if(source.sourceType == ShaderCompileSource::SourceType::SourceCode){
-            InitialCompileResult = compiler->CompileFromString(source.sourceDescription, CompilerOptions);
-        }else{
-            ThrowErrorMessage("Not implemented");
-            return {};
-        }
-
-        controller->AppendCompilerPipelineCache().InitialCompileCache = InitialCompileResult;
-        controller->AppendCompilerPipelineCache().SourceCache = source;
-        controller->AppendCompilerPipelineCache().CompilerOptionsCache = CompilerOptions;
-
-        // It's okay for postProcessArgs to be nullptr, but if it's there, it has to be valid.
-        if (source.postProcessArgs != nullptr && !source.postProcessArgs->IsValid()) {
-            ThrowErrorMessage("Post-process shader arguments is invalid");
-            return {};
-        }
-
-        ShaderCompileResult CompileResult;
-        backend->PostProcessShader(options,source.postProcessArgs.get(), InitialCompileResult, CompileResult);
-        // Cache compile result
-        controller->AppendCompilerPipelineCache().CompileResultCache = CompileResult;
-
-        return CompileResult;
     }
-
-    SPIRVReflection CompilerPipeline::Reflection() {
-        // Get compilerContext
-        IShaderCompiler* compilerContext = GetCompilerContext();
-        CompilerContextController* controller = SafeCast<CompilerContextController>(compilerContext);
-        if (!controller) {
-#if RHI_ENABLE_DEBUG_INFO
-            ThrowErrorMessage("Compiler context controller is null");
-#endif
-            // Default implementation
-            return {};
-        }
-
-        // Get cache
-        const LocalCompilerPipelineCache* cache = controller->GetCompilerPipelineCache();
-        
-        // Get backend
-        ShaderCompilerBackend* backend = controller->GetCompilerContext()->m_Backend.get();
-        if (!backend || !backend->IsValid()) {
-            ThrowErrorMessage("Shader compiler backend is null");
-        }
-
-        // Get shader pipeline generation mode
-        ShaderPipelineGenerationMode pipelineMode = backend->GetShaderPipelineGenerationMode();
-        // SPIRV compile result
-        ShaderCompileResult ReflectionGeneratedSource;
-        
-        // SPIRV compile lambda
-        auto SPIRVCompileLambda = [cache, backend]() -> ShaderCompileResult {
-            std::string sourceDescription = cache->SourceCache.sourceDescription;
-            ShaderCompileOptionInternal CompilerOptions = cache->CompilerOptionsCache;
-            std::string SPIRVEnvironment = backend->SPIRVCompileEnvironment();
-            // Set SPIR-V target environment
-            CompilerOptions.SPIR_V_TargetEnv = SPIRVEnvironment.c_str();
-            CompilerOptions.targetCompilerMode = "-spirv";
-
-            switch (cache->SourceCache.sourceType) {
-                case ShaderCompileSource::SourceType::SourcePath:
-                    return Internal::GetCompilerInstance()->CompileFromFile(sourceDescription, CompilerOptions);
-                    break;
-                case ShaderCompileSource::SourceType::SourceCode:
-                    return Internal::GetCompilerInstance()->CompileFromString(sourceDescription, CompilerOptions);
-                    break;
-                default: ThrowErrorMessage("Not implemented");
-                    return {};
-                    break;
-            }
-        };
-        // Select a mode to generate SPIRV reflection source
-        switch (pipelineMode.generationMode) {
-            case ShaderPipelineGenerationMode::ReflectionGenerationMode::Use_CompileResultCache:
-                ReflectionGeneratedSource = cache->CompileResultCache;
-                break;
-            case ShaderPipelineGenerationMode::ReflectionGenerationMode::Use_InitialCompileCache:
-                ReflectionGeneratedSource = cache->InitialCompileCache;
-                break;
-            case ShaderPipelineGenerationMode::ReflectionGenerationMode::Use_SourceCacheCompile:
-                ReflectionGeneratedSource = SPIRVCompileLambda();
-                break;
-            default: ThrowErrorMessage("Not implemented");
-                return {};
-                break;
-        }
-
-        // Check compile result
-        if(!ReflectionGeneratedSource.success){
-            Core::ErrorCapture::Capture(ReflectionGeneratedSource.errorMessage);
-            // Default implementation
-            struct SPIRVReflection reflection;
-            return reflection;
-        }
-
-        std::vector<uint32_t> SPIRVByteCode = ConvertUint8ToUint32(ReflectionGeneratedSource.byteCode);
-        // Get the reflection generator
-        IShaderCompiler* reflectionGenerator = Internal::GetSPIRVReflectionGenerator();
-        if (!reflectionGenerator) {
-#if RHI_ENABLE_DEBUG_INFO
-            ThrowErrorMessage("SPIRV reflection generator is null");
-#endif
-            // Default implementation
-            return {};
-        }
-
-        // Extract reflection
-        SPIRVReflection reflection = reflectionGenerator->ExtractReflection(SPIRVByteCode);
-        // Set cache
-        controller->AppendCompilerPipelineCache().SPIRVReflectionCache = reflection;
-        return reflection;
-    }
-
-    CreateShaderDesc CompilerPipeline::CreateShaderDescription() {
-        // Get compilerContext
-        IShaderCompiler* compilerContext = GetCompilerContext();
-        CompilerContextController* controller = SafeCast<CompilerContextController>(compilerContext);
-        if (!controller) {
-#if RHI_ENABLE_DEBUG_INFO
-            ThrowErrorMessage("Compiler context controller is null");
-#endif
-            // Default implementation
-            return {};
-        }
-
-        // Get cache
-        const LocalCompilerPipelineCache* cache = controller->GetCompilerPipelineCache();
-        const ShaderCompileOptionInternal* CompilerOptions = &cache->CompilerOptionsCache;
-        // Get backend
-        ShaderCompilerBackend* backend = controller->GetCompilerContext()->m_Backend.get();
-        if (!backend || !backend->IsValid()) {
-            ThrowErrorMessage("Shader compiler backend is null");
-        }
-        // Get shader pipeline generation mode
-        ShaderPipelineGenerationMode pipelineMode = backend->GetShaderPipelineGenerationMode();
-
-        CreateShaderDesc shaderDesc;
-        if(pipelineMode.saveMode == ShaderPipelineGenerationMode::ShaderSaveMode::Use_UINT8){
-            shaderDesc.byteCode.emplace<std::vector<uint8_t>>(cache->CompileResultCache.byteCode);
-        }else if(pipelineMode.saveMode == ShaderPipelineGenerationMode::ShaderSaveMode::Use_UINT32){
-            // Convert uint8_t to uint32_t
-            const std::vector<uint8_t>& data8 = cache->CompileResultCache.byteCode;
-            std::vector<uint32_t> data32;
-            const size_t sizeInBytes = data8.size();
-            // Check if the size is multiple of sizeof(uint32_t)
-            if(sizeInBytes % sizeof(uint32_t) != 0){
-#if RHI_ENABLE_DEBUG_INFO
-                ThrowErrorMessage("Shader byte code size is not multiple of sizeof(uint32_t)");
-#endif
-            }
-            size_t elementCount = (sizeInBytes + 3) / sizeof(uint32_t);
-            data32.resize(elementCount); // Resize to uint32_t size
-            std::memcpy(data32.data(), data8.data(), sizeInBytes); // Copy data
-
-            shaderDesc.byteCode.emplace<std::vector<uint32_t>>(data32);
-        }else{
-            ThrowErrorMessage("Not implemented");
-            return {};
-        }
-        // Set entry point
-        shaderDesc.entryPoint = CompilerOptions->entryPoint;
-
-        if(cache->CompileResultCache.success == false || cache->CompileResultCache.errorMessage.size() > 0){
-            Core::ErrorCapture::Capture( "Create shader description failed: " + cache->CompileResultCache.errorMessage);
-            return {};
-        }
-
-        return shaderDesc;
-    }
-
 }
+
+CreateShaderDesc ShaderCompiler::CreateShaderDescription(
+    const ShaderCompileOptionInternal& options,
+    const ShaderCompileResult& result) const
+{
+    CreateShaderDesc desc;
+    desc.entryPoint = options.entryPoint;
+
+    if (!result.success || result.byteCode.empty())
+    {
+        return desc;
+    }
+
+    const ShaderPipelineGenerationMode mode = m_Context.backend->GetShaderPipelineGenerationMode();
+    switch (mode.saveMode)
+    {
+    case ShaderPipelineGenerationMode::ShaderSaveMode::Use_UINT8:
+        desc.byteCode.emplace<std::vector<uint8_t>>(result.byteCode);
+        break;
+    case ShaderPipelineGenerationMode::ShaderSaveMode::Use_UINT32:
+    {
+        std::vector<uint32_t> words = ConvertBytesToWords(result.byteCode);
+        if (words.empty())
+        {
+            Core::ErrorCapture::Capture("SPIR-V bytecode is empty or not aligned to 32 bits.");
+            return CreateShaderDesc{};
+        }
+        desc.byteCode.emplace<std::vector<uint32_t>>(std::move(words));
+        break;
+    }
+    default:
+        Core::ErrorCapture::Capture("Unknown shader bytecode save mode.");
+        return CreateShaderDesc{};
+    }
+
+    return desc;
+}
+
+bool ShaderCompiler::GenerateReflection(
+    const ShaderCompileRequest& request,
+    const ShaderCompileOptionInternal& options,
+    const ShaderCompileResult& initialResult,
+    ShaderCompileOutput& output) const
+{
+    ShaderCompilerBackend* backend = m_Context.backend.get();
+    const ShaderPipelineGenerationMode mode = backend->GetShaderPipelineGenerationMode();
+    ShaderCompileResult reflectionResult;
+
+    switch (mode.generationMode)
+    {
+    case ShaderPipelineGenerationMode::ReflectionGenerationMode::Use_CompileResultCache:
+        reflectionResult = output.result;
+        break;
+    case ShaderPipelineGenerationMode::ReflectionGenerationMode::Use_InitialCompileCache:
+        reflectionResult = initialResult;
+        break;
+    case ShaderPipelineGenerationMode::ReflectionGenerationMode::Use_SourceCacheCompile:
+    {
+        ShaderCompileOptionInternal reflectionOptions = options;
+        reflectionOptions.targetCompilerMode = "-spirv";
+        reflectionOptions.SPIR_V_TargetEnv = backend->SPIRVCompileEnvironment();
+        reflectionResult = CompileSource(request.source, reflectionOptions);
+        break;
+    }
+    default:
+        output.result.success = false;
+        output.result.errorMessage = "Unknown SPIR-V reflection generation mode.";
+        return false;
+    }
+
+    if (!reflectionResult.success)
+    {
+        output.result.success = false;
+        output.result.errorMessage =
+            "Failed to generate SPIR-V for reflection: " + reflectionResult.errorMessage;
+        return false;
+    }
+
+    const std::vector<uint32_t> spirv = ConvertBytesToWords(reflectionResult.byteCode);
+    if (spirv.empty())
+    {
+        output.result.success = false;
+        output.result.errorMessage = "Reflection requires non-empty, 32-bit aligned SPIR-V bytecode.";
+        return false;
+    }
+
+    output.reflection = m_Reflector.ExtractReflection(spirv);
+    return true;
+}
+
+ShaderCompileOutput ShaderCompiler::Compile(const ShaderCompileRequest& request)
+{
+    if (!m_Context.IsInitialized() || m_Context.backend == nullptr ||
+        !m_Context.backend->IsValid())
+    {
+        return MakeErrorOutput("Shader compiler is not initialized.");
+    }
+
+    if (request.source.postProcessArgs != nullptr &&
+        !request.source.postProcessArgs->IsValid())
+    {
+        return MakeErrorOutput("Shader post-process arguments are invalid.");
+    }
+
+    ShaderCompilerBackend* backend = m_Context.backend.get();
+    const ShaderCompileOptionInternal internalOptions =
+        backend->AddBackendArguments(request.options);
+
+    ShaderCompileOutput output;
+    const ShaderCompileResult initialResult = CompileSource(request.source, internalOptions);
+    if (!initialResult.success)
+    {
+        output.result = initialResult;
+        Core::ErrorCapture::Capture(initialResult.errorMessage);
+        return output;
+    }
+
+    backend->PostProcessShader(
+        request.options,
+        request.source.postProcessArgs.get(),
+        initialResult,
+        output.result);
+
+    if (!output.result.success)
+    {
+        if (output.result.errorMessage.empty())
+        {
+            output.result.errorMessage = "Shader post-processing failed.";
+        }
+        Core::ErrorCapture::Capture(output.result.errorMessage);
+        return output;
+    }
+
+    if (!output.result.warningMessage.empty())
+    {
+        Core::WarningCapture::Capture(output.result.warningMessage);
+    }
+
+    output.shaderDesc = CreateShaderDescription(internalOptions, output.result);
+    if (GetShaderDescByteSize(output.shaderDesc) == 0)
+    {
+        output.result.success = false;
+        if (output.result.errorMessage.empty())
+        {
+            output.result.errorMessage = "Shader compilation produced an empty shader description.";
+        }
+        return output;
+    }
+
+    if (request.generateReflection &&
+        !GenerateReflection(request, internalOptions, initialResult, output))
+    {
+        Core::ErrorCapture::Capture(output.result.errorMessage);
+        return output;
+    }
+
+    return output;
+}
+
+} // namespace RHI

@@ -225,7 +225,12 @@ namespace
                       << (useSourceCode ? "memory" : "file")
                       << ", optimize=" << optimize << ", debug=" << debugInfo << ")\n";
 
-        RHI::ShaderCompileResult compileResult = compiler.Compile(options, source);
+        RHI::ShaderCompileRequest request{};
+        request.options = options;
+        request.source = source;
+        request.generateReflection = true;
+        RHI::ShaderCompileOutput output = compiler.Compile(request);
+        const RHI::ShaderCompileResult& compileResult = output.result;
         if (!compileResult.success)
         {
             RecordFailure(result, shaderName + " compilation failed: " + compileResult.errorMessage);
@@ -246,7 +251,7 @@ namespace
             RecordFailure(result, shaderName + " bytecodeSize does not match the bytecode buffer");
         }
 
-        RHI::CreateShaderDesc shaderDesc = compiler.CreateShaderDescription();
+        const RHI::CreateShaderDesc& shaderDesc = output.shaderDesc;
         const size_t descriptionByteCount = std::visit(
             [](const auto& byteCode) { return byteCode.size() * sizeof(typename std::decay_t<decltype(byteCode)>::value_type); },
             shaderDesc.byteCode);
@@ -264,41 +269,25 @@ namespace
             RecordFailure(result, shaderName + " shader description uses the wrong backend bytecode format");
         }
 
-        RHI::SPIRVReflection reflection = compiler.Reflection();
-        PrintReflection(workerIndex, shaderName, reflection, result);
+        PrintReflection(workerIndex, shaderName, output.reflection, result);
     }
 
     void RunCompilerWorker(
         size_t workerIndex,
         RHI::RHIType backendType,
-        RHI::IShaderCompiler* compiler,
         const std::string& shaderPath,
         const std::array<ShaderTestInput, 3>& shaders,
         WorkerResult& result)
     {
-        std::unique_ptr<RHIShaderCompiler> context = RHIModule::GetCompilerContextController();
-        if (!context)
+        std::unique_ptr<RHIShaderCompiler> compiler = RHIModule::CreateShaderCompiler();
+        if (!compiler)
         {
-            RecordFailure(result, "failed to create a compiler context controller");
+            RecordFailure(result, "failed to create a shader compiler");
             return;
         }
 
-        bool contextInitialized = false;
-        bool compilerStarted = false;
-
         try
         {
-            contextInitialized = context->InitializeCompilerThreadContext();
-            if (!contextInitialized)
-            {
-                RecordFailure(result, "failed to initialize thread-local compiler context");
-                context->ShutdownCompilerThreadContext();
-                return;
-            }
-
-            compiler->BeginCompiler();
-            compilerStarted = true;
-
             const bool useSourceCode = workerIndex == 1;
             const bool optimize = workerIndex != 2;
             const bool debugInfo = workerIndex == 0;
@@ -309,9 +298,6 @@ namespace
                 optimize, debugInfo, backendType, *compiler, result);
             CompileShader(workerIndex, "compute", shaders[2], shaderPath, useSourceCode,
                 optimize, debugInfo, backendType, *compiler, result);
-
-            compiler->EndCompiler();
-            compilerStarted = false;
         }
         catch (const std::exception& exception)
         {
@@ -320,31 +306,6 @@ namespace
         catch (...)
         {
             RecordFailure(result, "worker threw an unknown exception");
-        }
-
-        if (compilerStarted)
-        {
-            try
-            {
-                compiler->EndCompiler();
-            }
-            catch (...)
-            {
-                RecordFailure(result, "failed to end compiler after worker error");
-            }
-        }
-
-        try
-        {
-            context->ShutdownCompilerThreadContext();
-        }
-        catch (const std::exception& exception)
-        {
-            RecordFailure(result, std::string("failed to shut down compiler context: ") + exception.what());
-        }
-        catch (...)
-        {
-            RecordFailure(result, "failed to shut down compiler context with an unknown exception");
         }
     }
 
@@ -361,14 +322,6 @@ namespace
             return false;
         }
 
-        RHI::IShaderCompiler* compiler = RHIModule::GetCompilerPipeline();
-        if (compiler == nullptr)
-        {
-            std::cerr << "Failed to get the shader compiler pipeline." << std::endl;
-            loader.Unload();
-            return false;
-        }
-
         std::array<WorkerResult, WorkerCount> results;
         std::array<std::thread, WorkerCount> workers;
         try
@@ -379,7 +332,6 @@ namespace
                     RunCompilerWorker,
                     i,
                     backendType,
-                    compiler,
                     std::cref(shaderPath),
                     std::cref(shaders),
                     std::ref(results[i]));

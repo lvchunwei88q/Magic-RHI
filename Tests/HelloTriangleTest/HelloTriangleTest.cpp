@@ -109,12 +109,8 @@ void RunHelloTriangleTest(RHI::RHIType type)
         // load RHI DLL and verify success
         ASSERT_TRUE(loader->Load(type));
 
-        std::unique_ptr<RHIShaderCompiler> compilerContextController = RHIModule::GetCompilerContextController();
-        RHIShaderCompiler* Compiler = RHIModule::GetCompilerPipeline();
-
-        // Swap out the original `if (!isInitialized) return 1;`
-        ASSERT_TRUE(compilerContextController->InitializeCompilerThreadContext());
-        ASSERT_TRUE(Compiler != nullptr);
+        std::unique_ptr<RHIShaderCompiler> compiler = RHIModule::CreateShaderCompiler();
+        ASSERT_TRUE(compiler != nullptr);
 
         auto device = loader->CreateDevice();
         ASSERT_TRUE(device && device->Initialize() && device->IsValid());
@@ -188,39 +184,39 @@ void RunHelloTriangleTest(RHI::RHIType type)
         psOption.entryPoint = "main";
         psOption.includePaths.push_back(std::string(ShaderPath + "\\"));
 
-        Compiler->BeginCompiler();
-        
-            RHI::ShaderCompileSource Source{};
-            Source.sourceType = RHI::ShaderCompileSource::SourceType::SourcePath;
-            Source.sourceDescription = vsshaderPath;
-            Source.postProcessArgs = std::make_shared<RHI::VertexShaderPostProcessArgs>(inputLayout);
-            RHI::ShaderCompileResult vsResult = Compiler->Compile(vsOption,Source);
-            RHI::CreateShaderDesc vsDesc = Compiler->CreateShaderDescription();
-            
-            Source.sourceDescription = psshaderPath;
-            Source.postProcessArgs = nullptr;
-            RHI::ShaderCompileResult psResult = Compiler->Compile(psOption,Source);
-            RHI::CreateShaderDesc psDesc = Compiler->CreateShaderDescription();
-            RHI::SPIRVReflection psreflection = Compiler->Reflection();
+        RHI::ShaderCompileRequest vsRequest{};
+        vsRequest.options = vsOption;
+        vsRequest.source.sourceType = RHI::ShaderCompileSource::SourceType::SourcePath;
+        vsRequest.source.sourceDescription = vsshaderPath;
+        vsRequest.source.postProcessArgs = std::make_shared<RHI::VertexShaderPostProcessArgs>(inputLayout);
+        RHI::ShaderCompileOutput vsOutput = compiler->Compile(vsRequest);
 
-            if (!vsResult.success || !psResult.success) {
-                std::cerr << "\n Compilation failed!" << std::endl;
-                std::cerr << "Error: " << vsResult.errorMessage + " or " + psResult.errorMessage << std::endl;
-                // If the compilation fails, use EXPECT_FALSE to let the test framework record the failure,
-                // then return to prevent a crash.
-                EXPECT_FALSE(!vsResult.success || !psResult.success);
-                return; 
-            }
-            
-            if (!vsResult.warningMessage.empty() || !psResult.warningMessage.empty()) {
-                std::cout << "Warnings: " << (vsResult.warningMessage.empty() ? "" : vsResult.warningMessage) + 
-                            " or " + (psResult.warningMessage.empty() ? "" : psResult.warningMessage) << std::endl;
-            }
+        RHI::ShaderCompileRequest psRequest{};
+        psRequest.options = psOption;
+        psRequest.source.sourceType = RHI::ShaderCompileSource::SourceType::SourcePath;
+        psRequest.source.sourceDescription = psshaderPath;
+        psRequest.generateReflection = true;
+        RHI::ShaderCompileOutput psOutput = compiler->Compile(psRequest);
 
-        Compiler->EndCompiler();
+        const RHI::ShaderCompileResult& vsResult = vsOutput.result;
+        const RHI::ShaderCompileResult& psResult = psOutput.result;
 
-        std::shared_ptr<RHI::RHIVertexShader> vertexShader = device->CreateVertexShader(vsDesc);
-        std::shared_ptr<RHI::RHIPixelShader> pixelShader = device->CreatePixelShader(psDesc);
+        if (!vsResult.success || !psResult.success) {
+            std::cerr << "\n Compilation failed!" << std::endl;
+            std::cerr << "Error: " << vsResult.errorMessage + " or " + psResult.errorMessage << std::endl;
+            // If the compilation fails, use EXPECT_FALSE to let the test framework record the failure,
+            // then return to prevent a crash.
+            EXPECT_FALSE(!vsResult.success || !psResult.success);
+            return;
+        }
+
+        if (!vsResult.warningMessage.empty() || !psResult.warningMessage.empty()) {
+            std::cout << "Warnings: " << (vsResult.warningMessage.empty() ? "" : vsResult.warningMessage) +
+                        " or " + (psResult.warningMessage.empty() ? "" : psResult.warningMessage) << std::endl;
+        }
+
+        std::shared_ptr<RHI::RHIVertexShader> vertexShader = device->CreateVertexShader(vsOutput.shaderDesc);
+        std::shared_ptr<RHI::RHIPixelShader> pixelShader = device->CreatePixelShader(psOutput.shaderDesc);
 
         ASSERT_TRUE(vertexShader && pixelShader);
         std::cout << "VertexShader, PixelShader compiled successfully!" << std::endl;
@@ -359,8 +355,6 @@ void RunHelloTriangleTest(RHI::RHIType type)
         }
         // ========== WaitForGPU ==========
         device->GetFrameCommandQueue ()->WaitForGPU ();
-        // ========== cleanup compiler context ==========
-        compilerContextController->ShutdownCompilerThreadContext();
 
         // Close the window first and unregister the window class, so the next backend can recreate a window with the same class name
         if (hwnd) {
