@@ -18,9 +18,20 @@ bool CompilerContext::Initialize()
         return true;
     }
 
-    if (FAILED(::DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler))) ||
-        FAILED(::DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils))) ||
-        FAILED(utils->CreateDefaultIncludeHandler(&includeHandler)))
+    IDxcCompiler3* rawCompiler = nullptr;
+    IDxcUtils* rawUtils = nullptr;
+    IDxcIncludeHandler* rawIncludeHandler = nullptr;
+
+    const bool created =
+        SUCCEEDED(::DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&rawCompiler))) &&
+        SUCCEEDED(::DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&rawUtils))) &&
+        SUCCEEDED(rawUtils->CreateDefaultIncludeHandler(&rawIncludeHandler));
+
+    compiler.reset(rawCompiler);
+    utils.reset(rawUtils);
+    includeHandler.reset(rawIncludeHandler);
+
+    if (!created)
     {
         Core::ErrorCapture::Capture("Failed to initialize DXC compiler context.");
         return false;

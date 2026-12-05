@@ -5,13 +5,10 @@
 #include <CoreMinimal.h>
 #include "RHIInterface.h"
 
-#include <windows.h>
+#include "RHIDxcCompat.h"
+
 #include <cstdint>
 #include <memory>
-
-#include <include/dxcapi.h>
-#include <wrl/client.h>
-using namespace Microsoft::WRL;
 
 namespace RHI {
 
@@ -19,9 +16,9 @@ namespace RHI {
 // This is an implementation detail, not another kind of IShaderCompiler.
 struct CompilerContext
 {
-    ComPtr<IDxcCompiler3> compiler;
-    ComPtr<IDxcUtils> utils;
-    ComPtr<IDxcIncludeHandler> includeHandler;
+    DxcPtr<IDxcCompiler3> compiler;
+    DxcPtr<IDxcUtils> utils;
+    DxcPtr<IDxcIncludeHandler> includeHandler;
     std::unique_ptr<ShaderCompilerBackend> backend;
 
     CompilerContext() = default;

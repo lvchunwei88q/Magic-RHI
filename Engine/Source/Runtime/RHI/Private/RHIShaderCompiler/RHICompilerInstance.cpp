@@ -16,13 +16,15 @@ ShaderCompileResult DxcCompiler::CompileInternal(
     }
 
     std::wstring wideSource = IO::ToWideString(hlslSource);
-    ComPtr<IDxcBlobEncoding> sourceBlob;
+    IDxcBlobEncoding* rawSourceBlob = nullptr;
     HRESULT hr = context.utils->CreateBlob(
         wideSource.c_str(),
         static_cast<UINT32>(wideSource.size() * sizeof(wchar_t)),
         DXC_CP_WIDE,
-        &sourceBlob);
-    if (FAILED(hr))
+        &rawSourceBlob);
+
+    DxcPtr<IDxcBlobEncoding> sourceBlob(rawSourceBlob);
+    if (FAILED(hr) || !sourceBlob)
     {
         result.errorMessage = "Failed to create source blob. HRESULT: " + std::to_string(hr);
         return result;
@@ -36,14 +38,16 @@ ShaderCompileResult DxcCompiler::CompileInternal(
     std::vector<std::wstring> argumentStorage;
     std::vector<const wchar_t*> arguments = BuildArguments(options, argumentStorage);
 
-    ComPtr<IDxcResult> dxcResult;
+    IDxcResult* rawDxcResult = nullptr;
     hr = context.compiler->Compile(
         &sourceBuffer,
         arguments.data(),
         static_cast<UINT32>(arguments.size()),
-        context.includeHandler.Get(),
-        IID_PPV_ARGS(&dxcResult));
-    if (FAILED(hr))
+        context.includeHandler.get(),
+        IID_PPV_ARGS(&rawDxcResult));
+
+    DxcPtr<IDxcResult> dxcResult(rawDxcResult);
+    if (FAILED(hr) || !dxcResult)
     {
         result.errorMessage = "DXC Compile() failed. HRESULT: " + std::to_string(hr);
         return result;
@@ -56,18 +60,21 @@ ShaderCompileResult DxcCompiler::CompileInternal(
         return result;
     }
 
-    ComPtr<IDxcBlobEncoding> diagnostics;
-    if (SUCCEEDED(dxcResult->GetErrorBuffer(&diagnostics)) && diagnostics &&
-        diagnostics->GetBufferSize() > 0)
+    IDxcBlobEncoding* rawDiagnostics = nullptr;
+    if (SUCCEEDED(dxcResult->GetErrorBuffer(&rawDiagnostics)))
     {
-        const char* message = static_cast<const char*>(diagnostics->GetBufferPointer());
-        if (FAILED(status))
+        DxcPtr<IDxcBlobEncoding> diagnostics(rawDiagnostics);
+        if (diagnostics && diagnostics->GetBufferSize() > 0)
         {
-            result.errorMessage = message;
-        }
-        else
-        {
-            result.warningMessage = message;
+            const char* message = static_cast<const char*>(diagnostics->GetBufferPointer());
+            if (FAILED(status))
+            {
+                result.errorMessage = message;
+            }
+            else
+            {
+                result.warningMessage = message;
+            }
         }
     }
 
@@ -80,13 +87,15 @@ ShaderCompileResult DxcCompiler::CompileInternal(
         return result;
     }
 
-    ComPtr<IDxcBlob> bytecode;
-    if (FAILED(dxcResult->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&bytecode), nullptr)) ||
-        bytecode == nullptr)
+    IDxcBlob* rawBytecode = nullptr;
+    if (FAILED(dxcResult->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&rawBytecode), nullptr)) ||
+        rawBytecode == nullptr)
     {
         result.errorMessage = "Failed to get shader bytecode.";
         return result;
     }
+
+    DxcPtr<IDxcBlob> bytecode(rawBytecode);
 
     const uint8_t* data = static_cast<const uint8_t*>(bytecode->GetBufferPointer());
     const size_t byteSize = bytecode->GetBufferSize();
