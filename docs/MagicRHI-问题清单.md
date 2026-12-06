@@ -2,7 +2,7 @@
 
 > 当前基线：HEAD `f862722`，`VERSION` 0.6.5.22。2026-12-05 复核以实际构建 + 运行 `HelloTriangleTest`、`TestSwapChain`、`TestBufferCopy`、`TestShaderCompile` 为依据，逐条回读源码确认。
 > 核对方式：对照 Core、公共 RHI、D3D12 与 Vulkan 后端、CMake 测试目标和现有测试源码。当前工作区 Debug 全量构建通过，四个测试目标实跑通过。
-> 范围：**已闭环的条目已移出清单**，编号保留不重排（空缺即已移出），便于与旧版本对照；现存 **37 条** + N1~N3、N5、N7~N16。本轮（2026-12-05）闭环 5 条：P1-4、P1-6、P1-8、P1-15、P1-20，见[附录 B](#附录-b2026-12-05-本轮闭环)。
+> 范围：**已闭环的条目已移出清单**，编号保留不重排（空缺即已移出），便于与旧版本对照；现存 **36 条** + N1~N3、N5、N7~N16。2026-12-05 闭环 5 条：P1-4、P1-6、P1-8、P1-15、P1-20，见[附录 B](#附录-b2026-12-05-本轮闭环)；2026-12-06 闭环 P2-6，见[附录 C](#附录-c2026-12-06-显式渲染范围落地)。
 
 ---
 
@@ -18,9 +18,9 @@
 
 ## 1. 总览
 
-现存 **37 条**（原 48 条中 11 条已移出），另有文末未编号条目 N1~N3、N5、N7~N16。状态口径：**未修复** / **部分修复**（写清还缺哪一半）。
+现存 **36 条**（原 48 条中 12 条已移出），另有文末未编号条目 N1~N3、N5、N7~N16。状态口径：**未修复** / **部分修复**（写清还缺哪一半）。
 
-**剩余统计（2026-12-05）**：P0 部分修复 1（P0-3，仅缺索引缓冲）、P1 未修复 15、P2 未修复 15 / 部分修复 2（P2-7、P2-14）、P3 未修复 4（P3-1、P3-2、P3-4、P3-5）。
+**剩余统计（2026-12-06）**：P0 部分修复 1（P0-3，仅缺索引缓冲）、P1 未修复 15、P2 未修复 14 / 部分修复 2（P2-7、P2-14）、P3 未修复 4（P3-1、P3-2、P3-4、P3-5）。
 
 | 编号 | 级别 | 状态 | 位置 | 问题 | 后果 |
 |---|---|---|---|---|---|
@@ -45,7 +45,6 @@
 | P2-3 | 语义隐患 | 未修复 | `D3D12RHI/Private/RHICommandListD3D12.cpp:229,240,251` | 提交时写 `m_FrameFenceValues[m_CurrentFrameIndex]`，但槽号要到 `EndFrame` 才更新 | 记进数组的其实是上一帧槽位，能跑但语义错 |
 | P2-4 | 性能 | 未修复 | `D3D12RHI/Private/RHIResourceD3D12.cpp:261`、`VulKanRHI/Private/RHIResourceVulKan.cpp:202` | `CreateBuffer` 内部为了上传初始数据直接 `WaitForGPU` | 加载期完全同步，无异步上传 |
 | P2-5 | 性能/扩展性 | 未修复 | `VulKanRHI/Private/RHIResourceVulKan.cpp:94` | 每个 buffer 一次 `vkAllocateMemory` | 无 sub-allocation，资源数量受 `memoryTypeCount` 限制 |
-| P2-6 | 逻辑错误 | 未修复 | `VulKanRHI/Private/CommandList/CommandListVK_OutputMerger.cpp:104-111` | `EndDynamicRendering` 不清 `m_CurrentRenderTargets` | 一帧内二次 `OMSetRenderTargets` 后，`ClearRenderTargetView` 的附件索引指向旧 RTV |
 | P2-7 | 健壮性 | 部分修复 | `VulKanRHI/Private/SwapChainVulkan.cpp:145-156,167-190`、`D3D12RHI/Private/SwapChainD3D12.cpp:153-174`；Present 侧 `RHICommandListVulKan.cpp:270-273`、`RHICommandListD3D12.cpp:262-273` | 两侧都补了 `Resize` 重建路径（VK 在 `AcquireNextImage` 遇 OUT_OF_DATE 时触发，且 `Resize` 内先 `vkDeviceWaitIdle`；D3D12 由测试 WM_SIZE 触发）；但 **Present 侧仍无 OUT_OF_DATE / SUBOPTIMAL / 遮挡的重建处理**，VK 只打警告，D3D12 只判 DEVICE_REMOVED/RESET | Present 返回过期/遮挡时仍不会自动重建；尺寸以外的路径仍可能持续异常 |
 | P2-8 | 性能 | 未修复 | `VulKanRHI/Private/RHICommandListVulKan.cpp:95-103`、`Internal/RHICommandListVulKan.h:62` | 每次 `CreateCommandList` 都 `vkAllocateCommandBuffers(1)`，析构 `= default` 不释放 | 每帧新建 command buffer，长期碎片化 |
 | P2-9 | 资源泄漏 | 未修复 | `VulKanRHI/Private/DescriptorHeapVulKan.cpp:109-117` | `Free` 只清本地记录，全程没有 `vkFreeDescriptorSets` / `vkResetDescriptorPool` | 反复分配/释放持续消耗池，最终耗尽 |
@@ -179,7 +178,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 **建议修法**：先解决 N15、N16，再实现本条的**两个后端差异**：
 
 - D3D12 一行完事：`m_pCommandList->ClearDepthStencilView(handle, flags, depth, stencil, rectCount, pRects)`，句柄直接来自 DSV 槽；
-- Vulkan 没有对应命令，只能用 `vkCmdClearAttachments`，且要求当前渲染实例的 `pDepthAttachment->loadOp == VK_ATTACHMENT_LOAD_OP_LOAD`。如果 `OMSetRenderTargets` 里默认写了 `CLEAR`，这里就必须改成 `LOAD` 才能让清除命令生效，否则 `vkCmdClearAttachments` 会被忽略——这是最容易踩的坑。
+- Vulkan 没有对应命令，只能用 `vkCmdClearAttachments`，且要求当前渲染实例的 `pDepthAttachment->loadOp == VK_ATTACHMENT_LOAD_OP_LOAD`。如果 `BeginRendering` 的 `LoadOp` 传了 `Clear`，这里就必须改成 `LOAD` 才能让清除命令生效，否则 `vkCmdClearAttachments` 会被忽略——这是最容易踩的坑。
 
 ---
 
@@ -373,29 +372,6 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 
 ---
 
-### P2-6 动态渲染附件列表不清空
-
-**位置**：`CommandListVK_OutputMerger.cpp:104-111`
-
-**当前状态：未修复 | 复核 2026-11-12 | 证据 `EndDynamicRendering:109-110`（只 `vkCmdEndRenderingKHR` + `m_InProgressDynamicRendering=false`，无 `m_CurrentRenderTargets.clear()`）；追加在 `:45`**
-
-```cpp
-    void CommandListVulKan::EndDynamicRendering()
-    {
-        ...
-        m_pfnCmdEndRenderingKHR(m_CommandBuffer);
-        m_InProgressDynamicRendering = false;   // 没有 m_CurrentRenderTargets.clear()
-    }
-```
-
-`OMSetRenderTargets`（`:45`）是 `push_back` 追加；`ResetFrameCaches`（`RHICommandListVulKan.cpp:171-177`）才 clear，且只在 `BeginRecording` 调。
-
-**影响**：一帧里调两次 `OMSetRenderTargets`（先画 GBuffer、再画 backbuffer），第二次之后 `m_CurrentRenderTargets` 是 `[旧, 新]`；此时 `ClearRenderTargetView`（`CommandListVK_Clear.cpp:16`）按 `==` 找索引，会命中**旧**那个元素的下标，把 clear 打到错误的附件槽。
-
-**建议修法**：`EndDynamicRendering` 里 `m_CurrentRenderTargets.clear(); m_CurrentRenderArea = {};`，让附件列表严格跟随当前 rendering scope 生命周期。
-
----
-
 ### P2-7 / P2-8 交换链与命令缓冲的生命周期
 
 #### P2-7 交换链重建 —— **部分修复**
@@ -460,7 +436,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 2. **内存安全（不依赖图形链路，可以现在就修）**：P1-9（CB 对齐后越界读，两后端）、P2-19（两端描述符视图越界）、N9（`CreateBuffer` 的 `BufferDesc&` 形参应收回 `const`）。P3-1 也可独立修复。
 3. **P1-10 / P1-18 / P1-19**：push-constant 索引、深度 aspect、反射分类，三个都是「绑定看起来成功但值不对」的隐蔽错误，做多参数/多资源场景前必须修。P1-18 与 N16 的 aspect 判断共用同一个 helper，建议合并处理。
 4. **P1-3 / P1-5 / P1-13 / P1-14 / P1-16 / P1-17**：状态描述符与资源类收尾。D3D12 的三个 `Convert*`（原 P1-6）与 `pOffsets`（原 P1-15）已在本轮完成，不在本步范围内。P1-5/P1-16 的 Clear 与 P0-3 的索引缓冲可以合并成一次「小命令补齐」。
-5. **P2-1 / P2-2 / P2-3 / P2-6 / P2-15 / P2-16**：同步正确性与并发。P2-6 属正确性，提前到第 4 步；P2-15/P2-16 是 JobSystem 的死锁与空转，影响 `SubsystemControl` 退出，建议和第 2 步一起处理。
+5. **P2-1 / P2-2 / P2-3 / P2-15 / P2-16**：同步正确性与并发。P2-15/P2-16 是 JobSystem 的死锁与空转，影响 `SubsystemControl` 退出，建议和第 2 步一起处理。
 6. **P2-9 / P2-10 / P2-11 / P2-12 / P2-13 / P2-14 / P2-19**：生命周期、Upload 写入范围与通用回读路径，结合校验层验证。
 7. **P2-4 / P2-5 / P2-7 / P2-8 / P3-5**：性能、交换链重建与测试收尾，最后做。P2-7 已具备 `Resize` 路径，剩余 Present 侧过期/遮挡恢复并入本步。
 
@@ -526,7 +502,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 | 旧编号 | 旧文档要点 | 判定 | 对应本文 | 现状（2026-11-12） |
 |---|---|---|---|---|
 | 1 | 任务系统卸载时会遗弃排队任务 | 属实且新增（「永久阻塞」应表述为 `Wait` 空转） | P2-15 | 未修复：`JobSystem.cpp:70-81` 仍置位后 join，剩余队列不清空；`Wait:131-137` 仍 yield 空转 |
-| 3 | Vulkan 多个图形命令接口为空操作 | **描述有误**：`ClearRenderTargetView` 与 `OMSetRenderTargets` **都已实现** | P1-5 | 2026-12-05：`OMSetBlendState` / `OMSetDepthStencilState` 已从接口删除（原 P1-4/P1-8 闭环），本条现只剩 `ClearDepthStencilView`（`CommandListVK_Clear.cpp:37-38`）为空 |
+| 3 | Vulkan 多个图形命令接口为空操作 | **描述有误**：`ClearRenderTargetView` 已实现 | P1-5 | 2026-12-05：`OMSetBlendState` / `OMSetDepthStencilState` 已从接口删除（原 P1-4/P1-8 闭环）；2026-12-06：`OMSetRenderTargets` 亦已删除，本条现只剩 `ClearDepthStencilView`（`CommandListVK_Clear.cpp:37-38`）为空 |
 | 4 | Vulkan 纹理/采样器描述符没有创建实际资源视图 | 属实且新增（采样器 `nullptr` 部分已覆盖） | P1-11（新增） + P1-3 | 未修复：`DescriptorViewVulKan.cpp:90-108` 仍只 `Allocate()`；`RHIResourceVulKan.cpp:112` 仍返回 `nullptr` |
 | 5 | Vulkan 描述符表绑定忽略调用方指定的表位置 | 已覆盖 | P1-2 | 未修复：`CommandListVK_RootSignature.cpp:94,198` 仍写死 `{Standard,0}`，偏移被丢弃 |
 | 6 | Vulkan push-constant 合并后仍用旧索引 | 属实且新增 | P1-10 | 未修复：`RHIRootSignatureVulKan.cpp:327,342` 与消费端 `:149,:253` 仍用合并前下标 |
@@ -591,7 +567,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
   这条比 P1-5/P1-16（Clear 为空）、P1-7（拓扑写死）都更根本：即使把后两者全修好，也没有可清除、可绑定的深度资源。**建议单独立项**，包含 `TextureDesc`（尺寸/格式/mip/array/cube/usage/initial state）、两端创建（D3D12 `CreateCommittedResource` + `CreateRenderTargetView`/`CreateDepthStencilView`；Vulkan `vkCreateImage` + `vkAllocateMemory` + `vkCreateImageView`，深度格式还要处理 `VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL` 的首次 barrier），以及 `TextureVulKan` 补 `VkFormat` 字段（P1-18 的 aspect 判断需要它）。
 - **N16 `CreateDSVHeapDescriptorView` 两端都只占槽，不创建真正的视图**
   `D3D12RHI/Private/DescriptorViewD3D12.cpp:121-129` 与 `VulKanRHI/Private/DescriptorViewVulKan.cpp:120-128` 的实现都只是 `return m_pDSVHeap->Allocate();`——与 P1-11（纹理 SRV）、P1-13（D3D12 纹理描述符）完全同构的缺陷，只是发生在 DSV 上。
-  后果：即使解决了 N15 造出深度纹理，拿到的 DSV 句柄里也没有 `D3D12_CPU_DESCRIPTOR_HANDLE` 指向真实描述符、没有 `VkImageView`，`OMSetRenderTargets` 绑上去等于没绑。D3D12 会重新触发校验层 ID 680（声明的深度格式与实际绑定的 DSV 不一致），Vulkan 会直接丢弃深度附件。
+  后果：即使解决了 N15 造出深度纹理，拿到的 DSV 句柄里也没有 `D3D12_CPU_DESCRIPTOR_HANDLE` 指向真实描述符、没有 `VkImageView`，经 `BeginRendering` 绑上去等于没绑。D3D12 会重新触发校验层 ID 680（声明的深度格式与实际绑定的 DSV 不一致），Vulkan 会直接丢弃深度附件。
   **修法**：D3D12 走 `CreateDepthStencilView(texture->GetResource(), &dsvDesc, cpuHandle)`，`dsvDesc.Format` 取纹理格式，`ViewDimension` 按 array/cube 决定；Vulkan 建 `VkImageView`（`aspectMask` 按格式选 `DEPTH_BIT` 或 `DEPTH_BIT|STENCIL_BIT`，与 P1-18 共用同一个 helper）并让 `GetImageView()` 返回它。
 
 ---
@@ -602,7 +578,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 
 | 编号 | 原问题 | 闭环方式 | 证据 |
 |---|---|---|---|
-| P1-4 | `OMSetBlendState` / `OMSetDepthStencilState` 在 Vulkan 侧为空 | 该组接口从公共层**整体删除**。D3D12 无命令级完整状态切换能力，保留即等于承诺一个只有单后端能兑现的接口 | `RHICommandList.h` 无这两个方法；`CommandListVK_OutputMerger.cpp`、`CommandListDX12_OutputMerger.cpp` 只剩 `OMSetRenderTargets` 与 `OMSetBlendFactor`/`OMSetStencilRef` |
+| P1-4 | `OMSetBlendState` / `OMSetDepthStencilState` 在 Vulkan 侧为空 | 该组接口从公共层**整体删除**。D3D12 无命令级完整状态切换能力，保留即等于承诺一个只有单后端能兑现的接口 | `RHICommandList.h` 无这两个方法；`CommandListVK_OutputMerger.cpp`、`CommandListDX12_OutputMerger.cpp` 当时只剩 `OMSetRenderTargets` 与 `OMSetBlendFactor`/`OMSetStencilRef`（`OMSetRenderTargets` 已于 2026-12-06 删除） |
 | P1-6 | D3D12 的 `ConvertBlendState` / `ConvertRasterizerState` / `ConvertDepthStencilState` 是 `// TODO` 空壳 | 逐字段实现，枚举全部用 `switch` 显式映射（不用 `static_cast`，因两端数值顺序不同）；另补 8 个辅助转换函数 | `RHIPipelineStateD3D12.cpp`（转换函数 + `Initialize` 首行 `ValidateDepthStencilState`） |
 | P1-8 | `OMSetBlendState` / `OMSetDepthStencilState` 在 D3D12 侧为空 | 同 P1-4，接口删除 | 同上 |
 | P1-15 | D3D12 `IASetVertexBuffers` 忽略 `pOffsets` | 已按偏移构造 `BufferLocation` 与 `SizeInBytes` | `CommandListDX12_InputAssembly.cpp:107`（读 `pOffsets[i]`）、`:113`（`SizeInBytes = totalSize - offset`） |
@@ -615,4 +591,32 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 - 删除 `ResolveDepthStencilState`，改为 `ValidateDepthStencilState`：矛盾配置抛异常并点名字段，不再静默把调用方的配置改成「能跑」的样子。
 
 **回归结果**（HEAD `f862722`，Debug 全量）：`HelloTriangleTest` Vulkan + D3D12 双通过、`TestSwapChain` 2/2、`TestBufferCopy` 1/1、`TestShaderCompile` 通过；D3D12 校验层 ID 680 消失。
+
+---
+
+## 附录 C：2026-12-06 显式渲染范围落地
+
+新增公共接口 `BeginRendering / EndRendering`（详见[接口调整方案](MagicRHI-接口调整方案.md) §2.2、§11.5），并顺带闭环一条。
+
+### C.1 闭环条目
+
+| 编号 | 原问题 | 闭环方式 | 证据 |
+|---|---|---|---|
+| P2-6 | `EndDynamicRendering` 不清 `m_CurrentRenderTargets`，二次 `OMSetRenderTargets` 后 `ClearRenderTargetView` 的附件索引指向旧 RTV | 附件缓存改为跟随 scope 生命周期：`EndRendering` → `EndDynamicRendering` 内 `m_CurrentRenderTargets.clear()` + `m_CurrentRenderArea = {}`；`BeginRendering` 也先 clear 再填入 | `CommandListVK_OutputMerger.cpp`（`EndDynamicRendering` 尾部、`BeginRendering` 缓存段） |
+
+### C.2 契约收紧（行为变化，需注意）
+
+- **Rendering 内不再允许 ResourceBarrier**：两端 `ResourceBarrier` 入口都是 `ThrowIf(m_InProgressRendering, "ResourceBarrier cannot be recorded inside a rendering scope; call EndRendering first")`。Vulkan 原先「遇 barrier 自动 `EndDynamicRendering`」的兜底已删除——它会让调用方以为还是一个 scope。D3D12 技术上一直接受，这里也一并拦下，否则同一份代码只在 D3D12 能跑。
+- **`BeginRendering` 不做隐式修复**：scope 已开、附件为空、`NumColorAttachments` 越界、有深度加载/存储操作但 `pView` 为空、`HasStencil=false` 却带模板操作、`RenderArea` 超出附件尺寸——全部抛异常并点名字段。
+- **`OMSetRenderTargets` 已彻底删除**（同日收尾）：它曾是唯一一个两端语义都不同的绑定入口——D3D12 只设状态、Vulkan 隐式开 pass。删除后 D3D12 在 `BeginRendering` 内直接收集 `D3D12_CPU_DESCRIPTOR_HANDLE` 并调原生 `OMSetRenderTargets`，Vulkan 侧不再有第二条隐式路径；全仓库无调用方（测试已先行迁移）。
+
+### C.3 测试迁移
+
+`HelloTriangleTest` 与 `TestSwapChain` 都从 `OMSetRenderTargets + ClearRenderTargetView` 改为 `BeginRendering(LoadOp::Clear) → Draw → EndRendering`，迁移完成后旧入口即被删除。回归（含删除 `OMSetRenderTargets` 后的全量重跑）：`HelloTriangleTest` Vulkan Passed / D3D12 Passed，`TestSwapChain` 2/2，`TestBufferCopy` 1/1，校验层无新增 error。
+
+### C.4 仍然缺的（与深度链路相关）
+
+- `RHIRenderingDesc` 不带附件格式，因此无法校验「PSO 的 `RenderTargetFormats` / `DepthStencilFormat` 与当前附件是否匹配」——这条验收项仍未满足；
+- 深度附件虽然已经能进描述，但**没有可用的深度资源**（N15）、**没有真实 DSV**（N16），`LoadOp::Clear` 落在深度上仍会触发 D3D12 的 ID 680 一类问题；
+- `ClearDepthStencilView` / `IASetIndexBuffer` 两端仍为空（P1-5 / P1-16 / P0-3），只是不再阻塞清屏——清屏已由 `LoadOp::Clear` 覆盖。
 

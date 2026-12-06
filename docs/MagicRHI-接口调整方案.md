@@ -18,7 +18,7 @@ Magic-RHI 的目标不是照搬 D3D12，也不是把 Vulkan 的 `set / binding /
 
 真正需要调整的不是所有 D3D12 风格名称，而是少数**双后端语义不一致或无法低成本实现**的接口：
 
-1. `OMSetRenderTargets` 在 D3D12 中只设置状态，在 Vulkan 中却隐式开始 Rendering；
+1. `OMSetRenderTargets` 在 D3D12 中只设置状态，在 Vulkan 中却隐式开始 Rendering（**已解决：该接口已从公共层删除**）；
 2. Root CBV/SRV/UAV 直接接收 GPU Virtual Address，Vulkan 没有原生等价物；
 3. `DescriptorHeap + Table Offset` 的绑定方式接近 D3D12，Vulkan 需要额外构造和缓存 Descriptor Set；
 4. 纹理和采样器 View 创建参数不足，后端只能分配空槽位；
@@ -53,7 +53,7 @@ Magic-RHI 的目标不是照搬 D3D12，也不是把 Vulkan 的 `set / binding /
 
 | 公共接口 | D3D12 当前实现 | Vulkan 当前实现 | 判断 |
 |---|---|---|---|
-| `OMSetRenderTargets` | 直接设置 RTV/DSV | 隐式调用 `vkCmdBeginRenderingKHR` | 需要显式 Rendering 范围 |
+| `OMSetRenderTargets` | 直接设置 RTV/DSV | 隐式调用 `vkCmdBeginRenderingKHR` | **已解决**：接口删除，统一走 `BeginRendering` / `EndRendering` |
 | `SetDescriptorHeaps` | 原生 `ID3D12GraphicsCommandList::SetDescriptorHeaps` | 空实现 | 属于后端细节，不应成为通用状态假设 |
 | `Set*RootDescriptorTable` | Heap + Offset 转 GPU Handle | 需要生成并绑定 Descriptor Set | 先修 Vulkan，暂不急着重写公共接口 |
 | `Set*RootConstantBufferView` 等 | 直接接收 GPU Virtual Address | 六个入口仍待实现 | 需要统一 Buffer + Offset 语义或明确后端模拟 |
@@ -80,7 +80,7 @@ Magic-RHI 的目标不是照搬 D3D12，也不是把 Vulkan 的 `set / binding /
 
 ### 2.1 问题不在名称，而在隐藏行为
 
-当前 Vulkan 把 `OMSetRenderTargets` 当成 `BeginRendering`，并在 ResourceBarrier 或 EndRecording 时隐式结束。这会造成：
+本轮之前，Vulkan 把 `OMSetRenderTargets` 当成 `BeginRendering`，并在 ResourceBarrier 或 EndRecording 时隐式结束。这会造成：
 
 - 同一个公共函数在两端代表不同的生命周期；
 - Barrier 是否允许出现在附件设置之后不明确；
@@ -90,65 +90,68 @@ Magic-RHI 的目标不是照搬 D3D12，也不是把 Vulkan 的 `set / binding /
 
 目标不是把 Vulkan 的 RenderPass 原样搬到公共层，而是给两端建立一个共同的、最小的 Rendering Scope。
 
-### 2.2 建议接口
+### 2.2 建议接口（已按此形状落地，实际命名见下）
 
-推荐使用 `BeginRendering / EndRendering`，而不是强调传统 RenderPass 对象：
+推荐使用 `BeginRendering / EndRendering`，而不是强调传统 RenderPass 对象。实际落地版本（2026-12-06，`RHIDefinitions.h` / `RHITypes.h` / `RHICommandList.h`）：
 
 ```cpp
-enum class RHILoadOp : uint8_t
+enum class RHILoadOp : uint8_t { Load = 0, Clear = 1, DontCare = 2 };
+enum class RHIStoreOp : uint8_t { Store = 0, DontCare = 1 };
+
+struct RHIRenderArea
 {
-    Load = 0,
-    Clear,
-    DontCare
+    uint32_t X = 0, Y = 0;
+    uint32_t Width = 0, Height = 0;   // 0 = 取附件全尺寸
 };
 
-enum class RHIStoreOp : uint8_t
+struct RHIRenderAttachmentDesc
 {
-    Store = 0,
-    DontCare
-};
-
-struct RHIColorAttachment
-{
-    RHIRenderTargetView* View = nullptr;
+    RHIRenderTargetView* pView = nullptr;
     RHILoadOp  LoadOp  = RHILoadOp::Load;
     RHIStoreOp StoreOp = RHIStoreOp::Store;
-    float ClearColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    float ClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 };
 
-struct RHIDepthStencilAttachment
+struct RHIDepthStencilAttachmentDesc
 {
-    RHIDepthStencilView* View = nullptr;
-    RHILoadOp  DepthLoadOp   = RHILoadOp::Load;
-    RHILoadOp  StencilLoadOp = RHILoadOp::DontCare;
-    RHIStoreOp DepthStoreOp  = RHIStoreOp::Store;
-    RHIStoreOp StencilStoreOp = RHIStoreOp::DontCare;
-    float   DepthClear   = 1.0f;
-    uint8_t StencilClear = 0;
+    RHIDepthStencilView* pView = nullptr;      // nullptr = 本 scope 无深度附件
+    RHILoadOp  DepthLoadOp    = RHILoadOp::Load;
+    RHIStoreOp DepthStoreOp   = RHIStoreOp::Store;
+    RHILoadOp  StencilLoadOp  = RHILoadOp::Load;
+    RHIStoreOp StencilStoreOp = RHIStoreOp::Store;
+    float   ClearDepth   = 1.0f;
+    uint8_t ClearStencil = 0;
+    bool    HasStencil   = false;              // 格式是否真含模板分量
 };
 
 struct RHIRenderingDesc
 {
-    uint32_t NumColorTargets = 0;
-    RHIColorAttachment ColorTargets[MAX_RENDER_TARGETS] = {};
-    RHIDepthStencilAttachment DepthStencil = {};
+    uint32_t NumColorAttachments = 0;
+    RHIRenderAttachmentDesc ColorAttachments[MAX_RENDER_TARGETS] = {};
+    RHIDepthStencilAttachmentDesc DepthStencil{};
+    RHIRenderArea RenderArea{};
 };
 
 virtual void BeginRendering(const RHIRenderingDesc& desc) = 0;
 virtual void EndRendering() = 0;
 ```
 
+两处比初版方案多的东西，都是落地时被真实问题逼出来的：
+
+- **`RHIRenderArea`**：Vulkan 的 `VkRenderingInfo::renderArea` 必须有明确矩形，不能只靠附件尺寸隐式推；D3D12 没这个概念，但能兑现成 clear 的矩形，所以它两端都成立。
+- **`HasStencil`**：模板分量无法从 `RHIDepthStencilView` 推出。不显式声明的话，Vulkan 会对无模板格式挂 `pStencilAttachment`（校验层报错），D3D12 会对它设 `D3D12_CLEAR_FLAG_STENCIL`（同样非法）。
+
 每个颜色附件独立描述 LoadOp/StoreOp，避免早期方案用单个 `ColorLoadOp` 错误地覆盖所有 MRT。
 
 ### 2.3 公共契约
 
 1. `Draw / DrawIndexed` 必须位于 `BeginRendering` 与 `EndRendering` 之间；
-2. Rendering 期间不允许对当前附件执行 ResourceBarrier，调用方必须先 `EndRendering`；
-3. 后端不再通过 ResourceBarrier 隐式结束 Rendering；
-4. 推荐使用 `LoadOp::Clear` 完成进入 Rendering 时的清屏；
-5. `ClearRenderTargetView / ClearDepthStencilView` 若保留，统一约定为仅在 Rendering 内有效；
-6. `EndRendering` 后清理当前附件、RenderArea 和相关临时缓存；
-7. PSO 的附件格式必须与当前 Rendering 的附件格式匹配。
+2. Rendering 期间不允许对当前附件执行 ResourceBarrier，调用方必须先 `EndRendering`（**已强制**：两端 `ResourceBarrier` 入口 `ThrowIf(m_InProgressRendering)`）；
+3. 后端不再通过 ResourceBarrier 隐式结束 Rendering（**已强制**：Vulkan 原先的 `EndDynamicRendering()` 兜底已删除，改为抛异常）；
+4. 推荐使用 `LoadOp::Clear` 完成进入 Rendering 时的清屏（**已落地**：两个测试都不再调用 `ClearRenderTargetView`）；
+5. `ClearRenderTargetView / ClearDepthStencilView` 若保留，统一约定为仅在 Rendering 内有效（**当前状态**：Vulkan 的 `ClearRenderTargetView` 仍以 `vkCmdClearAttachments` 实现、要求 scope 内；D3D12 不限，后续需要统一）；
+6. `EndRendering` 后清理当前附件、RenderArea 和相关临时缓存（**已落地**：`EndDynamicRendering` 内 clear，原 P2-6 闭环）；
+7. PSO 的附件格式必须与当前 Rendering 的附件格式匹配（**未强制**：格式未进入 `RHIRenderingDesc`，暂时无法比对）。
 
 ### 2.4 两端映射
 
@@ -164,14 +167,14 @@ virtual void EndRendering() = 0;
 - `BeginRendering` 构造 `VkRenderingAttachmentInfoKHR` 和 `VkRenderingInfoKHR`；
 - LoadOp/StoreOp 直接映射；
 - `EndRendering` 调用 `vkCmdEndRenderingKHR` 并清空缓存；
-- 不再由 `OMSetRenderTargets` 或 ResourceBarrier 偷偷管理 Rendering 生命周期。
+- Rendering 生命周期完全由调用方掌握：旧 `OMSetRenderTargets` 已删除，`ResourceBarrier` 也不再隐式结束 scope。
 
 ### 2.5 兼容迁移
 
 分两步，不一次性破坏现有测试：
 
-1. **兼容期**：加入新接口；旧 `OMSetRenderTargets` 路径暂时保留，并在 Vulkan Debug 下对隐式路径发出一次性 Warning；
-2. **切换期**：`HelloTriangleTest` 改为 `BeginRendering → Draw → EndRendering`，公共契约禁止隐式路径，再删除兼容代码。
+1. **兼容期（已结束）**：新接口加入后，旧 `OMSetRenderTargets` 曾短暂保留为兼容壳，在 Vulkan 上等价于「全部 `LoadOp::Load` 的 BeginRendering」；
+2. **收敛期（已完成）**：`HelloTriangleTest`、`TestSwapChain` 都改为 `BeginRendering → Draw → EndRendering`；随后 `OMSetRenderTargets` **已从公共接口彻底删除**——D3D12 在 `BeginRendering` 内直接绑定描述符句柄，Vulkan 侧不再有第二条隐式路径。绑定渲染目标从此只有一个入口。
 
 迁移后的帧内顺序应类似：
 
@@ -486,7 +489,7 @@ virtual void  Unmap(uint64_t Offset = 0, uint64_t Size = 0) = 0;
 | 里程碑 | 内容 | 公共接口变化 | 完成判据 | 现状（2026-12-05） |
 |---|---|---|---|---|
 | M0 | 固定本文契约，更新问题清单对应状态 | 无 | 双后端对 Rendering、View、静态/动态状态的理解一致 | **部分完成**：静态/动态边界与状态值语义已落地（5.4、11） |
-| M1 | 增加 `BeginRendering / EndRendering`，保留旧路径兼容 | 新增两个命令 | 两端编译；HelloTriangle 可逐步迁移；Vulkan 不再依赖 Barrier 隐式结束 Rendering | 未开始 |
+| M1 | 增加 `BeginRendering / EndRendering`，保留旧路径兼容 | 新增两个命令 | 两端编译；HelloTriangle 可逐步迁移；Vulkan 不再依赖 Barrier 隐式结束 Rendering | **已完成（2026-12-06）**：接口落地、两个测试已迁移、Barrier 内不再隐式结束 |
 | M2 | 增加 View 描述，落实 Texture/Sampler/RTV/DSV 创建 | 增描述结构和参数 | SRV 能读取真实纹理；RTV/DSV 原生 View 非空；Mip/Layer/Aspect 正确 | 未开始（当前连 `CreateTexture` 都没有） |
 | M3 | 修复 Vulkan 表级 DescriptorSet、Offset、缓存和根描述符回退 | 原则上不改表绑定签名 | 多 Table、多 SRV、非零 Offset 和第二个资源均能正确绑定 | 未开始 |
 | M4 | 收敛 PSO 静态/动态状态，补 IndexBuffer 和 ClearDepthStencil | 以契约和描述补充为主 | D3D12/Vulkan 对同一绘制状态有一致结果，校验层无相关错误 | **状态部分完成**：转换与校验已落地；IndexBuffer、ClearDepthStencilView、TopologyType 仍缺 |
@@ -503,11 +506,12 @@ M2、M3 和 M5 的部分工作可以并行，但 M1 的公共 Rendering 契约�
 
 ### Rendering
 
-- [ ] 两端使用相同的 `BeginRendering / EndRendering` 调用序列；
-- [ ] 连续两帧不会复用上一帧附件和 RenderArea；
-- [ ] Rendering 内错误插入附件 Barrier 能被发现；
-- [ ] LoadOp::Clear、显式 Clear 和 StoreOp 行为有明确测试；
-- [ ] PSO 与当前附件格式不匹配时给出错误。
+- [x] 两端使用相同的 `BeginRendering / EndRendering` 调用序列（2026-12-06 落地，`HelloTriangleTest` 与 `TestSwapChain` 双后端实跑通过）；
+- [x] 连续两次 BeginRendering 不会复用上一帧附件和 RenderArea（`EndRendering` 清空附件缓存，原 P2-6 已闭环）；
+- [x] Rendering 内错误插入附件 Barrier 能被发现（两端 `ResourceBarrier` 均 `ThrowIf` 抛异常）；
+- [x] LoadOp::Clear 行为有明确测试（原 Clear 调用已由描述取代，两测试均改用 `LoadOp::Clear`）；
+- [ ] `DontCare` 的 StoreOp 在两端行为一致（**部分满足**：Vulkan 真实丢弃，D3D12 无对应表达，保守保留内容）；
+- [ ] PSO 与当前附件格式不匹配时给出错误（**未满足**：`RHITextureFormat` 未进入 Rendering 描述，暂时无从比对）。
 
 ### View 与绑定
 
@@ -586,7 +590,23 @@ TestBufferCopy：1/1 passed
 TestShaderCompile：D3D12 DXIL、Vulkan SPIR-V、三线程并发、文件/内存源码、反射全部通过
 ```
 
-### 11.5 下一步的真实阻塞
+### 11.5 显式渲染范围（2026-12-06 追加）
+
+M1 已落地，这是本轮唯一新增的公共接口：
+
+| 层面 | 变化 |
+|---|---|
+| 公共枚举 | `RHILoadOp`、`RHIStoreOp`（`RHITypes.h`） |
+| 公共描述 | `RHIRenderArea`、`RHIRenderAttachmentDesc`、`RHIDepthStencilAttachmentDesc`、`RHIRenderingDesc`（`RHIDefinitions.h`） |
+| 公共命令 | `BeginRendering(const RHIRenderingDesc&)`、`EndRendering()`（`RHICommandList.h`） |
+| D3D12 | 绑定视图后按 `LoadOp::Clear` 发 `ClearRenderTargetView` / `ClearDepthStencilView`；`EndRendering` 只维护配对状态 |
+| Vulkan | 直接构造 `VkRenderingAttachmentInfoKHR` + `VkRenderingInfoKHR`；`HasStencil` 为真时才挂 `pStencilAttachment` |
+| 契约收紧 | 两端 `ResourceBarrier` 在 scope 内调用直接抛异常；Vulkan 原先「Barrier 偷偷 EndRendering」已删除 |
+| 旧路径 | `OMSetRenderTargets` **已删除**（2026-12-06）。它是唯一一个在两端语义都不同的接口：D3D12 只设状态、Vulkan 隐式开 pass。公共层只保留 `BeginRendering`，D3D12 的绑定逻辑内联在其中 |
+
+验证：`HelloTriangleTest`（Vulkan + D3D12）、`TestSwapChain` 均已改用新接口并实跑通过，校验层无新增 error。
+
+### 11.6 下一步的真实阻塞
 
 深度链路距离“能用”还差三件，按依赖顺序（对应[问题清单](MagicRHI-问题清单.md)的 N15、N16、P1-5/P1-16）：
 
