@@ -603,6 +603,7 @@ M1 已落地，这是本轮唯一新增的公共接口：
 | Vulkan | 直接构造 `VkRenderingAttachmentInfoKHR` + `VkRenderingInfoKHR`；`HasStencil` 为真时才挂 `pStencilAttachment` |
 | 契约收紧 | 两端 `ResourceBarrier` 在 scope 内调用直接抛异常；Vulkan 原先「Barrier 偷偷 EndRendering」已删除 |
 | 旧路径 | `OMSetRenderTargets` **已删除**（2026-12-06）。它是唯一一个在两端语义都不同的接口：D3D12 只设状态、Vulkan 隐式开 pass。公共层只保留 `BeginRendering`，D3D12 的绑定逻辑内联在其中 |
+| 视图尺寸 | `RHIRenderTargetView` / `RHIDepthStencilView` 的构造现在必填宽高（`RHIResource.h`），两端从 `TextureDesc` 填入。此前只有 Vulkan 私存尺寸，D3D12 的视图只有句柄，导致「RT 尺寸一致」「深度尺寸匹配」「RenderArea 越界」三项校验只有 Vulkan 能算 |
 
 验证：`HelloTriangleTest`（Vulkan + D3D12）、`TestSwapChain` 均已改用新接口并实跑通过，校验层无新增 error。
 

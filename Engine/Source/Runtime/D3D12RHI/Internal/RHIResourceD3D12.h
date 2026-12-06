@@ -146,8 +146,9 @@ namespace RHI
     class RenderTargetViewD3D12 : public RHIRenderTargetView
     {
     public:
-        RenderTargetViewD3D12(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle)
-            : m_CPUHandle(cpuHandle) {}
+        RenderTargetViewD3D12(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, uint32_t width, uint32_t height)
+            : RHIRenderTargetView(width, height)
+            , m_CPUHandle(cpuHandle) {}
         ~RenderTargetViewD3D12() override = default;
 
         const D3D12_CPU_DESCRIPTOR_HANDLE* GetCPUDescriptorHandle() const { return &m_CPUHandle; }
@@ -159,8 +160,9 @@ namespace RHI
     class DepthStencilViewD3D12 : public RHIDepthStencilView
     {
     public:
-        DepthStencilViewD3D12(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle)
-            : m_CPUHandle(cpuHandle) {}
+        DepthStencilViewD3D12(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, uint32_t width, uint32_t height)
+            : RHIDepthStencilView(width, height)
+            , m_CPUHandle(cpuHandle) {}
         ~DepthStencilViewD3D12() override = default;
 
         const D3D12_CPU_DESCRIPTOR_HANDLE* GetCPUDescriptorHandle() const { return &m_CPUHandle; }

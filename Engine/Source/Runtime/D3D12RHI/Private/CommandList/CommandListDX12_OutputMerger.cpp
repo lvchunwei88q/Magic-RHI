@@ -42,6 +42,21 @@ namespace RHI
             auto* renderTarget = SafeCast<RenderTargetViewD3D12>(desc.ColorAttachments[i].pView);
             ThrowIf(renderTarget == nullptr, "Render target view is not a D3D12 render target view");
 
+            const uint32_t width = renderTarget->GetWidth();
+            const uint32_t height = renderTarget->GetHeight();
+            ThrowIf(width == 0 || height == 0, "Render target view reports an empty extent");
+
+            if (i == 0)
+            {
+                renderWidth = width;
+                renderHeight = height;
+            }
+            else
+            {
+                ThrowIf(renderWidth != width || renderHeight != height,
+                    "All D3D12 render targets must have the same dimensions");
+            }
+
             rtHandles[i] = *renderTarget->GetCPUDescriptorHandle();
         }
 
@@ -50,7 +65,31 @@ namespace RHI
         {
             auto* depthStencilView = SafeCast<DepthStencilViewD3D12>(depthDesc.pView);
             ThrowIf(depthStencilView == nullptr, "Depth stencil view is not a D3D12 depth stencil view");
+
+            if (renderWidth == 0 || renderHeight == 0)
+            {
+                renderWidth = depthStencilView->GetWidth();
+                renderHeight = depthStencilView->GetHeight();
+            }
+            else
+            {
+                ThrowIf(renderWidth != depthStencilView->GetWidth() ||
+                        renderHeight != depthStencilView->GetHeight(),
+                    "Depth stencil dimensions must match the render targets");
+            }
+
             pDSVHandle = depthStencilView->GetCPUDescriptorHandle();
+        }
+
+        ThrowIf(renderWidth == 0 || renderHeight == 0, "Rendering attachments have an empty extent");
+
+        // Same rule as Vulkan: a render area that does not fit is an error, never clamped.
+        if (desc.RenderArea.Width != 0 && desc.RenderArea.Height != 0)
+        {
+            ThrowIf(desc.RenderArea.X > renderWidth || desc.RenderArea.Y > renderHeight ||
+                    desc.RenderArea.Width > renderWidth - desc.RenderArea.X ||
+                    desc.RenderArea.Height > renderHeight - desc.RenderArea.Y,
+                "RHIRenderingDesc.RenderArea exceeds the attachment extent");
         }
 
         // Binding the views is the whole "scope" on D3D12: there is no render-pass object, so

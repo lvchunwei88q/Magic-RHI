@@ -620,3 +620,9 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 - 深度附件虽然已经能进描述，但**没有可用的深度资源**（N15）、**没有真实 DSV**（N16），`LoadOp::Clear` 落在深度上仍会触发 D3D12 的 ID 680 一类问题；
 - `ClearDepthStencilView` / `IASetIndexBuffer` 两端仍为空（P1-5 / P1-16 / P0-3），只是不再阻塞清屏——清屏已由 `LoadOp::Clear` 覆盖。
 
+### C.5 视图补齐尺寸（同日追加）
+
+原来只有 Vulkan 的视图私存了宽高，公共基类 `RHIRenderTargetView` / `RHIDepthStencilView` 完全没有尺寸，D3D12 的视图只有一个 CPU 句柄。后果是「RT 尺寸一致」「深度尺寸匹配」「RenderArea 是否越界」这三条校验只有 Vulkan 能算，D3D12 侧只能放行。
+
+现在宽高提到公共基类（构造即必填，没有无尺寸的视图可造），两端从 `TextureDesc` 填入；D3D12 的 `BeginRendering` 因此也能做与 Vulkan 完全相同的三项校验。`RHIRenderingDesc` 仍然不带格式，格式匹配校验依旧缺（见上）。
+

@@ -574,17 +574,71 @@ namespace RHI
     {
     public:
         /**
+         * @brief A render target view always knows the extent of the area it addresses.
+         *
+         * The size is mandatory: a view created without it cannot validate a render area, cannot
+         * check that MRT attachments agree, and cannot describe itself to the caller. Both
+         * backends take it from the texture description they were created from.
+         *
+         * @param InWidth  Width of the viewed subresource, in pixels
+         * @param InHeight Height of the viewed subresource, in pixels
+         */
+        RHIRenderTargetView(uint32_t InWidth, uint32_t InHeight)
+            : RHIResource(RRT_RenderTargetView), m_Width(InWidth), m_Height(InHeight) {}
+        /**
          * @brief
          */
-        RHIRenderTargetView() : RHIResource(RRT_RenderTargetView) {}
+        virtual ~RHIRenderTargetView() = default;
+
+        /**
+         * @brief
+         * @return Width of the viewed subresource, in pixels
+         */
+        uint32_t GetWidth()  const { return m_Width;  }
+        /**
+         * @brief
+         * @return Height of the viewed subresource, in pixels
+         */
+        uint32_t GetHeight() const { return m_Height; }
+
+    private:
+        uint32_t m_Width;
+        uint32_t m_Height;
     };
 
     class RHI_API RHIDepthStencilView : public RHIResource
     {
     public:
         /**
+         * @brief A depth-stencil view always knows the extent of the area it addresses.
+         *
+         * Same rule as RHIRenderTargetView: the size is mandatory so that the backend can check
+         * depth-stencil extent against the color attachments instead of silently rendering into
+         * a mismatched region.
+         *
+         * @param InWidth  Width of the viewed subresource, in pixels
+         * @param InHeight Height of the viewed subresource, in pixels
+         */
+        RHIDepthStencilView(uint32_t InWidth, uint32_t InHeight)
+            : RHIResource(RRT_DepthStencilView), m_Width(InWidth), m_Height(InHeight) {}
+        /**
          * @brief
          */
-        RHIDepthStencilView() : RHIResource(RRT_DepthStencilView) {}
+        virtual ~RHIDepthStencilView() = default;
+
+        /**
+         * @brief
+         * @return Width of the viewed subresource, in pixels
+         */
+        uint32_t GetWidth()  const { return m_Width;  }
+        /**
+         * @brief
+         * @return Height of the viewed subresource, in pixels
+         */
+        uint32_t GetHeight() const { return m_Height; }
+
+    private:
+        uint32_t m_Width;
+        uint32_t m_Height;
     };
 } // namespace RHI
