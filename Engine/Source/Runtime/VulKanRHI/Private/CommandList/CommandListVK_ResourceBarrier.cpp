@@ -110,7 +110,7 @@ namespace RHI
 
         // A rendering scope must be closed by the caller before its attachments are transitioned.
         // Ending it here would silently split whatever the caller thought was one scope.
-        ThrowIf(m_InProgressDynamicRendering,
+        ThrowIf(m_InProgressRendering,
             "ResourceBarrier cannot be recorded inside a rendering scope; call EndRendering first");
 
         for (uint32_t i = 0; i < numBarriers; ++i)

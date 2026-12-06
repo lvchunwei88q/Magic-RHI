@@ -159,7 +159,7 @@ namespace RHI
     void CommandListVulKan::EndRecording()
     {
         // If the user still hasn't finished rendering when they stop recording
-        if (m_InProgressDynamicRendering)
+        if (m_InProgressRendering)
             ThrowErrorMessage("CommandListVulKan: EndRecording() was called while a dynamic rendering scope is still open. Call EndRendering() before ending recording.");
 
         VkResult result = vkEndCommandBuffer(m_CommandBuffer);

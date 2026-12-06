@@ -36,7 +36,7 @@ namespace RHI
             "RHIRenderingDesc.NumColorAttachments exceeds MAX_RENDER_TARGETS");
         ThrowIf(desc.NumColorAttachments == 0 && desc.DepthStencil.pView == nullptr,
             "RHIRenderingDesc declares neither a color attachment nor a depth-stencil attachment");
-        ThrowIf(m_InProgressDynamicRendering,
+        ThrowIf(m_InProgressRendering,
             "A rendering scope is already open; call EndRendering before BeginRendering");
 
         std::vector<VkRenderingAttachmentInfoKHR> colorAttachments(desc.NumColorAttachments);
@@ -172,12 +172,12 @@ namespace RHI
 
         ThrowIf(m_pfnCmdBeginRenderingKHR == nullptr, "vkCmdBeginRenderingKHR was not loaded");
         m_pfnCmdBeginRenderingKHR(m_CommandBuffer, &renderingInfo);
-        m_InProgressDynamicRendering = true;
+        m_InProgressRendering = true;
     }
 
     void CommandListVulKan::EndRendering()
     {
-        ThrowIf(!m_InProgressDynamicRendering,
+        ThrowIf(!m_InProgressRendering,
             "EndRendering was called but no rendering scope is open");
         ThrowIf(m_pfnCmdEndRenderingKHR == nullptr, "vkCmdEndRenderingKHR was not loaded");
         m_pfnCmdEndRenderingKHR(m_CommandBuffer);
@@ -186,6 +186,6 @@ namespace RHI
         // ClearRenderTargetView resolve attachment indices against a previous scope.
         m_CurrentRenderTargets.clear();
         m_CurrentRenderArea = {};
-        m_InProgressDynamicRendering = false;
+        m_InProgressRendering = false;
     }
 }

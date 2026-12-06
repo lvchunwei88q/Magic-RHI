@@ -133,7 +133,9 @@ namespace RHI
         // Dynamic rendering function pointers (loaded from the Vulkan device)
         PFN_vkCmdBeginRenderingKHR m_pfnCmdBeginRenderingKHR = nullptr;
         PFN_vkCmdEndRenderingKHR m_pfnCmdEndRenderingKHR = nullptr;
-        bool m_InProgressDynamicRendering = false;
+        // Named identically to the D3D12 backend's flag on purpose: both track the same public
+        // contract (BeginRendering .. EndRendering), even though only Vulkan has a real scope object.
+        bool m_InProgressRendering = false;
 
         // Topology is saved in the pipeline object by default. After using VK_EXT_extended_dynamic_state, 
         // it can be declared as dynamic and changed for each draw call via vkCmdSetPrimitiveTopologyEXT, 
