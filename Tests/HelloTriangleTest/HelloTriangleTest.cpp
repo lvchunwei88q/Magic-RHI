@@ -310,11 +310,20 @@ void RunHelloTriangleTest(RHI::RHIType type)
             cmdLists[ImageIndex]->ResourceBarrier(1, &barrier);
             
             RHI::RHIRenderTargetView* pRTV = swapChain->GetRenderTargetView(ImageIndex);
-            cmdLists[ImageIndex]->OMSetRenderTargets(1, &pRTV, false, nullptr);
+            // Explicit rendering scope: the clear is part of the scope description now, so the
+            // separate ClearRenderTargetView call is gone. Vulkan turns LoadOp::Clear into the
+            // attachment loadOp, D3D12 turns it into a ClearRenderTargetView command.
+            RHI::RHIRenderingDesc renderingDesc = {};
+            renderingDesc.NumColorAttachments = 1;
+            renderingDesc.ColorAttachments[0].pView = pRTV;
+            renderingDesc.ColorAttachments[0].LoadOp = RHI::RHILoadOp::Clear;
+            renderingDesc.ColorAttachments[0].StoreOp = RHI::RHIStoreOp::Store;
+            renderingDesc.ColorAttachments[0].ClearColor[0] = 0.0f;
+            renderingDesc.ColorAttachments[0].ClearColor[1] = 0.0f;
+            renderingDesc.ColorAttachments[0].ClearColor[2] = 0.0f;
+            renderingDesc.ColorAttachments[0].ClearColor[3] = 1.0f;
+            cmdLists[ImageIndex]->BeginRendering(renderingDesc);
             
-            float clearColor[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-            cmdLists[ImageIndex]->ClearRenderTargetView(pRTV, clearColor);
-
             cmdLists[ImageIndex]->SetGraphicsRootSignature(rootSignature.get());
             cmdLists[ImageIndex]->SetPipelineState(graphicsPSO.get(), RHI::PipelineStateType::Graphics);
             
@@ -333,6 +342,9 @@ void RunHelloTriangleTest(RHI::RHIType type)
             cmdLists[ImageIndex]->RSSetScissorRects(1, &scissorRect);
 
             cmdLists[ImageIndex]->Draw(3, 0);
+
+            // Close the scope before the transition back to Present.
+            cmdLists[ImageIndex]->EndRendering();
 
             RHI::BarrierDesc barrierToPresent = {};
             barrierToPresent.Type                        = RHI::ResourceBarrierType::Transition;

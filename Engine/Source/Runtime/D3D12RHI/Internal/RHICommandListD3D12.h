@@ -59,7 +59,8 @@ namespace RHI
         void RSSetViewports(uint32_t numViewports, const RHIViewport* pViewports) override;
         void RSSetScissorRects(uint32_t numRects, const RHIRect* pRects) override;
         // Output merger stage
-        void OMSetRenderTargets(uint32_t numRenderTargets, RHIRenderTargetView* const* ppViews, bool RTsSingleHandleToDescriptorRange, RHIDepthStencilView* pDepthStencilView = nullptr) override;
+        void BeginRendering(const RHIRenderingDesc& desc) override;
+        void EndRendering() override;
 
         // Draw
         void Draw(uint32_t vertexCount, uint32_t startVertexLocation) override;
@@ -107,6 +108,9 @@ namespace RHI
 
     private:
         ComPtr<ID3D12GraphicsCommandList> m_pCommandList;
+        // Tracks BeginRendering / EndRendering pairing. D3D12 has no render-pass object, so this
+        // only guards the public contract (Barrier inside a scope, unbalanced calls).
+        bool m_InProgressRendering = false;
     };
 
     using GraphicsCommandListD3D12 = CommandListD3D12;

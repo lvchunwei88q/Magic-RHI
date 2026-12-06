@@ -3,29 +3,113 @@
 
 namespace RHI
 {
-    void CommandListD3D12::OMSetRenderTargets(uint32_t numRenderTargets, RHIRenderTargetView* const* ppViews, bool RTsSingleHandleToDescriptorRange, RHIDepthStencilView* pDepthStencilView)
+    void CommandListD3D12::BeginRendering(const RHIRenderingDesc& desc)
     {
-        ThrowIf(numRenderTargets > MAX_RENDER_TARGETS, "numRenderTargets must be less than or equal to MAX_RENDER_TARGETS");
-        
-        std::vector<RenderTargetViewD3D12*> pRTViews(numRenderTargets);
-        for (uint32_t i = 0; i < numRenderTargets; ++i)
+        // D3D12 has no render-pass object: the scope is emulated by binding the views and
+        // turning LoadOp::Clear into the corresponding clear commands. Everything else is
+        // validated here rather than repaired, so a wrong description fails on both backends.
+        ThrowIf(desc.NumColorAttachments > MAX_RENDER_TARGETS,
+            "RHIRenderingDesc.NumColorAttachments exceeds MAX_RENDER_TARGETS");
+        ThrowIf(desc.NumColorAttachments == 0 && desc.DepthStencil.pView == nullptr,
+            "RHIRenderingDesc declares neither a color attachment nor a depth-stencil attachment");
+        ThrowIf(m_InProgressRendering,
+            "A rendering scope is already open; call EndRendering before BeginRendering");
+
+        const RHIDepthStencilAttachmentDesc& depthDesc = desc.DepthStencil;
+        if (depthDesc.pView == nullptr)
         {
-            RenderTargetViewD3D12* pRTView = SafeCast<RenderTargetViewD3D12>(ppViews[i]);
-            pRTViews[i] = pRTView;
+            ThrowIf(depthDesc.DepthLoadOp != RHILoadOp::Load || depthDesc.DepthStoreOp != RHIStoreOp::Store ||
+                    depthDesc.StencilLoadOp != RHILoadOp::Load || depthDesc.StencilStoreOp != RHIStoreOp::Store ||
+                    depthDesc.HasStencil,
+                "RHIRenderingDesc.DepthStencil has no view but still carries depth-stencil configuration");
+        }
+        else
+        {
+            ThrowIf(!depthDesc.HasStencil &&
+                    (depthDesc.StencilLoadOp != RHILoadOp::Load || depthDesc.StencilStoreOp != RHIStoreOp::Store),
+                "RHIRenderingDesc.DepthStencil carries stencil load/store operations but HasStencil is false");
         }
 
-        std::vector<D3D12_CPU_DESCRIPTOR_HANDLE> pRTHandles(numRenderTargets);
-        for (uint32_t i = 0; i < numRenderTargets; ++i)
+        std::vector<D3D12_CPU_DESCRIPTOR_HANDLE> rtHandles(desc.NumColorAttachments);
+        uint32_t renderWidth = 0;
+        uint32_t renderHeight = 0;
+
+        for (uint32_t i = 0; i < desc.NumColorAttachments; ++i)
         {
-            pRTHandles[i] = *pRTViews[i]->GetCPUDescriptorHandle();
+            ThrowIf(desc.ColorAttachments[i].pView == nullptr,
+                "RHIRenderingDesc.ColorAttachments contains a null view");
+
+            auto* renderTarget = SafeCast<RenderTargetViewD3D12>(desc.ColorAttachments[i].pView);
+            ThrowIf(renderTarget == nullptr, "Render target view is not a D3D12 render target view");
+
+            rtHandles[i] = *renderTarget->GetCPUDescriptorHandle();
         }
 
-        DepthStencilViewD3D12* pDepthStencilViewDx12 = SafeCast<DepthStencilViewD3D12>(pDepthStencilView);
         const D3D12_CPU_DESCRIPTOR_HANDLE* pDSVHandle = nullptr;
-        if(pDepthStencilViewDx12!=nullptr)
-            // Get the CPU descriptor handle for the depth stencil view.
-            pDSVHandle = pDepthStencilViewDx12->GetCPUDescriptorHandle(); 
-        
-        m_pCommandList->OMSetRenderTargets(numRenderTargets, pRTHandles.data(), RTsSingleHandleToDescriptorRange, pDSVHandle);
+        if (depthDesc.pView != nullptr)
+        {
+            auto* depthStencilView = SafeCast<DepthStencilViewD3D12>(depthDesc.pView);
+            ThrowIf(depthStencilView == nullptr, "Depth stencil view is not a D3D12 depth stencil view");
+            pDSVHandle = depthStencilView->GetCPUDescriptorHandle();
+        }
+
+        // Binding the views is the whole "scope" on D3D12: there is no render-pass object, so
+        // everything the scope promises beyond this is expressed as clear commands below.
+        m_pCommandList->OMSetRenderTargets(desc.NumColorAttachments,
+            rtHandles.empty() ? nullptr : rtHandles.data(), FALSE, pDSVHandle);
+
+        D3D12_RECT clearRect{};
+        D3D12_RECT* pClearRect = nullptr;
+        if (desc.RenderArea.Width != 0 && desc.RenderArea.Height != 0)
+        {
+            clearRect.left = static_cast<LONG>(desc.RenderArea.X);
+            clearRect.top = static_cast<LONG>(desc.RenderArea.Y);
+            clearRect.right = static_cast<LONG>(desc.RenderArea.X + desc.RenderArea.Width);
+            clearRect.bottom = static_cast<LONG>(desc.RenderArea.Y + desc.RenderArea.Height);
+            pClearRect = &clearRect;
+        }
+
+        // Load and DontCare emit nothing: D3D12 cannot discard, and keeping the previous
+        // contents is the conservative equivalent of "undefined".
+        for (uint32_t i = 0; i < desc.NumColorAttachments; ++i)
+        {
+            const RHIRenderAttachmentDesc& attachment = desc.ColorAttachments[i];
+            if (attachment.LoadOp != RHILoadOp::Clear)
+                continue;
+
+            auto* renderTarget = SafeCast<RenderTargetViewD3D12>(attachment.pView);
+            ThrowIf(renderTarget == nullptr, "Render target view is not a D3D12 render target view");
+
+            m_pCommandList->ClearRenderTargetView(*renderTarget->GetCPUDescriptorHandle(),
+                attachment.ClearColor, pClearRect != nullptr ? 1u : 0u, pClearRect);
+        }
+
+        if (depthDesc.pView != nullptr)
+        {
+            D3D12_CLEAR_FLAGS clearFlags = static_cast<D3D12_CLEAR_FLAGS>(0);
+            if (depthDesc.DepthLoadOp == RHILoadOp::Clear)
+                clearFlags |= D3D12_CLEAR_FLAG_DEPTH;
+            if (depthDesc.HasStencil && depthDesc.StencilLoadOp == RHILoadOp::Clear)
+                clearFlags |= D3D12_CLEAR_FLAG_STENCIL;
+
+            if (clearFlags != 0)
+            {
+                auto* depthStencilView = SafeCast<DepthStencilViewD3D12>(depthDesc.pView);
+                ThrowIf(depthStencilView == nullptr, "Depth stencil view is not a D3D12 depth stencil view");
+
+                m_pCommandList->ClearDepthStencilView(*depthStencilView->GetCPUDescriptorHandle(),
+                    clearFlags, depthDesc.ClearDepth, depthDesc.ClearStencil,
+                    pClearRect != nullptr ? 1u : 0u, pClearRect);
+            }
+        }
+
+        m_InProgressRendering = true;
+    }
+
+    void CommandListD3D12::EndRendering()
+    {
+        ThrowIf(!m_InProgressRendering,
+            "EndRendering was called but no rendering scope is open");
+        m_InProgressRendering = false;
     }
 }

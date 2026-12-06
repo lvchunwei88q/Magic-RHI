@@ -121,12 +121,22 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType,const std::wstring& windowTi
                 cmdLists[ImageIndex]->ResourceBarrier(1, &barrier);
 
                     RHI::RHIRenderTargetView* pRTV = swapChain->GetRenderTargetView(ImageIndex);
-                    cmdLists[ImageIndex]->OMSetRenderTargets(1, &pRTV, false, nullptr);
-                    
-                    float clearColor[4] = { 0.2f, 0.2f, 0.2f, 1.0f }; // 灰色
-                    cmdLists[ImageIndex]->ClearRenderTargetView(pRTV, clearColor);
+
+                    // Explicit rendering scope; the grey clear rides on LoadOp::Clear.
+                    RHI::RHIRenderingDesc renderingDesc = {};
+                    renderingDesc.NumColorAttachments = 1;
+                    renderingDesc.ColorAttachments[0].pView = pRTV;
+                    renderingDesc.ColorAttachments[0].LoadOp = RHI::RHILoadOp::Clear;
+                    renderingDesc.ColorAttachments[0].StoreOp = RHI::RHIStoreOp::Store;
+                    renderingDesc.ColorAttachments[0].ClearColor[0] = 0.2f; // 灰色
+                    renderingDesc.ColorAttachments[0].ClearColor[1] = 0.2f;
+                    renderingDesc.ColorAttachments[0].ClearColor[2] = 0.2f;
+                    renderingDesc.ColorAttachments[0].ClearColor[3] = 1.0f;
+                    cmdLists[ImageIndex]->BeginRendering(renderingDesc);
 
                     /////////////////////////////////////////////// More rendering commands can be added here ///////////////////////////////////////////////
+
+                    cmdLists[ImageIndex]->EndRendering();
 
                 barrier.Transition.StateBefore = RHI::RHIResourceState::RenderTarget;
                 barrier.Transition.StateAfter = RHI::RHIResourceState::Present;

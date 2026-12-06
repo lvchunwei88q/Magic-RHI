@@ -677,6 +677,30 @@ enum class RHIClearFlags : uint8_t
 ENUM_CLASS_FLAGS(RHIClearFlags);
 
 /**
+ * @brief How an attachment is treated when a rendering scope begins.
+ *
+ * Vulkan maps these straight to VkAttachmentLoadOp. D3D12 has no render-pass concept, so the
+ * backend translates them into commands: Load emits nothing, Clear emits ClearRenderTargetView /
+ * ClearDepthStencilView. DontCare is an explicit permission to keep the previous contents on
+ * D3D12 (which cannot express "discard") and is a real discard hint on Vulkan.
+ */
+enum class RHILoadOp : uint8_t
+{
+    Load = 0,       // Preserve the previous contents
+    Clear = 1,      // Clear to the value carried by the attachment description
+    DontCare = 2    // Contents are undefined; the backend may skip loading them
+};
+
+/**
+ * @brief How an attachment is treated when a rendering scope ends.
+ */
+enum class RHIStoreOp : uint8_t
+{
+    Store = 0,      // Keep the rendered contents
+    DontCare = 1    // Contents may be discarded after the scope
+};
+
+/**
  * @brief
  */
 enum class ShaderType : uint8_t

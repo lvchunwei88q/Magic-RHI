@@ -114,13 +114,18 @@ namespace RHI
         
         // Output merger state
         /**
-         * @brief
-         * @param numRenderTargets
-         * @param ppViews
-         * @param RTsSingleHandleToDescriptorRange
-         * @param pDepthStencilView
-         */
-        virtual void OMSetRenderTargets(uint32_t numRenderTargets, class RHIRenderTargetView* const* ppViews, bool RTsSingleHandleToDescriptorRange, class RHIDepthStencilView* pDepthStencilView = nullptr) = 0;
+        * @brief Open an explicit rendering scope and bind its attachments.
+        *
+        * Load/store ops, clear values and render area are declared once here.
+        * @param desc Rendering scope description
+        */
+        virtual void BeginRendering(const RHIRenderingDesc& desc) = 0;
+
+        /**
+        * @brief Close the scope opened by BeginRendering.
+        */
+        virtual void EndRendering() = 0;
+        
         // Draw
         /**
          * @brief

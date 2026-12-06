@@ -86,6 +86,12 @@ namespace RHI
     {
         if (numBarriers == 0 || pBarriers == nullptr)
             return;
+
+        // Same contract as the Vulkan backend: a rendering scope has to be closed before its
+        // attachments are transitioned. D3D12 would tolerate the barrier, but tolerating it here
+        // and rejecting it there would let a program run on one backend only.
+        ThrowIf(m_InProgressRendering,
+            "ResourceBarrier cannot be recorded inside a rendering scope; call EndRendering first");
         
         // Convert RHI barrier description to D3D12 barrier
         std::vector<D3D12_RESOURCE_BARRIER> d3d12Barriers;

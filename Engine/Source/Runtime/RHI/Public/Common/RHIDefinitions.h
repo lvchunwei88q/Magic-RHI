@@ -164,6 +164,67 @@ struct DepthStencilStateDesc
 };
 
 /**
+ * @brief Render area of a rendering scope.
+ *
+ * Width or Height of zero means "the full extent of the attachments": Vulkan takes the size from
+ * the first attachment, D3D12 passes a null rect, which also clears the whole resource.
+ */
+struct RHIRenderArea
+{
+	uint32_t X      = UINT_INITIAL_VALUE;   // Offset X
+	uint32_t Y      = UINT_INITIAL_VALUE;   // Offset Y
+	uint32_t Width  = UINT_INITIAL_VALUE;   // 0 = full attachment width
+	uint32_t Height = UINT_INITIAL_VALUE;   // 0 = full attachment height
+};
+
+/**
+ * @brief One color attachment of a rendering scope.
+ */
+struct RHIRenderAttachmentDesc
+{
+	class RHIRenderTargetView* pView = nullptr;                     // Attachment view
+	RHILoadOp  LoadOp  = RHILoadOp::Load;                           // Load / Clear / DontCare
+	RHIStoreOp StoreOp = RHIStoreOp::Store;                         // Store / DontCare
+	float ClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };               // Used when LoadOp is Clear
+};
+
+/**
+ * @brief Depth-stencil attachment of a rendering scope.
+ *
+ * A null pView means the scope has no depth-stencil attachment; in that case every other field
+ * must keep its default, otherwise the description contradicts itself.
+ */
+struct RHIDepthStencilAttachmentDesc
+{
+	class RHIDepthStencilView* pView = nullptr;                     // Attachment view (nullptr = none)
+	RHILoadOp  DepthLoadOp      = RHILoadOp::Load;                  // Depth load operation
+	RHIStoreOp DepthStoreOp     = RHIStoreOp::Store;                // Depth store operation
+	RHILoadOp  StencilLoadOp    = RHILoadOp::Load;                  // Stencil load operation
+	RHIStoreOp StencilStoreOp   = RHIStoreOp::Store;                // Stencil store operation
+	float   ClearDepth          = 1.0f;                             // Used when DepthLoadOp is Clear
+	uint8_t ClearStencil        = 0;                                // Used when StencilLoadOp is Clear
+	// Whether the depth format really carries a stencil aspect. This cannot be derived from the
+	// view, and both backends need it: Vulkan must not hand over a stencil attachment for a
+	// depth-only format, and D3D12 must not set D3D12_CLEAR_FLAG_STENCIL on it.
+	bool HasStencil             = false;
+};
+
+/**
+ * @brief Explicit rendering scope description.
+ *
+ * This is the contract that replaces the implicit "OMSetRenderTargets starts a render pass"
+ * behaviour on Vulkan: the scope is opened and closed by the caller, so load/store operations,
+ * clear values and the render area are stated once instead of being inferred.
+ */
+struct RHIRenderingDesc
+{
+	uint32_t NumColorAttachments = UINT_INITIAL_VALUE;                                  // 0..MAX_RENDER_TARGETS
+	RHIRenderAttachmentDesc ColorAttachments[MAX_RENDER_TARGETS] = {};                   // Color attachments
+	RHIDepthStencilAttachmentDesc DepthStencil{};                                        // Optional depth-stencil
+	RHIRenderArea RenderArea{};                                                          // 0 size = full extent
+};
+
+/**
  * @brief Texture Description.
  */
 struct TextureDesc

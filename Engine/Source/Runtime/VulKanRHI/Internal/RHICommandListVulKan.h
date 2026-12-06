@@ -76,7 +76,8 @@ namespace RHI
         virtual void RSSetScissorRects(uint32_t numRects, const RHIRect* pRects) override;
         
         // Output merger state
-        virtual void OMSetRenderTargets(uint32_t numRenderTargets, class RHIRenderTargetView* const* ppViews, bool RTsSingleHandleToDescriptorRange, class RHIDepthStencilView* pDepthStencilView = nullptr) override;
+        virtual void BeginRendering(const RHIRenderingDesc& desc) override;
+        virtual void EndRendering() override;
 
         // Draw
         virtual void Draw(uint32_t vertexCount, uint32_t startVertexLocation) override;
