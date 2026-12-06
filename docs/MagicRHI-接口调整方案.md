@@ -147,10 +147,10 @@ virtual void EndRendering() = 0;
 
 1. `Draw / DrawIndexed` 必须位于 `BeginRendering` 与 `EndRendering` 之间；
 2. Rendering 期间不允许对当前附件执行 ResourceBarrier，调用方必须先 `EndRendering`（**已强制**：两端 `ResourceBarrier` 入口 `ThrowIf(m_InProgressRendering)`）；
-3. 后端不再通过 ResourceBarrier 隐式结束 Rendering（**已强制**：Vulkan 原先的 `EndDynamicRendering()` 兜底已删除，改为抛异常）；
+3. 后端不再通过 ResourceBarrier 隐式结束 Rendering（**已强制**：Vulkan 原先「遇 barrier 自动结束」的兜底已删除，改为抛异常）；
 4. 推荐使用 `LoadOp::Clear` 完成进入 Rendering 时的清屏（**已落地**：两个测试都不再调用 `ClearRenderTargetView`）；
 5. `ClearRenderTargetView / ClearDepthStencilView` 若保留，统一约定为仅在 Rendering 内有效（**当前状态**：Vulkan 的 `ClearRenderTargetView` 仍以 `vkCmdClearAttachments` 实现、要求 scope 内；D3D12 不限，后续需要统一）；
-6. `EndRendering` 后清理当前附件、RenderArea 和相关临时缓存（**已落地**：`EndDynamicRendering` 内 clear，原 P2-6 闭环）；
+6. `EndRendering` 后清理当前附件、RenderArea 和相关临时缓存（**已落地**：`EndRendering` 内 clear，原 P2-6 闭环）；
 7. PSO 的附件格式必须与当前 Rendering 的附件格式匹配（**未强制**：格式未进入 `RHIRenderingDesc`，暂时无法比对）。
 
 ### 2.4 两端映射

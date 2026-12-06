@@ -126,10 +126,6 @@ namespace RHI
         VkCommandBuffer GetCommandBuffer() const { return m_CommandBuffer; }
 
     private:
-        bool InProgressDynamicRendering() const { return m_InProgressDynamicRendering; }
-        void BeginDynamicRendering(const VkRenderingInfoKHR& renderingInfo);
-        void EndDynamicRendering();
-
         // Reset all local frame caches
         void ResetFrameCaches();
 

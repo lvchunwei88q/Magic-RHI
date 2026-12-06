@@ -602,11 +602,11 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 
 | 编号 | 原问题 | 闭环方式 | 证据 |
 |---|---|---|---|
-| P2-6 | `EndDynamicRendering` 不清 `m_CurrentRenderTargets`，二次 `OMSetRenderTargets` 后 `ClearRenderTargetView` 的附件索引指向旧 RTV | 附件缓存改为跟随 scope 生命周期：`EndRendering` → `EndDynamicRendering` 内 `m_CurrentRenderTargets.clear()` + `m_CurrentRenderArea = {}`；`BeginRendering` 也先 clear 再填入 | `CommandListVK_OutputMerger.cpp`（`EndDynamicRendering` 尾部、`BeginRendering` 缓存段） |
+| P2-6 | `EndDynamicRendering` 不清 `m_CurrentRenderTargets`，二次 `OMSetRenderTargets` 后 `ClearRenderTargetView` 的附件索引指向旧 RTV | 附件缓存改为跟随 scope 生命周期：`EndRendering` 内 `m_CurrentRenderTargets.clear()` + `m_CurrentRenderArea = {}`；`BeginRendering` 也先 clear 再填入 | `CommandListVK_OutputMerger.cpp`（`EndRendering` 尾部、`BeginRendering` 缓存段） |
 
 ### C.2 契约收紧（行为变化，需注意）
 
-- **Rendering 内不再允许 ResourceBarrier**：两端 `ResourceBarrier` 入口都是 `ThrowIf(m_InProgressRendering, "ResourceBarrier cannot be recorded inside a rendering scope; call EndRendering first")`。Vulkan 原先「遇 barrier 自动 `EndDynamicRendering`」的兜底已删除——它会让调用方以为还是一个 scope。D3D12 技术上一直接受，这里也一并拦下，否则同一份代码只在 D3D12 能跑。
+- **Rendering 内不再允许 ResourceBarrier**：两端 `ResourceBarrier` 入口都是 `ThrowIf(m_InProgressRendering, "ResourceBarrier cannot be recorded inside a rendering scope; call EndRendering first")`。Vulkan 原先「遇 barrier 自动结束 scope」的兜底已删除——它会让调用方以为还是一个 scope。D3D12 技术上一直接受，这里也一并拦下，否则同一份代码只在 D3D12 能跑。
 - **`BeginRendering` 不做隐式修复**：scope 已开、附件为空、`NumColorAttachments` 越界、有深度加载/存储操作但 `pView` 为空、`HasStencil=false` 却带模板操作、`RenderArea` 超出附件尺寸——全部抛异常并点名字段。
 - **`OMSetRenderTargets` 已彻底删除**（同日收尾）：它曾是唯一一个两端语义都不同的绑定入口——D3D12 只设状态、Vulkan 隐式开 pass。删除后 D3D12 在 `BeginRendering` 内直接收集 `D3D12_CPU_DESCRIPTOR_HANDLE` 并调原生 `OMSetRenderTargets`，Vulkan 侧不再有第二条隐式路径；全仓库无调用方（测试已先行迁移）。
 

@@ -36,7 +36,7 @@ namespace RHI
             "RHIRenderingDesc.NumColorAttachments exceeds MAX_RENDER_TARGETS");
         ThrowIf(desc.NumColorAttachments == 0 && desc.DepthStencil.pView == nullptr,
             "RHIRenderingDesc declares neither a color attachment nor a depth-stencil attachment");
-        ThrowIf(InProgressDynamicRendering(),
+        ThrowIf(m_InProgressDynamicRendering,
             "A rendering scope is already open; call EndRendering before BeginRendering");
 
         std::vector<VkRenderingAttachmentInfoKHR> colorAttachments(desc.NumColorAttachments);
@@ -170,36 +170,22 @@ namespace RHI
             m_CurrentRenderTargets.push_back(SafeCast<RenderTargetViewVulKan>(desc.ColorAttachments[i].pView));
         m_CurrentRenderArea = renderArea;
 
-        BeginDynamicRendering(renderingInfo);
-    }
-
-    void CommandListVulKan::EndRendering()
-    {
-        ThrowIf(!InProgressDynamicRendering(),
-            "EndRendering was called but no rendering scope is open");
-        EndDynamicRendering();
-    }
-
-    void CommandListVulKan::BeginDynamicRendering(const VkRenderingInfoKHR& renderingInfo)
-    {
-        ThrowIf(m_InProgressDynamicRendering, "A rendering scope is already open");
         ThrowIf(m_pfnCmdBeginRenderingKHR == nullptr, "vkCmdBeginRenderingKHR was not loaded");
-        // Start dynamic rendering
         m_pfnCmdBeginRenderingKHR(m_CommandBuffer, &renderingInfo);
         m_InProgressDynamicRendering = true;
     }
 
-    void CommandListVulKan::EndDynamicRendering()
+    void CommandListVulKan::EndRendering()
     {
-        ThrowIf(!m_InProgressDynamicRendering, "Dynamic rendering isn't activated, so it can't finish.");
+        ThrowIf(!m_InProgressDynamicRendering,
+            "EndRendering was called but no rendering scope is open");
         ThrowIf(m_pfnCmdEndRenderingKHR == nullptr, "vkCmdEndRenderingKHR was not loaded");
-        // Stop dynamic rendering (if in active mode)
         m_pfnCmdEndRenderingKHR(m_CommandBuffer);
-        m_InProgressDynamicRendering = false;
 
         // Drop the attachment cache together with the scope. Leaving it behind made
         // ClearRenderTargetView resolve attachment indices against a previous scope.
         m_CurrentRenderTargets.clear();
         m_CurrentRenderArea = {};
+        m_InProgressDynamicRendering = false;
     }
 }
