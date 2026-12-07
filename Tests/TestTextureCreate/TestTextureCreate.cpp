@@ -95,13 +95,13 @@ namespace
         queue->WaitForGPU();
 
         // ---------------------------------------------------------------- rejected descriptions
-        ExpectThrows<std::exception>([&] {
+        ExpectingToThrow<std::exception>([&] {
             RHI::TextureDesc bad = colorDesc;
             bad.Usage = RHI::TextureUsage::None;
             (void)device->CreateTexture(bad);
         });
 
-        ExpectThrows<std::exception>([&] {
+        ExpectingToThrow<std::exception>([&] {
             RHI::TextureDesc bad = colorDesc;
             bad.Format = RHI::RHITextureFormat::D32_FLOAT;   // depth format as a color target
             bad.Usage = RHI::TextureUsage::RenderTarget;
@@ -109,20 +109,20 @@ namespace
             (void)device->CreateTexture(bad);
         });
 
-        ExpectThrows<std::exception>([&] {
+        ExpectingToThrow<std::exception>([&] {
             RHI::TextureDesc bad = colorDesc;
             bad.Usage = RHI::TextureUsage::DepthStencil;      // color format as a depth attachment
             bad.InitialState = RHI::RHIResourceState::DepthWrite;
             (void)device->CreateTexture(bad);
         });
 
-        ExpectThrows<std::exception>([&] {
+        ExpectingToThrow<std::exception>([&] {
             RHI::TextureDesc bad = colorDesc;
             bad.Width = 0;
             (void)device->CreateTexture(bad);
         });
 
-        ExpectThrows<std::exception>([&] {
+        ExpectingToThrow<std::exception>([&] {
             RHI::TextureDesc bad = colorDesc;
             bad.MipLevels = 12;                                // 256x256 holds 9 levels
             (void)device->CreateTexture(bad);

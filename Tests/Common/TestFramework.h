@@ -48,19 +48,36 @@ inline void Report(bool passed, bool fatal, const char* expression,
 #define ASSERT_NE(a, b, ...) \
     test_detail::Report(!((a) == (b)), true, #a " == " #b, __FILE__, __LINE__, std::string_view{__VA_ARGS__})
 
+#define THROW_FUNCTION_BODY()                                                                   \
+	bool threw = false;                                                                         \
+    std::string threw_message;                                                                  \
+	try {                                                                                       \
+		callable();                                                                             \
+	}                                                                                           \
+	catch (const Exception& e) {                                                                \
+		threw = true;                                                                           \
+        if constexpr (std::is_base_of_v<std::exception, Exception>) {                           \
+            threw_message = e.what();                                                           \
+        }                                                                                       \
+	}                                                                                           \
+                                                                                                \
+	std::string msg = message.empty() ? "" : std::string(message);                              \
+    if (!threw_message.empty()) {                                                               \
+        msg += (msg.empty() ? "" : " | ") + std::string("Exception: ") + threw_message;         \
+    }
 
 template<typename Exception, typename Callable>
-void ExpectThrows(Callable&& callable)
+void NotExpectingToThrow(Callable&& callable, std::string_view message = {})
 {
-	bool threw = false;
-	try {
-		callable();
-	}
-	catch (const Exception&) {
-		threw = true;
-	}
+	THROW_FUNCTION_BODY();
+    ASSERT_FALSE(threw, msg);
+}
 
-	EXPECT_TRUE(threw);
+template<typename Exception, typename Callable>
+void ExpectingToThrow(Callable&& callable, std::string_view message = {})
+{
+	THROW_FUNCTION_BODY();
+    ASSERT_TRUE(threw, msg);
 }
 
 // main function for running tests
