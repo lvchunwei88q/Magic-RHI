@@ -87,6 +87,7 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType,const std::wstring& windowTi
         MSG msg = {};
         auto startTime = std::chrono::steady_clock::now();
 
+        bool bCheckedBackBufferLoad = false;
         while (true){
             while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
             {
@@ -124,7 +125,7 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType,const std::wstring& windowTi
 
                     // Negative case, once: a back buffer's contents are undefined after acquire, so
                     // LoadOp::Load must be rejected instead of quietly differing between backends.
-                    static bool bCheckedBackBufferLoad = false;
+                    //static bool bCheckedBackBufferLoad = false;
                     if (!bCheckedBackBufferLoad)
                     {
                         bCheckedBackBufferLoad = true;
