@@ -64,15 +64,9 @@ namespace RHI
     public:
         struct VkTextureClassConfig
         {
-            /*
-            * Note that these two parameters are largely intended to compromise for the usage needs of the swap chain,
-            * so for normal images it's fine to use the default parameter settings.
-            */
             // Indicates whether the TextureVulKan class should destroy the VkImage when destructed.
             // Set to false if the swap chain manages the image memory.
             bool DeconstructingDestructionImages = true;
-            // Indicates whether this texture is the first use of a swap chain image.
-            bool FirstUseOfSwapChainImage = false;
         };
 
         TextureVulKan(VkImage image, VkDeviceMemory memory, VkFormat format, const TextureDesc& desc, const VkTextureClassConfig& config, const VkDevice* device)
@@ -94,21 +88,6 @@ namespace RHI
          */
         VkFormat GetVkFormat() const { return m_Format; }
 
-        // Indicates whether this texture is the first use of a swap chain image.
-        void SetFirstUseOfSwapChainImage(bool isFirstUse) { m_Config.FirstUseOfSwapChainImage = isFirstUse; }
-        bool IsFirstUseOfSwapChainImage() const { return m_Config.FirstUseOfSwapChainImage; }
-
-        /**
-         * @brief Whether the image has left VK_IMAGE_LAYOUT_UNDEFINED yet.
-         *
-         * Vulkan always creates images in UNDEFINED, whatever state the caller asked for. The
-         * first transition therefore has to start from UNDEFINED; after that the caller-declared
-         * states are taken at face value. A texture that is never transitioned keeps reporting
-         * false, so a missing barrier shows up as a validation error instead of a silent no-op.
-         */
-        bool IsLayoutInitialized() const { return m_LayoutInitialized; }
-        void MarkLayoutInitialized() { m_LayoutInitialized = true; }
-
     private:
         VkDevice GetDevice() const { return *m_Device; }
     private:
@@ -118,7 +97,6 @@ namespace RHI
         VkDeviceMemory m_Memory;
         const VkDevice* m_Device;
         VkTextureClassConfig m_Config;
-        bool m_LayoutInitialized = false;
     };
 
     // ==================================================== View

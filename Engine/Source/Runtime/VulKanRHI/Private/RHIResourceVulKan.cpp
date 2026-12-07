@@ -3,6 +3,7 @@
 #include "RHICommandListVulKan.h"
 #include "RHIVulKan.h"
 #include "RHIFormatVulkan.h"
+#include "VulkanStateConversion.h"
 
 namespace RHI
 {
@@ -139,6 +140,53 @@ namespace RHI
             // Bind buffer memory Here, we’ll assume that a buffer is first bound to a corresponding memory handle (but for standard Vk, we are allowed to bind one memory handle to multiple buffers at the same time).
             vkBindBufferMemory(device, outBuffer, outMemory, 0);
             return true;
+        }
+
+        /**
+        * @brief Put freshly created images into the given state with a single submit, then wait.
+        *
+        * Vulkan can only create an image in VK_IMAGE_LAYOUT_UNDEFINED, which no one can attach or
+        * sample from. Rather than teaching every later barrier that the first one has to start from
+        * UNDEFINED - a rule the caller cannot see and the backends cannot share - the transition is
+        * done right where the image is created. It costs one submit per creation; correctness and a
+        * contract without hidden first-use cases are worth more than that for now.
+        */
+        void InitializeImageLayoutsNow(DeviceVulKan& device, const std::vector<VkImage>& images,
+                                RHITextureFormat format, RHIResourceState targetState)
+        {
+            if (images.empty())
+                return;
+
+            auto cmdPool = device.CreateCommandPool(RHICmdType::Graphics);
+            auto cmdList = device.CreateCommandList(cmdPool);
+            auto* vulkanList = SafeCast<CommandListVulKan>(cmdList.get());
+            ThrowIf(vulkanList == nullptr, "InitializeImageLayoutsNow requires a Vulkan command list");
+
+            // Graphic stage masks are used (COLOR_ATTACHMENT_OUTPUT for a render target, and so on), so
+            // the barrier has to run on the graphics queue: a copy-only queue family cannot execute it,
+            // and an EXCLUSIVE image would need an ownership transfer for the privilege.
+            auto* pQueue = SafeCast<GraphicsCommandQueueVulKan>(device.GetFrameCommandQueue());
+            ThrowIf(pQueue == nullptr, "InitializeImageLayoutsNow requires the Vulkan graphics queue");
+
+            const VkImageAspectFlags aspectMask = GetImageAspectMask(format);
+
+            cmdList->BeginRecording();
+            for (VkImage image : images)
+                RecordInitializeImageLayout(vulkanList->GetCommandBuffer(), image, aspectMask, targetState);
+            cmdList->EndRecording();
+
+            // Submitted straight to the queue instead of through ExecuteCommandLists: the frame queue's
+            // submit consumes the swap chain's semaphores, which a creation-time transition must not.
+            VkCommandBuffer commandBuffer = vulkanList->GetCommandBuffer();
+            VkSubmitInfo submitInfo{};
+            submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+            submitInfo.commandBufferCount = 1;
+            submitInfo.pCommandBuffers = &commandBuffer;
+
+            ThrowIf(vkQueueSubmit(pQueue->GetQueue(), 1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS,
+                "Failed to submit the initial image layout transition");
+            ThrowIf(vkQueueWaitIdle(pQueue->GetQueue()) != VK_SUCCESS,
+                "Failed while waiting for the initial image layout transition");
         }
     }
 
@@ -382,6 +430,11 @@ namespace RHI
             vkDestroyImage(device, image, nullptr);
             return nullptr;
         }
+
+        // The image still sits in VK_IMAGE_LAYOUT_UNDEFINED, which nothing can attach or sample
+        // from. Put it into the state the caller declared right here, so every later barrier can
+        // take the declared states at face value and neither backend needs a first-use rule.
+        InitializeImageLayoutsNow(*this, {image}, desc.Format, desc.InitialState);
 
         // Default config: this class owns the image and its memory, so its destructor releases both.
         TextureVulKan::VkTextureClassConfig config;
