@@ -3,7 +3,7 @@
 > 面向对象：公共 RHI 接口及 D3D12、Vulkan 实现。
 > 当前代码基线：HEAD `f862722`，`VERSION` 0.6.5.22，本轮复核日期 2026-12-05。
 > 本文只描述接口方向和实施顺序，具体缺陷以 [问题清单](MagicRHI-问题清单.md) 为准。本文中的“拟调整”不代表已经实现；**已经落地并验证的部分集中于第 5.4 节和第 11 节**。
-> 本轮已执行全量 Debug 构建，并实跑 `HelloTriangleTest`（D3D12 + Vulkan）、`TestSwapChain`、`TestBufferCopy`、`TestShaderCompile`，全部通过。
+> 本轮已执行全量 Debug 构建，并实跑 `TestHelloTriangle`（D3D12 + Vulkan）、`TestSwapChain`、`TestBufferCopy`、`TestShaderCompile`，全部通过。
 
 ---
 
@@ -174,7 +174,7 @@ virtual void EndRendering() = 0;
 分两步，不一次性破坏现有测试：
 
 1. **兼容期（已结束）**：新接口加入后，旧 `OMSetRenderTargets` 曾短暂保留为兼容壳，在 Vulkan 上等价于「全部 `LoadOp::Load` 的 BeginRendering」；
-2. **收敛期（已完成）**：`HelloTriangleTest`、`TestSwapChain` 都改为 `BeginRendering → Draw → EndRendering`；随后 `OMSetRenderTargets` **已从公共接口彻底删除**——D3D12 在 `BeginRendering` 内直接绑定描述符句柄，Vulkan 侧不再有第二条隐式路径。绑定渲染目标从此只有一个入口。
+2. **收敛期（已完成）**：`TestHelloTriangle`、`TestSwapChain` 都改为 `BeginRendering → Draw → EndRendering`；随后 `OMSetRenderTargets` **已从公共接口彻底删除**——D3D12 在 `BeginRendering` 内直接绑定描述符句柄，Vulkan 侧不再有第二条隐式路径。绑定渲染目标从此只有一个入口。
 
 迁移后的帧内顺序应类似：
 
@@ -424,7 +424,7 @@ GraphicsPipelineStateDesc: DepthStencilState.DepthEnable is true but DepthStenci
 declare a depth format or set DepthEnable to false
 ```
 
-这条校验上线后立刻暴露了 `HelloTriangleTest` 自身的错误配置：它声明 `DepthStencilFormat = Unknown` 却依赖 `DepthEnable` 的默认 `true`。这正是 D3D12 校验层 ID 680 的成因。测试已改为显式关闭。
+这条校验上线后立刻暴露了 `TestHelloTriangle` 自身的错误配置：它声明 `DepthStencilFormat = Unknown` 却依赖 `DepthEnable` 的默认 `true`。这正是 D3D12 校验层 ID 680 的成因。测试已改为显式关闭。
 
 ---
 
@@ -506,7 +506,7 @@ M2、M3 和 M5 的部分工作可以并行，但 M1 的公共 Rendering 契约�
 
 ### Rendering
 
-- [x] 两端使用相同的 `BeginRendering / EndRendering` 调用序列（2026-12-06 落地，`HelloTriangleTest` 与 `TestSwapChain` 双后端实跑通过）；
+- [x] 两端使用相同的 `BeginRendering / EndRendering` 调用序列（2026-12-06 落地，`TestHelloTriangle` 与 `TestSwapChain` 双后端实跑通过）；
 - [x] 连续两次 BeginRendering 不会复用上一帧附件和 RenderArea（`EndRendering` 清空附件缓存，原 P2-6 已闭环）；
 - [x] Rendering 内错误插入附件 Barrier 能被发现（两端 `ResourceBarrier` 均 `ThrowIf` 抛异常）；
 - [x] LoadOp::Clear 行为有明确测试（原 Clear 调用已由描述取代，两测试均改用 `LoadOp::Clear`）；
@@ -584,7 +584,7 @@ M2、M3 和 M5 的部分工作可以并行，但 M1 的公共 Rendering 契约�
 
 ```text
 构建：Debug 全量通过（Core / RHI / D3D12RHI / VulKanRHI / 4 个测试目标）
-HelloTriangleTest：Vulkan Passed、D3D12 Passed，无 D3D12 校验层警告（ID 680 已消失）
+TestHelloTriangle：Vulkan Passed、D3D12 Passed，无 D3D12 校验层警告（ID 680 已消失）
 TestSwapChain：2/2 passed
 TestBufferCopy：1/1 passed
 TestShaderCompile：D3D12 DXIL、Vulkan SPIR-V、三线程并发、文件/内存源码、反射全部通过
@@ -605,7 +605,7 @@ M1 已落地，这是本轮唯一新增的公共接口：
 | 旧路径 | `OMSetRenderTargets` **已删除**（2026-12-06）。它是唯一一个在两端语义都不同的接口：D3D12 只设状态、Vulkan 隐式开 pass。公共层只保留 `BeginRendering`，D3D12 的绑定逻辑内联在其中 |
 | 视图尺寸 | `RHIRenderTargetView` / `RHIDepthStencilView` 的构造现在必填宽高（`RHIResource.h`），两端从 `TextureDesc` 填入。此前只有 Vulkan 私存尺寸，D3D12 的视图只有句柄，导致「RT 尺寸一致」「深度尺寸匹配」「RenderArea 越界」三项校验只有 Vulkan 能算 |
 
-验证：`HelloTriangleTest`（Vulkan + D3D12）、`TestSwapChain` 均已改用新接口并实跑通过，校验层无新增 error。
+验证：`TestHelloTriangle`（Vulkan + D3D12）、`TestSwapChain` 均已改用新接口并实跑通过，校验层无新增 error。
 
 ### 11.6 下一步的真实阻塞
 
@@ -635,7 +635,7 @@ N15 的最小闭环：`Device` 有了纹理创建入口，但**只创建资源�
 
 不做：3D 纹理附件、MSAA 附件、mip 自动生成、初始数据上传、bindless 句柄（`RHITexture` 还没有这一字段）。
 
-验证：新增 `TestTextureCreate`（`Tests/TestTextureCreate`）——建 256×256 RGBA8（RT/`InitialState=RenderTarget`）与 256×256 `D32_FLOAT`（DS/`InitialState=DepthWrite`），各做一次状态转换并 `WaitForGPU`，再用五组非法描述断言抛异常；D3D12 与 Vulkan 双通过。回归：`HelloTriangleTest` 2/2、`TestSwapChain` 2/2、`TestBufferCopy` 1/1、`TestShaderCompile` 通过。
+验证：新增 `TestTextureCreate`（`Tests/TestTextureCreate`）——建 256×256 RGBA8（RT/`InitialState=RenderTarget`）与 256×256 `D32_FLOAT`（DS/`InitialState=DepthWrite`），各做一次状态转换并 `WaitForGPU`，再用五组非法描述断言抛异常；D3D12 与 Vulkan 双通过。回归：`TestHelloTriangle` 2/2、`TestSwapChain` 2/2、`TestBufferCopy` 1/1、`TestShaderCompile` 通过。
 
 顺手修掉一个阻塞上面这组验证的 Vulkan bug：`GraphicsCommandQueueVulKan::ExecuteCommandLists` 原先无条件提交 1 个 image-available 信号量与 1 个 back buffer 信号量。没有交换链时（离屏工作、只录 barrier 的测试）它们分别是 `VK_NULL_HANDLE` 和空 vector，`vkQueueSubmit` 不报错而是**挂死**。现在按 `SwapChain` / `Semaphore` / `imageIndex` 三者判定，无交换链时两个计数都是 0。
 

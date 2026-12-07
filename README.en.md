@@ -83,14 +83,14 @@ CMake currently defines the following three test executable targets:
 
 | Program | Purpose | Notes |
 | --- | --- | --- |
-| `HelloTriangleTest.exe` | Hello Triangle rendering example | Uses an available RHI backend; requires a supported GPU and driver |
+| `TestHelloTriangle.exe` | Hello Triangle rendering example | Uses an available RHI backend; requires a supported GPU and driver |
 | `TestSwapChain.exe` | Swap chain and presentation test | Creates a window and runs for about 5 seconds; requires a supported GPU and driver |
 | `TestShaderCompile.exe` | Shader compilation test | Reads test shaders from `Tests\TestShaderCompile\Shader` |
 
 After building, run the Debug versions directly from PowerShell at the repository root:
 
 ```powershell
-.\Binary\Debug\HelloTriangleTest.exe
+.\Binary\Debug\TestHelloTriangle.exe
 .\Binary\Debug\TestSwapChain.exe
 .\Binary\Debug\TestShaderCompile.exe
 ```

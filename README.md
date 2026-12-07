@@ -83,14 +83,14 @@ Debug 和 Release 的 Vulkan 后端运行时都需要系统提供 `vulkan-1.dll`
 
 | 程序 | 用途 | 运行提示 |
 | --- | --- | --- |
-| `HelloTriangleTest.exe` | Hello Triangle 渲染示例 | 会使用可用的 RHI 后端；需要支持的显卡和驱动 |
+| `TestHelloTriangle.exe` | Hello Triangle 渲染示例 | 会使用可用的 RHI 后端；需要支持的显卡和驱动 |
 | `TestSwapChain.exe` | 交换链和呈现测试 | 会创建窗口并运行约 5 秒；需要支持的显卡和驱动 |
 | `TestShaderCompile.exe` | 着色器编译测试 | 会读取 `Tests\TestShaderCompile\Shader` 下的测试着色器 |
 
 构建完成后，可在仓库根目录通过 PowerShell 直接运行 Debug 版本：
 
 ```powershell
-.\Binary\Debug\HelloTriangleTest.exe
+.\Binary\Debug\TestHelloTriangle.exe
 .\Binary\Debug\TestSwapChain.exe
 .\Binary\Debug\TestShaderCompile.exe
 ```

@@ -1,6 +1,6 @@
 # MagicRHI 问题清单（D3D12 / Vulkan 双后端）
 
-> 当前基线：HEAD `f862722`，`VERSION` 0.6.5.22。2026-12-05 复核以实际构建 + 运行 `HelloTriangleTest`、`TestSwapChain`、`TestBufferCopy`、`TestShaderCompile` 为依据，逐条回读源码确认。
+> 当前基线：HEAD `f862722`，`VERSION` 0.6.5.22。2026-12-05 复核以实际构建 + 运行 `TestHelloTriangle`、`TestSwapChain`、`TestBufferCopy`、`TestShaderCompile` 为依据，逐条回读源码确认。
 > 核对方式：对照 Core、公共 RHI、D3D12 与 Vulkan 后端、CMake 测试目标和现有测试源码。2026-12-07 当前工作区 Debug 全量构建通过，五个测试目标（含新增 `TestTextureCreate`）实跑通过。
 > 范围：**已闭环的条目已移出清单**，编号保留不重排（空缺即已移出），便于与旧版本对照；现存 **36 条** + N1~N3、N5、N7~N14、N16（N15 已于 2026-12-07 闭环）。2026-12-05 闭环 5 条：P1-4、P1-6、P1-8、P1-15、P1-20，见[附录 B](#附录-b2026-12-05-本轮闭环)；2026-12-06 闭环 P2-6，见[附录 C](#附录-c2026-12-06-显式渲染范围落地)；2026-12-07 闭环 N15，见[附录 D](#附录-d2026-12-07-纹理创建落地)。
 
@@ -58,7 +58,7 @@
 | P2-19 | 越界访问 | 未修复 | `D3D12RHI/Private/DescriptorHeapD3D12.cpp:46-54`、`VulKanRHI/Private/DescriptorHeapVulKan.cpp:119-130` | `GetDescriptorHeapView` 校验了句柄类型但没校验 `index < Capacity`；**两个后端都缺**（原描述称"VK 侧有该检查"不成立：`DescriptorHeapVulKan.cpp:94` 在 `Free` 里，不是同一个函数） | 越界索引访问 `m_Descriptors[index]` |
 | P3-1 | 构建隐患 | 未修复 | `VulKanRHI/Public/RHIVulKan.h:8,12`；`Internal/RHICommandListVulKan.h:4`、`Internal/RHIResourceVulKan.h:3`、`Internal/DescriptorHeapVulKan.h:3`、`Internal/RHIRootSignatureVulKan.h:5`、`Internal/RHIPipelineStateVulkan.h:4`、`Public/RHIFormatVulkan.h:4` | `VK_USE_PLATFORM_WIN32_KHR` 用 `#define` 写在 `#include <vulkan/vulkan.h>` **之后**；Linux 分支的 `VK_USE_PLATFORM_WAYLAND_KHR` 同样在 include 之后 | 目前靠显式 `#include <vulkan/vulkan_win32.h>` / `<vulkan/vulkan_wayland.h>` 兜住声明，能编过；但 `vulkan.h` 自身的平台分支未启用，包含顺序仍敏感 |
 | P3-2 | 可维护性 | 未修复 | `CommandListVK_*` 全体（例 `CommandListVK_RootSignature.cpp:73,77,141`） | 失败路径混用「静默 `return`」和 `ThrowErrorMessage` | 半成品不报错，只能靠校验层兜底 |
-| P3-4 | 测试 | 未修复 | `Tests/HelloTriangleTest/HelloTriangleTest.cpp:257-258` | 断言依赖 `graphicsPSO->IsValid()`，未按后端分支或能力差异给出可读原因 | 后端能力不足时失败点远离真因，只能靠翻代码定位 |
+| P3-4 | 测试 | 未修复 | `Tests/TestHelloTriangle/TestHelloTriangle.cpp:257-258` | 断言依赖 `graphicsPSO->IsValid()`，未按后端分支或能力差异给出可读原因 | 后端能力不足时失败点远离真因，只能靠翻代码定位 |
 | P3-5 | 测试 | 未修复 | `Tests/TestSwapChain/TestSwapChain.cpp:17,90,100-104` | `WM_DESTROY` 里直接 `return 0`，不发退出消息；循环 `while(true)` 只靠 5 秒超时退出 | 用户关窗后仍向已销毁窗口的交换链提交，直到超时 |
 
 ---
@@ -384,7 +384,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 
 **已补上的一半**：
 - VK：`Resize(width,height)`（`:167-190`）先 `vkDeviceWaitIdle`，清 RTV/backbuffer，销毁旧链后 `VkCreateSwapChain` + 重建 RTV；`AcquireNextImage` 在 `VK_ERROR_OUT_OF_DATE_KHR` 时调 `Resize` 并重新 acquire（`:145-156`）。
-- D3D12：`Resize`（`:153-174`）清 RTV/backbuffer 后 `ResizeBuffers`（`:164`）再 `CreateRenderTargetView`；测试在 `WM_SIZE` 里调用（`Tests/TestSwapChain/TestSwapChain.cpp:137-142`、`Tests/HelloTriangleTest/HelloTriangleTest.cpp:341`）。
+- D3D12：`Resize`（`:153-174`）清 RTV/backbuffer 后 `ResizeBuffers`（`:164`）再 `CreateRenderTargetView`；测试在 `WM_SIZE` 里调用（`Tests/TestSwapChain/TestSwapChain.cpp:137-142`、`Tests/TestHelloTriangle/TestHelloTriangle.cpp:341`）。
 
 **仍缺的一半**：
 - VK `Present`（`RHICommandListVulKan.cpp:270-273`）对 `VK_ERROR_OUT_OF_DATE_KHR` / `VK_SUBOPTIMAL_KHR` 只 `WarningCapture`，不重建；
@@ -424,7 +424,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
   target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI_EXPORTS)
   ```
 - **P3-2 —— 未修复**：`CommandListVK_*` 里仍有大量 `if (...) return;` 的静默早退（例 `CommandListVK_RootSignature.cpp:73-74,77,86,95`），同时混用 `ThrowErrorMessage`。静默早退在 release 下永远不报，是这批 P0/P1 能藏这么久的原因。建议统一：debug 下全部走 `ThrowErrorMessage`，release 下至少 `Core::ErrorCapture`。
-- **P3-4 —— 未修复**：`HelloTriangleTest.cpp:257-258` `auto graphicsPSO = device->CreateGraphicsPipelineState(graphicsDesc);` 后紧接 `ASSERT_TRUE(graphicsPSO && graphicsPSO->IsValid())`，断言与后端能力耦合，失败时不给可读原因。建议对 `IsValid()` 为 false 的情况单独打一条「后端起不来 + 具体后端」的失败信息。
+- **P3-4 —— 未修复**：`TestHelloTriangle.cpp:257-258` `auto graphicsPSO = device->CreateGraphicsPipelineState(graphicsDesc);` 后紧接 `ASSERT_TRUE(graphicsPSO && graphicsPSO->IsValid())`，断言与后端能力耦合，失败时不给可读原因。建议对 `IsValid()` 为 false 的情况单独打一条「后端起不来 + 具体后端」的失败信息。
 - **P3-5 —— 未修复**：`Tests/TestSwapChain/TestSwapChain.cpp:17`（`WM_DESTROY` 里 `return 0` 不发 `WM_QUIT`）、`:90`（`while(true)`）、`:100-104`（唯一退出条件是 5 秒超时）。**影响**：用户提前关窗后，循环仍 `AcquireNextImage` 并向已销毁窗口的交换链提交，跑满 5 秒。**修法**：`WM_DESTROY` 里 `PostQuitMessage(0)`，循环里判 `msg.message == WM_QUIT` 立即 break。
 
 ---
@@ -434,7 +434,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 > 按 2026-12-05 状态调整。**第 0 步是新增的**：深度链路是当前唯一确定「做不了 3D」的硬阻塞。
 
 0. **打通深度链路（N15 ✅ → N16 → P1-5/P1-16 → P1-7）**。N15（`CreateTexture`）已于 2026-12-07 闭环，**当前第一步是 N16**：没有真实 DSV 就没有可绑的视图，`ClearDepthStencilView` 实现了也无处可用。P1-7 顺带做，因为改 PSO 描述时本来就要动同一段代码。
-1. **以当前 Debug 回归结果为基线**。`TestBufferCopy`、`HelloTriangleTest`（双后端）、`TestSwapChain`、`TestShaderCompile` 均已通过。下一步转向描述符链路：**P1-2 → P1-11 → P1-12 → P1-1**（先修「绑错 set」「空纹理槽位」「descriptor type 不匹配」三个硬错误，再决定 root descriptor 的长期方案——推荐先立「Vulkan 只支持 descriptor table + push constant」的约束）。
+1. **以当前 Debug 回归结果为基线**。`TestBufferCopy`、`TestHelloTriangle`（双后端）、`TestSwapChain`、`TestShaderCompile` 均已通过。下一步转向描述符链路：**P1-2 → P1-11 → P1-12 → P1-1**（先修「绑错 set」「空纹理槽位」「descriptor type 不匹配」三个硬错误，再决定 root descriptor 的长期方案——推荐先立「Vulkan 只支持 descriptor table + push constant」的约束）。
 2. **内存安全（不依赖图形链路，可以现在就修）**：P1-9（CB 对齐后越界读，两后端）、P2-19（两端描述符视图越界）、N9（`CreateBuffer` 的 `BufferDesc&` 形参应收回 `const`）。P3-1 也可独立修复。
 3. **P1-10 / P1-18 / P1-19**：push-constant 索引、深度 aspect、反射分类，三个都是「绑定看起来成功但值不对」的隐蔽错误，做多参数/多资源场景前必须修。P1-18 与 N16 的 aspect 判断共用同一个 helper，建议合并处理。
 4. **P1-3 / P1-5 / P1-13 / P1-14 / P1-16 / P1-17**：状态描述符与资源类收尾。D3D12 的三个 `Convert*`（原 P1-6）与 `pOffsets`（原 P1-15）已在本轮完成，不在本步范围内。P1-5/P1-16 的 Clear 与 P0-3 的索引缓冲可以合并成一次「小命令补齐」。
@@ -450,8 +450,8 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 
 - [x] Debug 的 Core、RHI、D3D12RHI、VulKanRHI 与 4 个测试目标已全量重新构建。
 - [x] D3D12 和 Vulkan 的 `TestBufferCopy` 均通过，覆盖整段复制和非零源/目标偏移的部分复制，按字节比对回读内容。
-- [x] `HelloTriangleTest` 在 D3D12 下出三角形（2026-12-05 实跑通过，且校验层已无 ID 680）。
-- [x] `HelloTriangleTest` 在 Vulkan 下出**同样的**三角形（2026-12-04 实跑通过：三顶点渐变连续，本用例是非索引绘制，`IASetIndexBuffer` 为空不影响）
+- [x] `TestHelloTriangle` 在 D3D12 下出三角形（2026-12-05 实跑通过，且校验层已无 ID 680）。
+- [x] `TestHelloTriangle` 在 Vulkan 下出**同样的**三角形（2026-12-04 实跑通过：三顶点渐变连续，本用例是非索引绘制，`IASetIndexBuffer` 为空不影响）
 - [ ] Vulkan 整帧循环通过验证层检查（**部分满足**：2026-12-04 实跑时 `vkCmdDraw` 相关 error 已清零；`vkCreateShaderModule` 仍有 2 条 SPIR-V 版本不匹配，见 N14）
 - [ ] ASan（`/fsanitize=address`）下创建 1 个 256 对齐的 CB，无越界读告警（**未满足**：P1-9 两后端）
 - [ ] 一个 PSO 带 2 个 Constants 参数（同 stageFlags 触发合并），两个常量都读到正确值（**未满足**：P1-10）
@@ -478,7 +478,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 - `D3D12RHI`：`RHID3D12.cpp`、`RHICommandListD3D12.cpp`、`SwapChainD3D12.cpp`、`RHIResourceD3D12.cpp/.h`、`RHIRootSignatureD3D12.cpp`、`RHIPipelineStateD3D12.cpp`、`CreateShaderD3D12.cpp`、`ShaderCompilerBackendD3D12.cpp`、`DescriptorHeapD3D12.cpp`、`DescriptorViewD3D12.cpp`、`CommandListDX12_*`（全部 9 个）
 - `VulKanRHI`：`RHIVulKan.cpp/.h`、`RHICommandListVulKan.cpp/.h`、`SwapChainVulkan.cpp`、`RHIResourceVulKan.cpp`、`RHIRootSignatureVulKan.cpp/.h`、`RHIPipelineStateVulkan.cpp`、`CreateShaderVulKan.cpp`、`ShaderCompilerBackendVulkan.cpp`、`DescriptorHeapVulKan.cpp/.h`、`DescriptorViewVulKan.cpp`、`CommandListVK_*`（全部 9 个）
 - `Core`：`Private/Jobsystem/JobSystem.cpp`、`Public/Utilities/BinaryRW.h`（原 `Public/Tools/Buffer.h`）、`Public/Common/Checker.h`
-- `Tests`：`HelloTriangleTest.cpp`、`TestSwapChain.cpp`、`TestShaderCompile.cpp`（目录结构）
+- `Tests`：`TestHelloTriangle.cpp`、`TestSwapChain.cpp`、`TestShaderCompile.cpp`（目录结构）
 
 **本次（2026-11-12）增量核对**：`88c62df..9959e04` 的全部运行时代码改动逐文件 diff（`git diff --stat` 共 40 余文件，其中 `Core` 的 `BinaryRW.h`/`FileManager.cpp`/`SystemPath.cpp`/`JobSystem.cpp`、`RHI` 的 `RHIDefinitions.h`/`RHIInterface.h`/`CMakeLists.txt`、两端 `RHIVulKan.h`/`SwapChain*`/`DescriptorView*`/`CommandListVK_*`/`CommandListDX12_*` 逐行读过）；`RHILoader.h` 删除后改读 `IRHIModule.h`（`IRHILoader` 的虚析构在 `:55`，`IRHIModule` 在 `:29`）。
 
@@ -540,9 +540,9 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 - **N1 每描述符一条 `VkDescriptorSetLayout` 泄漏**：`DescriptorHeapVulKan.cpp:170-213`（`AllocateDescriptorSet`）为每个描述符新建一条 1-binding 的 `VkDescriptorSetLayout`（`:180,182,191`），存入 `binding.layout`；`Free`（`:111-116`）只 `Release()` 绑定，堆析构（`:50-56`）只 `vkDestroyDescriptorPool`，**这条 layout 从不销毁**（`:112` 还留着 `// TODO: Release the descriptor set layout as well.`）。对照：根签名的 layout 在 `RHIRootSignatureVulKan.cpp:382` 有 `vkDestroyDescriptorSetLayout`，堆内这条没有。长期反复分配/释放会持续泄漏 descriptor set layout。
 - **N2 计算管线局部 `VkPipelineLayoutCreateInfo` 死代码**：`RHIPipelineStateVulkan.cpp:210-213` 构造了 `layoutInfo`（`setLayoutCount=0`、`pushConstantRangeCount=0`，两处 TODO），但 `:224` 实际传给 `vkCreateComputePipelines` 的是 `rootSig->GetPipelineLayout()`；局部 `layoutInfo` 从未被使用。易误读为「计算管线用了独立 layout」。
 - **N3 Vulkan buffer GPU 虚拟地址恒为 0**：`RHIResourceVulKan.cpp` 的 `BufferVulKan::GetGPUVirtualAddress()` 直接 `return 0`。Vulkan root CBV/SRV/UAV 按 GPU 地址取值的路径（P1-1）即便补实现，也缺少可用的地址来源；需明确 RHI 层在 VK 侧只支持 descriptor table。
-- **N5 测试按 `ImageIndex` 索引命令列表，缺边界保护**：`Tests/TestSwapChain/TestSwapChain.cpp:107,108,112` 用 `ImageIndex` 直接索引 `cmdPools[ImageIndex]` / `cmdLists[ImageIndex]`（`:107`、`:108`、`:112`），未校验 `ImageIndex < RHI_MULTI_BUFFERING`；`AcquireNextImage` 返回 `UINT32_MAX`（失败，见 `SwapChainVulkan.cpp:160`）时会越界。`HelloTriangleTest` 同构用法（`:283,286`）需一并检查。
+- **N5 测试按 `ImageIndex` 索引命令列表，缺边界保护**：`Tests/TestSwapChain/TestSwapChain.cpp:107,108,112` 用 `ImageIndex` 直接索引 `cmdPools[ImageIndex]` / `cmdLists[ImageIndex]`（`:107`、`:108`、`:112`），未校验 `ImageIndex < RHI_MULTI_BUFFERING`；`AcquireNextImage` 返回 `UINT32_MAX`（失败，见 `SwapChainVulkan.cpp:160`）时会越界。`TestHelloTriangle` 同构用法（`:283,286`）需一并检查。
 - **N7 `SetGraphicsQueueRequirements` 未判空即解引用**：两端实现的第一句都是 `if(Info->GetType() != RHIType::<X>)`（`RHICommandListD3D12.cpp:291`、`RHICommandListVulKan.cpp:291`），`Info == nullptr` 会直接崩在虚调用上；而紧接着的 `SafeCast` 结果判空（`:296-300`）说明作者本意是要判空的，只是判空位置排在了解引用之后。当前两个测试传的都是 `GQSCInfo.get()`（非空），所以尚未暴露；但接口收的是裸指针，调用方传空完全可能。修法：入口先 `if (!Info) { ThrowErrorMessage(...); return; }`。**顺带一提**：`SafeCast` 本身在 Release 下退化为 `static_cast`（`Core/Public/Common/Checker.h:38-57`，只有 `_DEBUG` 才 `dynamic_cast` + assert），不做运行时校验；这条路径靠前置的 `GetType()` 比对兜住了类型，但一旦某后端 `GetType()` 返回值和派生结构对不上（比如复制粘贴忘了改），Release 下不会报错、只会按错位的字段读写。
-- **N8 每帧一次堆分配取交接信息**：`GetGraphicsQueueRequirements()` 每次调用都 `std::make_unique` 一个新对象（`SwapChainVulkan.cpp:214`、`SwapChainD3D12.cpp:196`），而两个测试在**帧循环里**每帧调一次（`HelloTriangleTest.cpp:285`、`TestSwapChain.cpp:109`），随后 `SetGraphicsQueueRequirements` 又整份拷贝一次（`RHICommandListD3D12.cpp:303`、`RHICommandListVulKan.cpp:303`）。一帧一次 `new`/`delete` 不至于压垮 60fps，但整个流程是纯冗余：结构只有 5 个字段，生命周期就是本帧。修法二选一——接口改成 `void GetGraphicsQueueRequirements(GraphicsQueueRequirements& Out)` 由调用方栈上持有；或让 `SetGraphicsQueueRequirements` 收 `const GraphicsQueueRequirements&` 直接读，后者还能彻底去掉跨基类指针的所有权转移。
+- **N8 每帧一次堆分配取交接信息**：`GetGraphicsQueueRequirements()` 每次调用都 `std::make_unique` 一个新对象（`SwapChainVulkan.cpp:214`、`SwapChainD3D12.cpp:196`），而两个测试在**帧循环里**每帧调一次（`TestHelloTriangle.cpp:285`、`TestSwapChain.cpp:109`），随后 `SetGraphicsQueueRequirements` 又整份拷贝一次（`RHICommandListD3D12.cpp:303`、`RHICommandListVulKan.cpp:303`）。一帧一次 `new`/`delete` 不至于压垮 60fps，但整个流程是纯冗余：结构只有 5 个字段，生命周期就是本帧。修法二选一——接口改成 `void GetGraphicsQueueRequirements(GraphicsQueueRequirements& Out)` 由调用方栈上持有；或让 `SetGraphicsQueueRequirements` 收 `const GraphicsQueueRequirements&` 直接读，后者还能彻底去掉跨基类指针的所有权转移。
 
 **2026-11-12 复核追加**：N1~N3、N5、N7、N8 仍在，行号随 Core/接口重构漂移（上面已回读）。本次新发现 4 条，记为 N9~N12：
 
@@ -590,7 +590,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 - `RasterizerStateDesc` 从 12 字段砍到 7 字段，删掉 5 个「只有单后端能兑现」的字段（`ScissorEnable`、`LineWidth`、`MultisampleEnable`、`AntialiasedLineEnable`、`DepthBiasEnable`）；
 - 删除 `ResolveDepthStencilState`，改为 `ValidateDepthStencilState`：矛盾配置抛异常并点名字段，不再静默把调用方的配置改成「能跑」的样子。
 
-**回归结果**（HEAD `f862722`，Debug 全量）：`HelloTriangleTest` Vulkan + D3D12 双通过、`TestSwapChain` 2/2、`TestBufferCopy` 1/1、`TestShaderCompile` 通过；D3D12 校验层 ID 680 消失。
+**回归结果**（HEAD `f862722`，Debug 全量）：`TestHelloTriangle` Vulkan + D3D12 双通过、`TestSwapChain` 2/2、`TestBufferCopy` 1/1、`TestShaderCompile` 通过；D3D12 校验层 ID 680 消失。
 
 ---
 
@@ -612,7 +612,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 
 ### C.3 测试迁移
 
-`HelloTriangleTest` 与 `TestSwapChain` 都从 `OMSetRenderTargets + ClearRenderTargetView` 改为 `BeginRendering(LoadOp::Clear) → Draw → EndRendering`，迁移完成后旧入口即被删除。回归（含删除 `OMSetRenderTargets` 后的全量重跑）：`HelloTriangleTest` Vulkan Passed / D3D12 Passed，`TestSwapChain` 2/2，`TestBufferCopy` 1/1，校验层无新增 error。
+`TestHelloTriangle` 与 `TestSwapChain` 都从 `OMSetRenderTargets + ClearRenderTargetView` 改为 `BeginRendering(LoadOp::Clear) → Draw → EndRendering`，迁移完成后旧入口即被删除。回归（含删除 `OMSetRenderTargets` 后的全量重跑）：`TestHelloTriangle` Vulkan Passed / D3D12 Passed，`TestSwapChain` 2/2，`TestBufferCopy` 1/1，校验层无新增 error。
 
 ### C.4 仍然缺的（与深度链路相关）
 
@@ -658,7 +658,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 ```text
 生成：Debug 全量通过
 TestTextureCreate：D3D12 Passed、Vulkan Passed
-回归：HelloTriangleTest 2/2、TestSwapChain 2/2、TestBufferCopy 1/1、TestShaderCompile Passed
+回归：TestHelloTriangle 2/2、TestSwapChain 2/2、TestBufferCopy 1/1、TestShaderCompile Passed
 ```
 
 ### D.5 仍然缺的

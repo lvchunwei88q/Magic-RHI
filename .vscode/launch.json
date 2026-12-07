@@ -20,7 +20,7 @@
             "type": "pickString",
             "description": "选择要运行的测试程序:",
             "options": [
-                "HelloTriangleTest.exe",
+                "TestHelloTriangle.exe",
                 "TestSwapChain.exe",
                 "TestShaderCompile.exe",
                 "TestBufferCopy.exe",
