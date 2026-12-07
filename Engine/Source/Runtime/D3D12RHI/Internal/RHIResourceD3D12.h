@@ -39,42 +39,8 @@ namespace RHI
 
         ID3D12Resource* GetResource() const { return m_pResource.Get(); }
         
-        void* Map() override
-        {
-            if (GetHeapType() != BufferHeapType::Default){
-                void* pData = nullptr;
-
-                // In DX12, the driver handles cache coherency automatically when you Map the resource.
-                // You just need to specify a non-empty readRange (size > 0) to tell the driver which part you intend to read.
-                D3D12_RANGE readRange(0, GetHeapType() == BufferHeapType::Readback
-                    ? static_cast<SIZE_T>(GetSize()) : 0);
-                HRESULT hr = m_pResource->Map(0, &readRange, &pData);
-                if (FAILED(hr))
-                {
-                    return nullptr;
-                }
-                return pData;
-            }
-#if RHI_ENABLE_RESOURCE_INFO
-            ThrowErrorMessage("Failed to unmap default buffer");
-#endif
-            Core::ErrorCapture::Capture("Failed to map default buffer");
-            return nullptr;
-        }
-
-        void Unmap() override
-        {
-            if (GetHeapType() != BufferHeapType::Default)
-            {
-                D3D12_RANGE writeRange(0, 0);
-                m_pResource->Unmap(0, &writeRange);
-                return;
-            }
-#if RHI_ENABLE_RESOURCE_INFO
-            ThrowErrorMessage("Failed to unmap default buffer");
-#endif
-            Core::ErrorCapture::Capture("Failed to unmap default buffer");
-        }
+        void* Map() override;
+        void Unmap() override;
 
     private:
         ComPtr<ID3D12Resource> m_pResource;

@@ -4,6 +4,7 @@
  */
  #include <Common/Checker.h>
 #include "RHICommandListD3D12.h"
+#include "RHIResourceD3D12.h"
 #include "RHID3D12.h"
 #include "RHIFormatD3D12.h"
 #include "D3D12StateConversion.h"
@@ -293,11 +294,6 @@ namespace RHI
         buffer.reset();
     }
 
-    uint64_t TextureD3D12::GetSize() const
-    {
-        return GetTextureSizeInBytes(GetDesc());
-    }
-
     std::shared_ptr<RHITexture> DeviceD3D12::CreateTexture(const TextureDesc& desc)
     {
         // Validation only, never correction: each rule below is a description that D3D12 would
@@ -400,5 +396,52 @@ namespace RHI
         // RHITexture carries no bindless handle yet, so there is no descriptor slot to release -
         // the view-creation path that will hand one out is still a stub.
         texture.reset();
+    }
+
+    // ==================================================== BufferD3D12
+    void* BufferD3D12::Map()
+    {
+        if (GetHeapType() == BufferHeapType::Default)
+        {
+#if RHI_ENABLE_RESOURCE_INFO
+            ThrowErrorMessage("Failed to map default buffer");
+#endif
+            Core::ErrorCapture::Capture("Failed to map default buffer");
+            return nullptr;
+        }
+
+        void* pData = nullptr;
+
+        // In DX12, the driver handles cache coherency automatically when you Map the resource.
+        // You just need to specify a non-empty readRange (size > 0) to tell the driver which part you intend to read.
+        D3D12_RANGE readRange(0, GetHeapType() == BufferHeapType::Readback
+            ? static_cast<SIZE_T>(GetSize()) : 0);
+        HRESULT hr = m_pResource->Map(0, &readRange, &pData);
+        if (FAILED(hr))
+        {
+            return nullptr;
+        }
+        return pData;
+    }
+
+    void BufferD3D12::Unmap()
+    {
+        if (GetHeapType() == BufferHeapType::Default)
+        {
+#if RHI_ENABLE_RESOURCE_INFO
+            ThrowErrorMessage("Failed to unmap default buffer");
+#endif
+            Core::ErrorCapture::Capture("Failed to unmap default buffer");
+            return;
+        }
+
+        D3D12_RANGE writeRange(0, 0);
+        m_pResource->Unmap(0, &writeRange);
+    }
+
+    // ==================================================== TextureD3D12
+    uint64_t TextureD3D12::GetSize() const
+    {
+        return GetTextureSizeInBytes(GetDesc());
     }
 }
