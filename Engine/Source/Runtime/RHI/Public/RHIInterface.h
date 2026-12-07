@@ -117,6 +117,24 @@ namespace RHI
         virtual void DeleteBuffer(std::shared_ptr<RHIBuffer>& buffer) = 0;
 
         /**
+         * @brief Create a GPU texture.
+         *
+         * The description is validated against what both backends can actually deliver: a depth
+         * format cannot be a color render target, a 3D texture cannot be an MRT attachment, an
+         * MSAA texture cannot have mip levels, and Usage must not be empty. Violations throw, they
+         * are never silently corrected.
+         *
+         * @param desc Texture description
+         * @return The texture, or nullptr if the backend could not create it
+         */
+        [[nodiscard]] virtual std::shared_ptr<RHITexture> CreateTexture(const TextureDesc& desc) = 0;
+        /**
+         * @brief
+         * @param texture
+         */
+        virtual void DeleteTexture(std::shared_ptr<RHITexture>& texture) = 0;
+
+        /**
          * @brief
          * @param Buffer
          * @param Type

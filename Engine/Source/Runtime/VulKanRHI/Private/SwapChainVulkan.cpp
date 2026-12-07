@@ -319,13 +319,17 @@ namespace RHI
             desc.MipLevels = 1;
             desc.ArrayLayers = 1;
             desc.SampleCount = VK_SAMPLE_COUNT_1_BIT;
+            // Metadata only - the swap chain owns this image - but kept accurate so a caller that
+            // queries the back buffer sees the same picture on both backends.
+            desc.Usage = TextureUsage::RenderTarget | TextureUsage::CopySource;
+            desc.InitialState = RHIResourceState::RenderTarget;
             TextureVulKan::VkTextureClassConfig config;
             // Set to false to indicate that the TextureVulKan class should not destroy the VkImage when it is destructed,
             // as the swap chain manages the image memory.
             config.DeconstructingDestructionImages = false; 
             // Set to true to indicate that this texture is the first use of a swap chain image.
             config.FirstUseOfSwapChainImage = true;
-            m_pBackBuffers[i] = std::make_unique<TextureVulKan>(image,VK_NULL_HANDLE,desc,config,m_pRHI->GetDevice());
+            m_pBackBuffers[i] = std::make_unique<TextureVulKan>(image,VK_NULL_HANDLE,m_SwapChainFormat,desc,config,m_pRHI->GetDevice());
         }
 
         return true;

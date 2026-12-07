@@ -1,5 +1,6 @@
 #pragma once
 #include "d3dx12.h"
+#include <CoreMinimal.h>
 #include <d3d12.h>
 #include <Common/Checker.h>
 #include <RHIResource.h>
@@ -57,6 +58,7 @@ namespace RHI
 #if RHI_ENABLE_RESOURCE_INFO
             ThrowErrorMessage("Failed to unmap default buffer");
 #endif
+            Core::ErrorCapture::Capture("Failed to map default buffer");
             return nullptr;
         }
 
@@ -71,6 +73,7 @@ namespace RHI
 #if RHI_ENABLE_RESOURCE_INFO
             ThrowErrorMessage("Failed to unmap default buffer");
 #endif
+            Core::ErrorCapture::Capture("Failed to unmap default buffer");
         }
 
     private:

@@ -114,7 +114,18 @@ namespace RHI
             ThrowIfFailed(m_pSwapChain1->GetBuffer(n, IID_PPV_ARGS(&pResource)));
             dx12Device->CreateRenderTargetView(pResource.Get(), &rtvDesc, rtvHandle);
             
-            TextureDesc back_desc                               = { RHITextureFormat::R8G8B8A8_UNORM , m_desc.Width, m_desc.Height, 1, 1, 1, 0 };
+            TextureDesc back_desc{};
+            back_desc.Format        = RHITextureFormat::R8G8B8A8_UNORM;
+            back_desc.Width         = m_desc.Width;
+            back_desc.Height        = m_desc.Height;
+            back_desc.Depth         = 1;
+            back_desc.MipLevels     = 1;
+            back_desc.ArrayLayers   = 1;
+            back_desc.SampleCount   = 1;
+            // Back buffers are created by the swap chain in the render target state and are then
+            // presented, so both usages have to be declared even though this desc is metadata only.
+            back_desc.Usage         = TextureUsage::RenderTarget | TextureUsage::CopySource;
+            back_desc.InitialState  = RHIResourceState::RenderTarget;
             std::unique_ptr<RenderTargetViewD3D12> pDerived = std::make_unique<RenderTargetViewD3D12>(rtvHandle, m_desc.Width, m_desc.Height);
             std::unique_ptr<RHITexture> pBackBuffer             = std::make_unique<TextureD3D12>(pResource.Get(),back_desc);
             // Set descriptor handle offset

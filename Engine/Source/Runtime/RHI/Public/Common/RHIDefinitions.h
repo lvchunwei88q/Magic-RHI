@@ -226,6 +226,9 @@ struct RHIRenderingDesc
 
 /**
  * @brief Texture Description.
+ *
+ * Width/Height are required. Depth, MipLevels, ArrayLayers and SampleCount accept zero as
+ * "one", matching GetTextureSizeInBytes.
  */
 struct TextureDesc
 {
@@ -238,7 +241,34 @@ struct TextureDesc
     uint32_t SampleCount    = UINT_INITIAL_VALUE;
     uint32_t SampleQuality  = UINT_INITIAL_VALUE;
     uint32_t Flags          = UINT_INITIAL_VALUE;
+    /**
+     * @brief What the texture will be used for over its lifetime.
+     *
+     * Decides the resource flags / image usage bits at creation, which cannot be widened later.
+     */
+    TextureUsage Usage      = TextureUsage::None;
+    /**
+     * @brief The state the texture is created in and therefore holds before the first barrier.
+     */
+    RHIResourceState InitialState = RHIResourceState::Common;
 };
+
+/**
+ * @brief How many mip levels a texture of this size can hold before it reaches 1x1.
+ *
+ * Shared by both backends so "MipLevels is too large" is decided by one rule, not two.
+ */
+constexpr uint32_t GetMaxTextureMipLevels(uint32_t Width, uint32_t Height)
+{
+    uint32_t levels = 1;
+    uint32_t extent = Width > Height ? Width : Height;
+    while (extent > 1)
+    {
+        extent >>= 1;
+        ++levels;
+    }
+    return levels;
+}
 
 /**
  * @brief Calculate the tightly packed storage size of a texture and all its mip levels.

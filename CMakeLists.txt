@@ -29,4 +29,5 @@ AddRHITest(TestSwapChain "Tests/TestSwapChain")
 # add executable(TestShaderCompile Tests/TestShaderCompile/TestShaderCompile.cpp)
 AddRHITest(TestShaderCompile "Tests/TestShaderCompile")
 AddRHITest(TestBufferCopy "Tests/TestBufferCopy")
+AddRHITest(TestTextureCreate "Tests/TestTextureCreate")
 # add ...

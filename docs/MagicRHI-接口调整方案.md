@@ -490,7 +490,7 @@ virtual void  Unmap(uint64_t Offset = 0, uint64_t Size = 0) = 0;
 |---|---|---|---|---|
 | M0 | 固定本文契约，更新问题清单对应状态 | 无 | 双后端对 Rendering、View、静态/动态状态的理解一致 | **部分完成**：静态/动态边界与状态值语义已落地（5.4、11） |
 | M1 | 增加 `BeginRendering / EndRendering`，保留旧路径兼容 | 新增两个命令 | 两端编译；HelloTriangle 可逐步迁移；Vulkan 不再依赖 Barrier 隐式结束 Rendering | **已完成（2026-12-06）**：接口落地、两个测试已迁移、Barrier 内不再隐式结束 |
-| M2 | 增加 View 描述，落实 Texture/Sampler/RTV/DSV 创建 | 增描述结构和参数 | SRV 能读取真实纹理；RTV/DSV 原生 View 非空；Mip/Layer/Aspect 正确 | 未开始（当前连 `CreateTexture` 都没有） |
+| M2 | 增加 View 描述，落实 Texture/Sampler/RTV/DSV 创建 | 增描述结构和参数 | SRV 能读取真实纹理；RTV/DSV 原生 View 非空；Mip/Layer/Aspect 正确 | **部分完成（2026-12-07）**：`Device::CreateTexture` 两端落地（§11.7），纹理资源可造；View 创建仍是占槽（N16） |
 | M3 | 修复 Vulkan 表级 DescriptorSet、Offset、缓存和根描述符回退 | 原则上不改表绑定签名 | 多 Table、多 SRV、非零 Offset 和第二个资源均能正确绑定 | 未开始 |
 | M4 | 收敛 PSO 静态/动态状态，补 IndexBuffer 和 ClearDepthStencil | 以契约和描述补充为主 | D3D12/Vulkan 对同一绘制状态有一致结果，校验层无相关错误 | **状态部分完成**：转换与校验已落地；IndexBuffer、ClearDepthStencilView、TopologyType 仍缺 |
 | M5 | 统一子资源、InitialState、CreateBuffer const、Map 范围 | 小规模签名和默认值调整 | 回读、上传、首次 Barrier、子资源和 ConstantBuffer 测试通过 | 未开始 |
@@ -528,7 +528,7 @@ M2、M3 和 M5 的部分工作可以并行，但 M1 的公共 Rendering 契约�
 - [x] 矛盾状态配置由 `ValidateDepthStencilState` 抛异常，不再静默修正；
 - [x] 动态状态与 PSO 静态状态的边界和文档一致：完整状态进入 PSO，命令级只保留 Viewport/Scissor/BlendFactor/StencilRef；
 - [ ] IndexBuffer、ClearDepthStencilView 在两端可用（**未满足**：两端 `ClearDepthStencilView` 为空，Vulkan `IASetIndexBuffer` 为空）；
-- [ ] 能真正创建并使用深度缓冲（**未满足**：`Device` 无纹理创建入口，`CreateDSVHeapDescriptorView` 只占槽）；
+- [ ] 能真正创建并使用深度缓冲（**部分满足**：纹理已能创建（§11.7），`CreateDSVHeapDescriptorView` 仍只占槽、`ClearDepthStencilView` 仍为空）；
 - [ ] D3D12 的 `PrimitiveTopologyType` 从公共描述推导（**未满足**：仍写死 `TRIANGLE`）；
 - [ ] 首次和后续 Barrier 的 Layout/State 均正确；
 - [ ] ConstantBuffer 对齐不修改调用方 Desc，也不越界读取初始数据；
@@ -611,11 +611,35 @@ M1 已落地，这是本轮唯一新增的公共接口：
 
 深度链路距离“能用”还差三件，按依赖顺序（对应[问题清单](MagicRHI-问题清单.md)的 N15、N16、P1-5/P1-16）：
 
-1. `Device::CreateTexture(const TextureDesc&)` —— 当前完全没有纹理创建入口，纹理只能来自 SwapChain 后缓冲（N15）；
-2. `CreateDSVHeapDescriptorView` 真正创建 DSV / `VkImageView`，而不是只 `Allocate()` 槽位（N16）；
+1. ~~`Device::CreateTexture(const TextureDesc&)`~~ —— **已完成（2026-12-07，见 §11.7）**；
+2. `CreateDSVHeapDescriptorView` 真正创建 DSV / `VkImageView`，而不是只 `Allocate()` 槽位（N16）——**现在这是第一步**；
 3. `ClearDepthStencilView` 两端实现（D3D12 一行 `ClearDepthStencilView`；Vulkan 需 `vkCmdClearAttachments` + `VK_IMAGE_ASPECT_DEPTH_BIT`，且 `loadOp` 必须是 `LOAD`）。
 
-第 1 项是最大的工程，建议单独立项。三项之外还有一个不等人的小项：D3D12 的 `PrimitiveTopologyType` 仍写死 `TRIANGLE`（问题清单 P1-7），改动点就在刚重写的 PSO 转换函数附近。
+三项之外还有一个不等人的小项：D3D12 的 `PrimitiveTopologyType` 仍写死 `TRIANGLE`（问题清单 P1-7），改动点就在刚重写的 PSO 转换函数附近。
+
+### 11.7 纹理创建（2026-12-07 追加）
+
+N15 的最小闭环：`Device` 有了纹理创建入口，但**只创建资源、不创建任何视图**。
+
+| 层面 | 变化 |
+|---|---|
+| 公共枚举 | `TextureUsage`（`RHITypes.h`）：`None` / `ShaderResource` / `RenderTarget` / `DepthStencil` / `UnorderedAccess` / `CopySource` / `CopyDest`，按位取或 |
+| 公共描述 | `TextureDesc` 追加 `Usage`、`InitialState`（`RHIDefinitions.h`）；`GetMaxTextureMipLevels` 提到公共层，两端共用同一上限 |
+| 公共命令 | `Device::CreateTexture(const TextureDesc&) -> std::shared_ptr<RHITexture>`、`Device::DeleteTexture(std::shared_ptr<RHITexture>&)` |
+| D3D12 | `CreateCommittedResource`（`D3D12_HEAP_TYPE_DEFAULT`），`InitialState` 直接作为创建设置；状态转换函数提到 `Internal/D3D12StateConversion.h`，与 `ResourceBarrier` 共用一份 |
+| Vulkan | `vkCreateImage`（`initialLayout = UNDEFINED`）+ `vkGetImageMemoryRequirements` + `vkBindImageMemory`（`DEVICE_LOCAL`）；`TextureVulKan` 补 `VkFormat` 与「layout 是否已初始化」标志 |
+| 首次 Barrier | 方案 A：创建时固定 `UNDEFINED`，第一次 `ResourceBarrier` 不看调用方声明的 before，一律按 `UNDEFINED` 起步（`srcAccess = 0`、`srcStage = TOP_OF_PIPE`），之后按调用方声明的状态走。Vulkan 只有 `UNDEFINED` 能表达「内容未定义」，而 D3D12 允许在 `CreateCommittedResource` 里直接给 `RENDER_TARGET` / `DEPTH_WRITE` |
+| aspect | `GetAspectMask` 改为按 `TextureVulKan` 的真实格式判断（P1-18 的前半）：`D16/D32` 只取 `DEPTH_BIT`，`D24S8/D32S8` 才带 `STENCIL_BIT` |
+
+校验统一放在公共契约里，两端各实现一遍同一套规则，**全部抛异常并点名字段，不做静默修正**：`Usage` 为空；`RenderTarget` 与 `DepthStencil` 同时出现；深度格式当 RT、颜色格式当 DS（格式与用途不符）；深度格式要求 UAV；压缩格式做附件；`MipLevels` 超过 `GetMaxTextureMipLevels`；`SampleCount` 不是 2 的幂；3D 纹理做附件；MSAA 纹理做附件；`InitialState` 与 `Usage` 不一致。
+
+不做：3D 纹理附件、MSAA 附件、mip 自动生成、初始数据上传、bindless 句柄（`RHITexture` 还没有这一字段）。
+
+验证：新增 `TestTextureCreate`（`Tests/TestTextureCreate`）——建 256×256 RGBA8（RT/`InitialState=RenderTarget`）与 256×256 `D32_FLOAT`（DS/`InitialState=DepthWrite`），各做一次状态转换并 `WaitForGPU`，再用五组非法描述断言抛异常；D3D12 与 Vulkan 双通过。回归：`HelloTriangleTest` 2/2、`TestSwapChain` 2/2、`TestBufferCopy` 1/1、`TestShaderCompile` 通过。
+
+顺手修掉一个阻塞上面这组验证的 Vulkan bug：`GraphicsCommandQueueVulKan::ExecuteCommandLists` 原先无条件提交 1 个 image-available 信号量与 1 个 back buffer 信号量。没有交换链时（离屏工作、只录 barrier 的测试）它们分别是 `VK_NULL_HANDLE` 和空 vector，`vkQueueSubmit` 不报错而是**挂死**。现在按 `SwapChain` / `Semaphore` / `imageIndex` 三者判定，无交换链时两个计数都是 0。
+
+另外记一处容易踩的命名陷阱（两端行为一致，不是缺陷）：`GetBasicCommandQueue(RHICmdType::Graphics)` 在 D3D12 和 Vulkan 都返回 `nullptr`，图形队列只能通过 `GetFrameCommandQueue()` 拿到。新测试一开始就栽在这里。
 
 ---
 

@@ -92,14 +92,24 @@ namespace RHI
         }
 
         // Inferred AspectMask
-        VkImageAspectFlags GetAspectMask(RHIResourceState stateBefore, RHIResourceState stateAfter)
+        VkImageAspectFlags GetAspectMask(const TextureVulKan* pTexture)
         {
-            // As long as it involves Depth reading and writing, it's a Depth resource.
-            if ((stateBefore & (RHIResourceState::DepthWrite | RHIResourceState::DepthRead)) != RHIResourceState::Common ||
-                (stateAfter & (RHIResourceState::DepthWrite | RHIResourceState::DepthRead)) != RHIResourceState::Common)
-                return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT; // If templates are supported
-
-            return VK_IMAGE_ASPECT_COLOR_BIT;
+            // Supported formats for textures in practice: only depth formats have no template faces,
+            // requesting STENCIL_BIT in this format is a validation error,
+            // it only occurs when a depth texture exists.
+            if (pTexture != nullptr)
+            {
+                const RHITextureFormat format = pTexture->GetDesc().Format;
+                if (IsDepthFormat(format))
+                {
+                    return IsStencilFormat(format)
+                        ? (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)
+                        : VK_IMAGE_ASPECT_DEPTH_BIT;
+                }
+                return VK_IMAGE_ASPECT_COLOR_BIT;
+            }
+            ThrowErrorMessage("GetAspectMask called with null texture");
+            return VK_IMAGE_ASPECT_COLOR_BIT; // backstop
         }
     }
 
@@ -139,7 +149,12 @@ namespace RHI
                 {
                     // Get the Vulkan texture or buffer and determine if it's the first use of a swap chain image
                     TextureVulKan* pTexture = SafeCast<TextureVulKan>(trans.pResource);
-                    bool isFirstUseOfSwapChainImage = pTexture->IsFirstUseOfSwapChainImage();
+                    ThrowIf(pTexture == nullptr, "Barrier resource is not a Vulkan texture");
+
+                    // Vulkan creates every image in VK_IMAGE_LAYOUT_UNDEFINED, so the first
+                    // transition has to start there whatever state the caller declared. A
+                    // swap-chain image is just the same case under a different name.
+                    const bool isFirstUse = pTexture->IsFirstUseOfSwapChainImage() || !pTexture->IsLayoutInitialized();
 
                     VkImageMemoryBarrier imageBarrier{};
                     imageBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -151,9 +166,9 @@ namespace RHI
                     imageBarrier.srcAccessMask = srcAccess;
                     imageBarrier.dstAccessMask = dstAccess;
 
-                    imageBarrier.subresourceRange.aspectMask = GetAspectMask(trans.StateBefore, trans.StateAfter);
+                    imageBarrier.subresourceRange.aspectMask = GetAspectMask(pTexture);
                     
-                    if (isFirstUseOfSwapChainImage)
+                    if (isFirstUse)
                     {
                         imageBarrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
                         imageBarrier.srcAccessMask = 0;
@@ -162,6 +177,9 @@ namespace RHI
                         // After the first use, mark it as no longer the first use
                         pTexture->SetFirstUseOfSwapChainImage(false);
                     }
+
+                    // From here on the caller-declared states are taken at face value.
+                    pTexture->MarkLayoutInitialized();
 
                     if (trans.Subresource == UINT32_MAX) // -1 means all
                     {

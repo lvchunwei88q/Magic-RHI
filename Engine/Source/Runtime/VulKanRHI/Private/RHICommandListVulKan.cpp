@@ -211,11 +211,18 @@ namespace RHI
         VkSubmitInfo submitInfo{};
         submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 
+        // A graphics queue is also usable without a swap chain: off-screen work and every test that
+        // only records barriers get here with no image-available semaphore and no back buffers to
+        // signal. Submitting a null semaphore is not an error the driver reports - it hangs.
+        const bool hasSwapChain = m_Requirements.SwapChain != VK_NULL_HANDLE
+                               && m_Requirements.Semaphore != VK_NULL_HANDLE
+                               && m_Requirements.imageIndex < m_RenderFinishedSemaphores.size();
+
         // Set wait semaphore
         VkSemaphore vkImageAvailableSemaphore = (m_Requirements.Semaphore);
         VkSemaphore waitSemaphores[] = { vkImageAvailableSemaphore };
         VkPipelineStageFlags waitStages[] = { VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT };
-        submitInfo.waitSemaphoreCount = 1;
+        submitInfo.waitSemaphoreCount = hasSwapChain ? 1u : 0u;
         submitInfo.pWaitSemaphores = waitSemaphores;
         submitInfo.pWaitDstStageMask = waitStages;
 		// Submit command buffer
@@ -223,8 +230,8 @@ namespace RHI
         submitInfo.pCommandBuffers = commandBuffers.data();
 
 		// Set render completion semaphore
-        VkSemaphore signalSemaphores[] = { m_RenderFinishedSemaphores[m_Requirements.imageIndex] };
-        submitInfo.signalSemaphoreCount = 1;
+        VkSemaphore signalSemaphores[] = { hasSwapChain ? m_RenderFinishedSemaphores[m_Requirements.imageIndex] : VK_NULL_HANDLE };
+        submitInfo.signalSemaphoreCount = hasSwapChain ? 1u : 0u;
         submitInfo.pSignalSemaphores = signalSemaphores;
 
         // Submit submit info

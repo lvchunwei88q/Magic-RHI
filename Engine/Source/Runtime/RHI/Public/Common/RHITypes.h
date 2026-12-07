@@ -548,6 +548,27 @@ inline bool IsCompressedFormat(RHITextureFormat Format)
 }
 
 /**
+ * @brief What a texture will be used for over its whole lifetime.
+ *
+ * Stated by the caller at creation time because neither backend lets usage be added later:
+ * Vulkan fixes VK_IMAGE_USAGE_* inside VkImageCreateInfo, D3D12 fixes D3D12_RESOURCE_FLAG_*
+ * inside the resource description. Deriving it from InitialState would be a guess, and a wrong
+ * guess fails at draw time on one backend only - which is exactly what this layer exists to
+ * prevent.
+ */
+enum class TextureUsage : uint32_t
+{
+    None            = 0,
+    ShaderResource  = 0x1,   // Read by a shader (sampled)
+    RenderTarget    = 0x2,   // Color attachment
+    DepthStencil    = 0x4,   // Depth and/or stencil attachment
+    UnorderedAccess = 0x8,   // Read-write inside a shader
+    CopySource      = 0x10,  // Source of a transfer
+    CopyDest        = 0x20,  // Destination of a transfer
+};
+ENUM_CLASS_FLAGS(TextureUsage);
+
+/**
  * @brief
  */
 enum class RHIResourceState : uint64_t

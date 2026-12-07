@@ -56,6 +56,9 @@ namespace RHI
         [[nodiscard]] std::shared_ptr<RHIBuffer> CreateBuffer(BufferDesc& desc) override;
         void DeleteBuffer(std::shared_ptr<RHI::RHIBuffer>& buffer) override;
 
+        [[nodiscard]] std::shared_ptr<RHITexture> CreateTexture(const TextureDesc& desc) override;
+        void DeleteTexture(std::shared_ptr<RHI::RHITexture>& texture) override;
+
         RHIDescriptorHandle CreateStandardHeapDescriptorView(RHIBuffer* Buffer,DescriptorRangeType Type) override;
         RHIDescriptorHandle CreateStandardHeapDescriptorView(RHITexture* Texture,DescriptorRangeType Type) override;
         RHIDescriptorHandle CreateSamplerHeapDescriptorView(const SamplerStateDesc& desc) override;

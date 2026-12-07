@@ -75,8 +75,9 @@ namespace RHI
             bool FirstUseOfSwapChainImage = false;
         };
 
-        TextureVulKan(VkImage image, VkDeviceMemory memory, const TextureDesc& desc, const VkTextureClassConfig& config, const VkDevice* device)
+        TextureVulKan(VkImage image, VkDeviceMemory memory, VkFormat format, const TextureDesc& desc, const VkTextureClassConfig& config, const VkDevice* device)
             : RHITexture(desc)
+            , m_Format(format)
             , m_Image(image)
             , m_Memory(memory)
             , m_Config(config)
@@ -87,19 +88,37 @@ namespace RHI
 
         VkImage GetImage() const { return m_Image; }
         VkDeviceMemory GetMemory() const { return m_Memory; }
+        /**
+         * @brief The native format. Named differently from RHITexture::GetFormat(), which returns
+         * the public RHITextureFormat and cannot be overloaded on return type alone.
+         */
+        VkFormat GetVkFormat() const { return m_Format; }
 
         // Indicates whether this texture is the first use of a swap chain image.
         void SetFirstUseOfSwapChainImage(bool isFirstUse) { m_Config.FirstUseOfSwapChainImage = isFirstUse; }
         bool IsFirstUseOfSwapChainImage() const { return m_Config.FirstUseOfSwapChainImage; }
 
+        /**
+         * @brief Whether the image has left VK_IMAGE_LAYOUT_UNDEFINED yet.
+         *
+         * Vulkan always creates images in UNDEFINED, whatever state the caller asked for. The
+         * first transition therefore has to start from UNDEFINED; after that the caller-declared
+         * states are taken at face value. A texture that is never transitioned keeps reporting
+         * false, so a missing barrier shows up as a validation error instead of a silent no-op.
+         */
+        bool IsLayoutInitialized() const { return m_LayoutInitialized; }
+        void MarkLayoutInitialized() { m_LayoutInitialized = true; }
+
     private:
         VkDevice GetDevice() const { return *m_Device; }
     private:
         VkDescriptorType m_DescriptorType = VK_DESCRIPTOR_TYPE_MAX_ENUM;
+        VkFormat m_Format = VK_FORMAT_UNDEFINED;
         VkImage m_Image;
         VkDeviceMemory m_Memory;
         const VkDevice* m_Device;
         VkTextureClassConfig m_Config;
+        bool m_LayoutInitialized = false;
     };
 
     // ==================================================== View

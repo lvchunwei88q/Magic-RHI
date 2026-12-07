@@ -2,6 +2,7 @@
 #include <cstring>
 #include "RHICommandListVulKan.h"
 #include "RHIVulKan.h"
+#include "RHIFormatVulkan.h"
 
 namespace RHI
 {
@@ -40,6 +41,42 @@ namespace RHI
                 usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
 
             return usage;
+        }
+
+        // Convert TextureUsage to Vulkan image usage flags
+        VkImageUsageFlags ToVulkanImageUsageFlags(TextureUsage usage)
+        {
+            VkImageUsageFlags flags = 0;
+
+            if (EnumHasAnyFlags(usage, TextureUsage::ShaderResource))
+                flags |= VK_IMAGE_USAGE_SAMPLED_BIT;
+            if (EnumHasAnyFlags(usage, TextureUsage::RenderTarget))
+                flags |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+            if (EnumHasAnyFlags(usage, TextureUsage::DepthStencil))
+                flags |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+            if (EnumHasAnyFlags(usage, TextureUsage::UnorderedAccess))
+                flags |= VK_IMAGE_USAGE_STORAGE_BIT;
+            if (EnumHasAnyFlags(usage, TextureUsage::CopySource))
+                flags |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+            if (EnumHasAnyFlags(usage, TextureUsage::CopyDest))
+                flags |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+
+            return flags;
+        }
+
+        VkSampleCountFlagBits ToVkSampleCount(uint32_t sampleCount)
+        {
+            switch (sampleCount)
+            {
+            case 1:  return VK_SAMPLE_COUNT_1_BIT;
+            case 2:  return VK_SAMPLE_COUNT_2_BIT;
+            case 4:  return VK_SAMPLE_COUNT_4_BIT;
+            case 8:  return VK_SAMPLE_COUNT_8_BIT;
+            case 16: return VK_SAMPLE_COUNT_16_BIT;
+            case 32: return VK_SAMPLE_COUNT_32_BIT;
+            case 64: return VK_SAMPLE_COUNT_64_BIT;
+            default: return VK_SAMPLE_COUNT_1_BIT;
+            }
         }
 
         // Find a suitable Vulkan memory type index
@@ -239,6 +276,127 @@ namespace RHI
 
         // Release the buffer resource (BufferVulKan destructor handles vkDestroyBuffer/vkFreeMemory)
         buffer.reset();
+    }
+
+    std::shared_ptr<RHITexture> DeviceVulKan::CreateTexture(const TextureDesc& desc)
+    {
+        // Same contract as the D3D12 backend - any rule only one backend enforced would make the
+        // same description work on one platform and fail on the other.
+        ThrowIf(desc.Format == RHITextureFormat::Unknown, "TextureDesc.Format is Unknown");
+        ThrowIf(desc.Width == 0 || desc.Height == 0, "TextureDesc.Width/Height must be non-zero");
+        ThrowIf(desc.Usage == TextureUsage::None,
+            "TextureDesc.Usage is empty; a texture no one can use is a description bug");
+
+        const bool isDepthFormat    = IsDepthFormat(desc.Format);
+        const bool wantsColorTarget = EnumHasAnyFlags(desc.Usage, TextureUsage::RenderTarget);
+        const bool wantsDepthTarget = EnumHasAnyFlags(desc.Usage, TextureUsage::DepthStencil);
+
+        ThrowIf(wantsColorTarget && wantsDepthTarget,
+            "TextureDesc.Usage cannot request both RenderTarget and DepthStencil; the same resource cannot be both");
+        ThrowIf(isDepthFormat && wantsColorTarget,
+            "TextureDesc.Usage requests RenderTarget on a depth-stencil format");
+        ThrowIf(!isDepthFormat && wantsDepthTarget,
+            "TextureDesc.Usage requests DepthStencil on a color format");
+        ThrowIf(isDepthFormat && EnumHasAnyFlags(desc.Usage, TextureUsage::UnorderedAccess),
+            "TextureDesc.Usage requests UnorderedAccess on a depth-stencil format");
+        ThrowIf(IsCompressedFormat(desc.Format) && (wantsColorTarget || wantsDepthTarget),
+            "TextureDesc.Usage requests an attachment on a block-compressed format");
+
+        const uint32_t depth       = desc.Depth == 0 ? 1 : desc.Depth;
+        const uint32_t mipLevels   = desc.MipLevels == 0 ? 1 : desc.MipLevels;
+        const uint32_t arrayLayers = desc.ArrayLayers == 0 ? 1 : desc.ArrayLayers;
+        const uint32_t sampleCount = desc.SampleCount == 0 ? 1 : desc.SampleCount;
+
+        ThrowIf(mipLevels > GetMaxTextureMipLevels(desc.Width, desc.Height),
+            "TextureDesc.MipLevels exceeds what TextureDesc.Width/Height can hold");
+
+        if (depth > 1)
+        {
+            ThrowIf(arrayLayers > 1, "TextureDesc.ArrayLayers must be 1 for a 3D texture");
+            ThrowIf(wantsColorTarget || wantsDepthTarget,
+                "TextureDesc.Usage requests an attachment on a 3D texture");
+            ThrowIf(sampleCount > 1, "TextureDesc.SampleCount must be 1 for a 3D texture");
+        }
+
+        if (sampleCount > 1)
+        {
+            ThrowIf(mipLevels > 1, "TextureDesc.MipLevels must be 1 for a multisampled texture");
+            ThrowIf(EnumHasAnyFlags(desc.Usage, TextureUsage::UnorderedAccess),
+                "TextureDesc.Usage requests UnorderedAccess on a multisampled texture");
+            ThrowIf(ToVkSampleCount(sampleCount) == VK_SAMPLE_COUNT_1_BIT,
+                "TextureDesc.SampleCount is not a supported Vulkan sample count (1, 2, 4, 8, 16, 32, 64)");
+        }
+
+        const VkFormat format = ToVkFormat(desc.Format);
+        ThrowIf(format == VK_FORMAT_UNDEFINED, "TextureDesc.Format has no Vulkan equivalent");
+
+        const VkImageUsageFlags usage = ToVulkanImageUsageFlags(desc.Usage);
+        ThrowIf(usage == 0, "TextureDesc.Usage maps to no Vulkan image usage bit");
+
+        VkImageCreateInfo imageInfo{};
+        imageInfo.sType             = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+        imageInfo.imageType         = depth > 1 ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
+        imageInfo.format            = format;
+        imageInfo.extent            = {desc.Width, desc.Height, depth};
+        imageInfo.mipLevels         = mipLevels;
+        imageInfo.arrayLayers       = arrayLayers;
+        imageInfo.samples           = ToVkSampleCount(sampleCount);
+        imageInfo.tiling            = VK_IMAGE_TILING_OPTIMAL;
+        imageInfo.usage             = usage;
+        imageInfo.sharingMode       = VK_SHARING_MODE_EXCLUSIVE;
+        // Vulkan cannot create an image in any other layout. The state the caller declared is
+        // honoured by the first ResourceBarrier, which starts from UNDEFINED on purpose.
+        imageInfo.initialLayout     = VK_IMAGE_LAYOUT_UNDEFINED;
+
+        VkDevice device = *GetDevice();
+        VkPhysicalDevice physicalDevice = *GetPhysicalDevice();
+
+        VkImage image = VK_NULL_HANDLE;
+        if (vkCreateImage(device, &imageInfo, nullptr, &image) != VK_SUCCESS)
+        {
+            ThrowErrorMessage("TextureVulKan: Failed to create image");
+            return nullptr;
+        }
+
+        VkMemoryRequirements memRequirements{};
+        vkGetImageMemoryRequirements(device, image, &memRequirements);
+
+        VkMemoryAllocateInfo allocInfo{};
+        allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        allocInfo.allocationSize = memRequirements.size;
+        allocInfo.memoryTypeIndex = FindMemoryType(physicalDevice, memRequirements.memoryTypeBits,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        if (vkAllocateMemory(device, &allocInfo, nullptr, &memory) != VK_SUCCESS)
+        {
+            ThrowErrorMessage("TextureVulKan: Failed to allocate image memory");
+            vkDestroyImage(device, image, nullptr);
+            return nullptr;
+        }
+
+        if (vkBindImageMemory(device, image, memory, 0) != VK_SUCCESS)
+        {
+            ThrowErrorMessage("TextureVulKan: Failed to bind image memory");
+            vkFreeMemory(device, memory, nullptr);
+            vkDestroyImage(device, image, nullptr);
+            return nullptr;
+        }
+
+        // Default config: this class owns the image and its memory, so its destructor releases both.
+        TextureVulKan::VkTextureClassConfig config;
+        return std::make_shared<TextureVulKan>(image, memory, format, desc, config, GetDevice());
+    }
+
+    void DeviceVulKan::DeleteTexture(std::shared_ptr<RHITexture>& texture)
+    {
+        if (!texture)
+            return;
+
+        // RHITexture carries no bindless handle yet, so there is no descriptor slot to release -
+        // the view-creation path that will hand one out is still a stub. The destructor destroys
+        // the VkImage before freeing its memory.
+        texture.reset();
     }
 
     // =====================================================================

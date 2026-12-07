@@ -5,6 +5,8 @@
  #include <Common/Checker.h>
 #include "RHICommandListD3D12.h"
 #include "RHID3D12.h"
+#include "RHIFormatD3D12.h"
+#include "D3D12StateConversion.h"
 
 namespace RHI
 {
@@ -94,7 +96,7 @@ namespace RHI
             }
         }
 
-        inline D3D12_RESOURCE_FLAGS ConvertBindFlagsToResourceFlags(BufferBindFlag BindFlags)
+        D3D12_RESOURCE_FLAGS ConvertBindFlagsToResourceFlags(BufferBindFlag BindFlags)
         {
             D3D12_RESOURCE_FLAGS Flags = D3D12_RESOURCE_FLAG_NONE;
             
@@ -132,6 +134,11 @@ namespace RHI
             }
             
             return Flags;
+        }
+
+        bool IsPowerOfTwo(uint32_t value)
+        {
+            return value != 0 && (value & (value - 1)) == 0;
         }
     }
 
@@ -289,5 +296,109 @@ namespace RHI
     uint64_t TextureD3D12::GetSize() const
     {
         return GetTextureSizeInBytes(GetDesc());
+    }
+
+    std::shared_ptr<RHITexture> DeviceD3D12::CreateTexture(const TextureDesc& desc)
+    {
+        // Validation only, never correction: each rule below is a description that D3D12 would
+        // reject at creation, or that would be silently mistranslated and then fail on one
+        // backend at draw time. Failing here keeps both backends on the same contract.
+        ThrowIf(desc.Format == RHITextureFormat::Unknown, "TextureDesc.Format is Unknown");
+        ThrowIf(desc.Width == 0 || desc.Height == 0, "TextureDesc.Width/Height must be non-zero");
+        ThrowIf(desc.Usage == TextureUsage::None,
+            "TextureDesc.Usage is empty; a texture no one can use is a description bug");
+
+        const bool isDepthFormat    = IsDepthFormat(desc.Format);
+        const bool wantsColorTarget = EnumHasAnyFlags(desc.Usage, TextureUsage::RenderTarget);
+        const bool wantsDepthTarget = EnumHasAnyFlags(desc.Usage, TextureUsage::DepthStencil);
+
+        ThrowIf(wantsColorTarget && wantsDepthTarget,
+            "TextureDesc.Usage cannot request both RenderTarget and DepthStencil; the same resource cannot be both");
+        ThrowIf(isDepthFormat && wantsColorTarget,
+            "TextureDesc.Usage requests RenderTarget on a depth-stencil format");
+        ThrowIf(!isDepthFormat && wantsDepthTarget,
+            "TextureDesc.Usage requests DepthStencil on a color format");
+        ThrowIf(isDepthFormat && EnumHasAnyFlags(desc.Usage, TextureUsage::UnorderedAccess),
+            "TextureDesc.Usage requests UnorderedAccess on a depth-stencil format");
+        ThrowIf(IsCompressedFormat(desc.Format) && (wantsColorTarget || wantsDepthTarget),
+            "TextureDesc.Usage requests an attachment on a block-compressed format");
+
+        const uint32_t depth       = desc.Depth == 0 ? 1 : desc.Depth;
+        const uint32_t mipLevels   = desc.MipLevels == 0 ? 1 : desc.MipLevels;
+        const uint32_t arrayLayers = desc.ArrayLayers == 0 ? 1 : desc.ArrayLayers;
+        const uint32_t sampleCount = desc.SampleCount == 0 ? 1 : desc.SampleCount;
+
+        ThrowIf(mipLevels > GetMaxTextureMipLevels(desc.Width, desc.Height),
+            "TextureDesc.MipLevels exceeds what TextureDesc.Width/Height can hold");
+        ThrowIf(!IsPowerOfTwo(sampleCount),
+            "TextureDesc.SampleCount must be a power of two (1, 2, 4, 8, ...)");
+
+        // 3D textures have no array layers and cannot be attached: a render target needs a
+        // slice index that the public description has no place for.
+        if (depth > 1)
+        {
+            ThrowIf(arrayLayers > 1, "TextureDesc.ArrayLayers must be 1 for a 3D texture");
+            ThrowIf(wantsColorTarget || wantsDepthTarget,
+                "TextureDesc.Usage requests an attachment on a 3D texture");
+            ThrowIf(sampleCount > 1, "TextureDesc.SampleCount must be 1 for a 3D texture");
+        }
+
+        if (sampleCount > 1)
+        {
+            ThrowIf(mipLevels > 1, "TextureDesc.MipLevels must be 1 for a multisampled texture");
+            ThrowIf(EnumHasAnyFlags(desc.Usage, TextureUsage::UnorderedAccess),
+                "TextureDesc.Usage requests UnorderedAccess on a multisampled texture");
+        }
+
+        // D3D12 refuses to create a resource whose initial state its flags do not cover.
+        const D3D12_RESOURCE_STATES initialState = ConvertToD3D12State(desc.InitialState);
+        ThrowIf(initialState == D3D12_RESOURCE_STATE_RENDER_TARGET && !wantsColorTarget,
+            "TextureDesc.InitialState is RenderTarget but TextureDesc.Usage has no RenderTarget");
+        ThrowIf((initialState == D3D12_RESOURCE_STATE_DEPTH_WRITE || initialState == D3D12_RESOURCE_STATE_DEPTH_READ)
+                && !wantsDepthTarget,
+            "TextureDesc.InitialState is a depth-stencil state but TextureDesc.Usage has no DepthStencil");
+
+        D3D12_RESOURCE_FLAGS resourceFlags = D3D12_RESOURCE_FLAG_NONE;
+        if (wantsColorTarget)
+            resourceFlags |= D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+        if (wantsDepthTarget)
+            resourceFlags |= D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+        if (EnumHasAnyFlags(desc.Usage, TextureUsage::UnorderedAccess))
+            resourceFlags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+
+        D3D12_RESOURCE_DESC resourceDesc{};
+        if (depth > 1)
+        {
+            resourceDesc = CD3DX12_RESOURCE_DESC::Tex3D(ToDXGIFormat(desc.Format), desc.Width, desc.Height,
+                static_cast<UINT16>(depth), static_cast<UINT16>(mipLevels), resourceFlags);
+        }
+        else
+        {
+            resourceDesc = CD3DX12_RESOURCE_DESC::Tex2D(ToDXGIFormat(desc.Format), desc.Width, desc.Height,
+                static_cast<UINT16>(arrayLayers), static_cast<UINT16>(mipLevels), sampleCount, 0, resourceFlags);
+        }
+
+        const D3D12_HEAP_PROPERTIES heapProperties = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
+
+        ComPtr<ID3D12Resource> pResource;
+        ThrowIfFailed(m_pDevice->CreateCommittedResource(
+            &heapProperties,
+            D3D12_HEAP_FLAG_NONE,
+            &resourceDesc,
+            initialState,
+            nullptr,
+            IID_PPV_ARGS(&pResource)));
+
+        return std::make_shared<TextureD3D12>(pResource.Get(), desc);
+    }
+
+    void DeviceD3D12::DeleteTexture(std::shared_ptr<RHITexture>& texture)
+    {
+        if (!texture)
+            return;
+
+        // RHITexture carries no bindless handle yet, so there is no descriptor slot to release -
+        // the view-creation path that will hand one out is still a stub.
+        texture.reset();
     }
 }
