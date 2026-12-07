@@ -389,7 +389,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 **仍缺的一半**：
 - VK `Present`（`RHICommandListVulKan.cpp:270-273`）对 `VK_ERROR_OUT_OF_DATE_KHR` / `VK_SUBOPTIMAL_KHR` 只 `WarningCapture`，不重建；
 - D3D12 `Present`（`RHICommandListD3D12.cpp:262-273`）只识别 `DEVICE_REMOVED/RESET`，对 `DXGI_ERROR_OUT_OF_DATE` / `DXGI_STATUS_OCCLUDED` 等无处理。
-- 另外 VK `Resize` 重建出的新 backbuffer 在 `VkCreateSwapChain:327` 把 `FirstUseOfSwapChainImage` 复位为 `true`，这一点与 barrier 配合是对的。
+- ~~另外 VK `Resize` 重建出的新 backbuffer 在 `VkCreateSwapChain:327` 把 `FirstUseOfSwapChainImage` 复位为 `true`，这一点与 barrier 配合是对的。~~ **2026-12-07 更新**：该标志已随「创建/acquire 时即完成 layout 转换」一起删除，`Resize` 现在只负责重建 transition 用的命令池与命令缓冲（`VkDestroyImageTransitionObjects` → `VkCreateImageTransitionObjects`），不再有需要复位的首帧状态。
 
 **建议修法**：在 `Present` 的返回结果里识别过期/遮挡，走与 `Resize` 相同的重建路径；等 GPU 空闲 → 销毁 RTV 包装（不销毁 swapchain 拥有的 image）→ 建新链 → 重新取 images + 建 view。
 
@@ -643,13 +643,14 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 ### D.2 契约（行为变化，需注意）
 
 - **`Usage` 与 `InitialState` 由调用方显式给**，后端不猜。`Usage` 为空、`RenderTarget` 与 `DepthStencil` 并存、格式与用途不符（深度格式当 RT / 颜色格式当 DS / 深度格式要 UAV / 压缩格式做附件）、`MipLevels` 超上限、`SampleCount` 非 2 的幂、3D 或 MSAA 纹理做附件、`InitialState` 与 `Usage` 不一致——全部抛异常并点名字段，不做静默修正。
-- **Vulkan 的首次 Barrier 从 `UNDEFINED` 起步**：`vkCreateImage` 只能给 `UNDEFINED`，所以第一次 `ResourceBarrier` 忽略调用方声明的 before（`srcAccess = 0`、`srcStage = TOP_OF_PIPE`），之后严格按调用方声明的状态走。D3D12 则把 `InitialState` 直接作为 `CreateCommittedResource` 的初始状态，两端对同一份描述的语义一致。
+- **初始 layout 在创建时就转换好，`ResourceBarrier` 没有首帧特判**：`vkCreateImage` 只能给 `UNDEFINED`，所以 `CreateTexture` 在 bound memory 之后立刻录一次 `UNDEFINED → InitialState` 的 barrier 并提交（D3D12 则把 `InitialState` 直接交给 `CreateCommittedResource`，两端对同一份描述的语义一致）。因此 `TextureVulKan` 的 `IsLayoutInitialized` / `FirstUseOfSwapChainImage` 与 barrier 里的 `isFirstUse` 分支全部删除——调用方声明的 before 就是真相。
+- **交换链后缓冲改在 acquire 之后转换**：展示图像只在 acquire..present 之间可用，创建时转换会被校验层直接拒绝（实测报 `VUID-VkSwapchainKHR` 相关错误并卡死）。现在 `AcquireNextImage` 成功后单独提交一次 `UNDEFINED → PRESENT_SRC_KHR`，并引入 `m_ImageLayoutReadySemaphore`：转换提交等 acquire 信号量、帧提交等转换信号量，避免同一个二进制信号量被等两次。
 - **`DeleteTexture` 只释放资源**：`RHITexture` 还没有 bindless 句柄字段，没有描述符槽需要归还；等纹理 SRV 真正落地后再按 buffer 的做法补。
 
 ### D.3 新发现
 
 - **N17 Vulkan 图形队列在无交换链时提交空信号量会挂死**（本轮已修）：`GraphicsCommandQueueVulKan::ExecuteCommandLists` 原先无条件 `waitSemaphoreCount = 1`（image-available）与 `signalSemaphoreCount = 1`（`m_RenderFinishedSemaphores[imageIndex]`）。没有交换链时前者是 `VK_NULL_HANDLE`、后者是空 vector 越界，`vkQueueSubmit` 不返回错误而是永久挂起——任何「不开窗、只录 barrier」的测试或离屏工作都会卡死。现在按 `SwapChain` / `Semaphore` / `imageIndex < size` 三者判定，无交换链时两个计数都为 0。
-- **P1-18 修复一半**：barrier 的 aspect 已按 `TextureVulKan` 的真实格式判断；`VkImageView` 创建（N16）必须复用同一套判断，否则 aspect 会在视图上再错一次。
+- **P1-18 修复一半**：aspect 判断已抽成 `Internal/VulkanStateConversion.h` 的 `GetImageAspectMask(RHITextureFormat)`，barrier 与创建/acquire 转换共用；剩下的 `VkImageView` 创建（N16）必须复用同一个函数，否则 aspect 会在视图上再错一次。
 
 ### D.4 验证
 

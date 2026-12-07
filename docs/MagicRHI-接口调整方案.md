@@ -628,8 +628,9 @@ N15 的最小闭环：`Device` 有了纹理创建入口，但**只创建资源�
 | 公共命令 | `Device::CreateTexture(const TextureDesc&) -> std::shared_ptr<RHITexture>`、`Device::DeleteTexture(std::shared_ptr<RHITexture>&)` |
 | D3D12 | `CreateCommittedResource`（`D3D12_HEAP_TYPE_DEFAULT`），`InitialState` 直接作为创建设置；状态转换函数提到 `Internal/D3D12StateConversion.h`，与 `ResourceBarrier` 共用一份 |
 | Vulkan | `vkCreateImage`（`initialLayout = UNDEFINED`）+ `vkGetImageMemoryRequirements` + `vkBindImageMemory`（`DEVICE_LOCAL`）；`TextureVulKan` 补 `VkFormat` 与「layout 是否已初始化」标志 |
-| 首次 Barrier | 方案 A：创建时固定 `UNDEFINED`，第一次 `ResourceBarrier` 不看调用方声明的 before，一律按 `UNDEFINED` 起步（`srcAccess = 0`、`srcStage = TOP_OF_PIPE`），之后按调用方声明的状态走。Vulkan 只有 `UNDEFINED` 能表达「内容未定义」，而 D3D12 允许在 `CreateCommittedResource` 里直接给 `RENDER_TARGET` / `DEPTH_WRITE` |
-| aspect | `GetAspectMask` 改为按 `TextureVulKan` 的真实格式判断（P1-18 的前半）：`D16/D32` 只取 `DEPTH_BIT`，`D24S8/D32S8` 才带 `STENCIL_BIT` |
+| 初始 layout | **创建即转换**：`CreateTexture` 在 `vkBindImageMemory` 之后立刻录一次 `UNDEFINED → 声明状态` 的 barrier 并提交，调用方拿到手就是可用状态。代价是每次创建多一次 submit，换来 `ResourceBarrier` 里不再有「首帧特判」这种调用方看不见的规则。D3D12 本来就能在 `CreateCommittedResource` 里直接给 `RENDER_TARGET` / `DEPTH_WRITE`，两端语义一致 |
+| 交换链后缓冲 | 展示图像只能在 acquire 与 present 之间被触碰，**创建时转换是非法的**（校验层会直接报错），因此改在 `AcquireNextImage` 成功后立刻录 `UNDEFINED → PRESENT_SRC_KHR` 并单独提交。这需要一对额外的二进制信号量：转换提交等 acquire 信号量、帧提交等转换信号量（同一信号量不能被等两次） |
+| aspect | 抽成 `Internal/VulkanStateConversion.h` 的 `GetImageAspectMask(RHITextureFormat)`（P1-18 的前半）：`D16/D32` 只取 `DEPTH_BIT`，`D24S8/D32S8` 才带 `STENCIL_BIT`；同一头文件里的 `ConvertToVkImageLayout/AccessFlags/PipelineStageFlags` 由 `ResourceBarrier` 与创建路径共用 |
 
 校验统一放在公共契约里，两端各实现一遍同一套规则，**全部抛异常并点名字段，不做静默修正**：`Usage` 为空；`RenderTarget` 与 `DepthStencil` 同时出现；深度格式当 RT、颜色格式当 DS（格式与用途不符）；深度格式要求 UAV；压缩格式做附件；`MipLevels` 超过 `GetMaxTextureMipLevels`；`SampleCount` 不是 2 的幂；3D 纹理做附件；MSAA 纹理做附件；`InitialState` 与 `Usage` 不一致。
 
