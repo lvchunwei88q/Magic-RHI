@@ -53,6 +53,14 @@ namespace RHI
             ThrowIf(renderTarget == nullptr, "Render target view is not a Vulkan render target view");
             ThrowIf(renderTarget->GetImageView() == VK_NULL_HANDLE, "Render target image view is null");
 
+            // A back buffer's contents are undefined once acquired - the transition there starts from
+            // UNDEFINED on purpose - so Load cannot mean "keep what the previous frame left". D3D12
+            // would keep them, which is exactly the divergence this rejects.
+            ThrowIf(attachmentDesc.LoadOp == RHILoadOp::Load && renderTarget->IsSwapChainBackBuffer(),
+                "RHIRenderingDesc.ColorAttachments[" + std::to_string(i) + "].LoadOp is Load on a swap chain "
+                "back buffer: its contents are undefined after acquire, so the previous frame cannot be "
+                "preserved; use RHILoadOp::Clear or RHILoadOp::DontCare");
+
             if (i == 0)
             {
                 renderWidth = renderTarget->GetWidth();

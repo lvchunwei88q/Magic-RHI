@@ -126,7 +126,8 @@ namespace RHI
             // presented, so both usages have to be declared even though this desc is metadata only.
             back_desc.Usage         = TextureUsage::RenderTarget | TextureUsage::CopySource;
             back_desc.InitialState  = RHIResourceState::RenderTarget;
-            std::unique_ptr<RenderTargetViewD3D12> pDerived = std::make_unique<RenderTargetViewD3D12>(rtvHandle, m_desc.Width, m_desc.Height);
+            std::unique_ptr<RenderTargetViewD3D12> pDerived = std::make_unique<RenderTargetViewD3D12>(rtvHandle, m_desc.Width, m_desc.Height,
+                true); // swap chain back buffer: see RHIRenderTargetView::IsSwapChainBackBuffer
             std::unique_ptr<RHITexture> pBackBuffer             = std::make_unique<TextureD3D12>(pResource.Get(),back_desc);
             // Set descriptor handle offset
             rtvHandle.Offset(1, rtvDescriptorSize);

@@ -42,6 +42,13 @@ namespace RHI
             auto* renderTarget = SafeCast<RenderTargetViewD3D12>(desc.ColorAttachments[i].pView);
             ThrowIf(renderTarget == nullptr, "Render target view is not a D3D12 render target view");
 
+            // Same rule as the Vulkan backend: a back buffer's contents are undefined after acquire,
+            // so Load would carry the previous frame on D3D12 and lose it on Vulkan.
+            ThrowIf(desc.ColorAttachments[i].LoadOp == RHILoadOp::Load && renderTarget->IsSwapChainBackBuffer(),
+                "RHIRenderingDesc.ColorAttachments[" + std::to_string(i) + "].LoadOp is Load on a swap chain "
+                "back buffer: its contents are undefined after acquire, so the previous frame cannot be "
+                "preserved; use RHILoadOp::Clear or RHILoadOp::DontCare");
+
             const uint32_t width = renderTarget->GetWidth();
             const uint32_t height = renderTarget->GetHeight();
             ThrowIf(width == 0 || height == 0, "Render target view reports an empty extent");

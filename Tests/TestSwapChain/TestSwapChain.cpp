@@ -122,6 +122,35 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType,const std::wstring& windowTi
 
                     RHI::RHIRenderTargetView* pRTV = swapChain->GetRenderTargetView(ImageIndex);
 
+                    // Negative case, once: a back buffer's contents are undefined after acquire, so
+                    // LoadOp::Load must be rejected instead of quietly differing between backends.
+                    static bool bCheckedBackBufferLoad = false;
+                    if (!bCheckedBackBufferLoad)
+                    {
+                        bCheckedBackBufferLoad = true;
+
+                        RHI::RHIRenderingDesc badDesc = {};
+                        badDesc.NumColorAttachments = 1;
+                        badDesc.ColorAttachments[0].pView = pRTV;
+                        badDesc.ColorAttachments[0].LoadOp = RHI::RHILoadOp::Load;
+
+                        bool bThrew = false;
+                        std::string thrownMessage;
+                        try
+                        {
+                            cmdLists[ImageIndex]->BeginRendering(badDesc);
+                        }
+                        catch (const std::exception& e)
+                        {
+                            bThrew = true;
+                            thrownMessage = e.what();
+                        }
+
+                        ASSERT_TRUE(bThrew);
+                        ASSERT_TRUE(thrownMessage.find("swap chain back buffer") != std::string::npos);
+                        std::cout << "Back buffer LoadOp::Load rejected: " << thrownMessage << std::endl;
+                    }
+
                     // Explicit rendering scope; the grey clear rides on LoadOp::Clear.
                     RHI::RHIRenderingDesc renderingDesc = {};
                     renderingDesc.NumColorAttachments = 1;

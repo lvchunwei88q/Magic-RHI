@@ -115,8 +115,9 @@ namespace RHI
     class RenderTargetViewD3D12 : public RHIRenderTargetView
     {
     public:
-        RenderTargetViewD3D12(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, uint32_t width, uint32_t height)
-            : RHIRenderTargetView(width, height)
+        RenderTargetViewD3D12(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, uint32_t width, uint32_t height,
+            bool bSwapChainBackBuffer = false)
+            : RHIRenderTargetView(width, height, bSwapChainBackBuffer)
             , m_CPUHandle(cpuHandle) {}
         ~RenderTargetViewD3D12() override = default;
 

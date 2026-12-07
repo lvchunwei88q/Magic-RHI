@@ -191,8 +191,9 @@ namespace RHI
     class RenderTargetViewVulKan : public RHIRenderTargetView
     {
     public:
-        RenderTargetViewVulKan(VkImageView imageView, uint32_t width, uint32_t height, const VkDevice* device)
-            : RHIRenderTargetView(width, height)
+        RenderTargetViewVulKan(VkImageView imageView, uint32_t width, uint32_t height, const VkDevice* device,
+            bool bSwapChainBackBuffer = false)
+            : RHIRenderTargetView(width, height, bSwapChainBackBuffer)
             , m_ImageView(imageView)
             , m_Device(device) {}
         ~RenderTargetViewVulKan() override;

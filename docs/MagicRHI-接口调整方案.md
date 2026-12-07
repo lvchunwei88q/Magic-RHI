@@ -152,6 +152,7 @@ virtual void EndRendering() = 0;
 5. `ClearRenderTargetView / ClearDepthStencilView` 若保留，统一约定为仅在 Rendering 内有效（**当前状态**：Vulkan 的 `ClearRenderTargetView` 仍以 `vkCmdClearAttachments` 实现、要求 scope 内；D3D12 不限，后续需要统一）；
 6. `EndRendering` 后清理当前附件、RenderArea 和相关临时缓存（**已落地**：`EndRendering` 内 clear，原 P2-6 闭环）；
 7. PSO 的附件格式必须与当前 Rendering 的附件格式匹配（**未强制**：格式未进入 `RHIRenderingDesc`，暂时无法比对）。
+8. 后缓冲当颜色附件时 `LoadOp` 只能是 `Clear` / `DontCare`（**已强制**，2026-12-07）：交换链后缓冲在 acquire 后内容未定义（Vulkan 侧转型就是从 `UNDEFINED` 起步、主动丢弃），所以 `Load` 无法表达「接着上一帧」。这条不写死会两端发散——D3D12 的 `PRESENT → RENDER_TARGET` 会保留内容，Vulkan 不会。实现方式：`RHIRenderTargetView` 增加 `IsSwapChainBackBuffer()`（由交换链建视图时置位），两端 `BeginRendering` 见到 `LoadOp::Load + 后缓冲` 直接抛异常并点名附件下标。`TestSwapChain` 里有一条负向用例守着它。
 
 ### 2.4 两端映射
 

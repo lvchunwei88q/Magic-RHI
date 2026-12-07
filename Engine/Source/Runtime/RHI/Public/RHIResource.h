@@ -582,9 +582,11 @@ namespace RHI
          *
          * @param InWidth  Width of the viewed subresource, in pixels
          * @param InHeight Height of the viewed subresource, in pixels
+         * @param bInSwapChainBackBuffer True when the view wraps a swap chain back buffer
          */
-        RHIRenderTargetView(uint32_t InWidth, uint32_t InHeight)
-            : RHIResource(RRT_RenderTargetView), m_Width(InWidth), m_Height(InHeight) {}
+        RHIRenderTargetView(uint32_t InWidth, uint32_t InHeight, bool bInSwapChainBackBuffer = false)
+            : RHIResource(RRT_RenderTargetView), m_Width(InWidth), m_Height(InHeight)
+            , m_bSwapChainBackBuffer(bInSwapChainBackBuffer) {}
         /**
          * @brief
          */
@@ -600,10 +602,20 @@ namespace RHI
          * @return Height of the viewed subresource, in pixels
          */
         uint32_t GetHeight() const { return m_Height; }
+        /**
+         * @brief Whether this view addresses a swap chain back buffer.
+         *
+         * A back buffer's contents are undefined after acquire, so a load operation of Load cannot
+         * mean "keep what the previous frame left there". BeginRendering uses this to reject that
+         * combination instead of letting the two backends diverge: D3D12 would keep the contents,
+         * Vulkan would not.
+         */
+        bool IsSwapChainBackBuffer() const { return m_bSwapChainBackBuffer; }
 
     private:
         uint32_t m_Width;
         uint32_t m_Height;
+        bool m_bSwapChainBackBuffer;
     };
 
     class RHI_API RHIDepthStencilView : public RHIResource
