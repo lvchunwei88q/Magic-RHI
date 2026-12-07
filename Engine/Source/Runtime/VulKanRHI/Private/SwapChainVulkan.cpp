@@ -99,7 +99,13 @@ namespace RHI
             return false;
         }
 
-        if (!VkCreateImageTransitionObjects())
+        if (!VkCreateTransitionCommandPool())
+        {
+            ThrowErrorMessage("Failed to create image transition command pool");
+            return false;
+        }
+
+        if (!VkEnsureTransitionCommandBuffers(static_cast<uint32_t>(m_pBackBuffers.size())))
         {
             ThrowErrorMessage("Failed to create image transition objects");
             return false;
@@ -114,7 +120,7 @@ namespace RHI
         m_Initialization = InitialState::Shutdown;
 
         // Destroy the command pool and buffers before destroying the swap chain
-        VkDestroyImageTransitionObjects();
+        VkDestroyTransitionCommandBuffers();
 
         if (m_ImageLayoutReadySemaphore != VK_NULL_HANDLE)
         {
@@ -192,9 +198,6 @@ namespace RHI
         // Wait for all commands to finish
         vkDeviceWaitIdle(GetDevice());
 
-        // The command buffers are tied to the old image count and are being re-recorded per image.
-        VkDestroyImageTransitionObjects();
-
         m_desc.Width = width;
         m_desc.Height = height;
 
@@ -221,7 +224,7 @@ namespace RHI
             return;
         }
 
-        if (!VkCreateImageTransitionObjects())
+        if (!VkEnsureTransitionCommandBuffers(static_cast<uint32_t>(m_pBackBuffers.size())))
         {
             ThrowErrorMessage("Failed to create image transition objects");
             return;
@@ -444,26 +447,27 @@ namespace RHI
             return false;
         }
 
+        // Signaled by the layout transition submit and waited by the frame submit. Nothing about it
+        // depends on the swap chain's images, so it lives exactly as long as the swap chain does.
+        result = vkCreateSemaphore(GetDevice(), &semaphoreInfo, nullptr, &m_ImageLayoutReadySemaphore);
+        if (result != VK_SUCCESS)
+        {
+            ThrowErrorMessage("Failed to create image layout ready semaphore");
+            return false;
+        }
+
         return true;
     }
 
-    bool SwapChainVulKan::VkCreateImageTransitionObjects()
+    bool SwapChainVulKan::VkCreateTransitionCommandPool()
     {
-        // Survives Resize: only the command buffers are tied to the swap chain's image count.
-        if (m_ImageLayoutReadySemaphore == VK_NULL_HANDLE)
-        {
-            VkSemaphoreCreateInfo semaphoreInfo{};
-            semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-            if (vkCreateSemaphore(GetDevice(), &semaphoreInfo, nullptr, &m_ImageLayoutReadySemaphore) != VK_SUCCESS)
-            {
-                ThrowErrorMessage("Failed to create image layout ready semaphore");
-                return false;
-            }
-        }
+        ThrowIf(m_TransitionCommandPool != VK_NULL_HANDLE,
+            "VkCreateTransitionCommandPool is called twice; the pool is created once per swap chain");
 
         VkCommandPoolCreateInfo poolInfo{};
         poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
         poolInfo.queueFamilyIndex = m_pRHI->GetGraphicsQueueFamilyIndex();
+        // Per buffer reset: every acquire re-records the transition into the same command buffer.
         poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
         if (vkCreateCommandPool(GetDevice(), &poolInfo, nullptr, &m_TransitionCommandPool) != VK_SUCCESS)
         {
@@ -471,17 +475,36 @@ namespace RHI
             return false;
         }
 
-        m_TransitionCommandBuffers.resize(m_pBackBuffers.size());
-        if (m_TransitionCommandBuffers.empty())
+        return true;
+    }
+
+    bool SwapChainVulKan::VkEnsureTransitionCommandBuffers(uint32_t count)
+    {
+        if (count == 0)
             return true;
+
+        // Asserted, not created here: the pool is a swap chain lifetime object, and letting this
+        // function create it on demand is what made the resize path look like it rebuilt things.
+        ThrowIf(m_TransitionCommandPool == VK_NULL_HANDLE,
+            "VkEnsureTransitionCommandBuffers requires the transition command pool to exist");
+
+        if (m_TransitionCommandBuffers.size() >= count)
+            return true;
+
+        // Grown, never shrunk: truncating the vector would leave command buffers owned by the pool
+        // but untracked, and a few idle surplus buffers cost nothing.
+        const size_t previousCount = m_TransitionCommandBuffers.size();
+        m_TransitionCommandBuffers.resize(count);
 
         VkCommandBufferAllocateInfo allocInfo{};
         allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
         allocInfo.commandPool = m_TransitionCommandPool;
         allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        allocInfo.commandBufferCount = static_cast<uint32_t>(m_TransitionCommandBuffers.size());
-        if (vkAllocateCommandBuffers(GetDevice(), &allocInfo, m_TransitionCommandBuffers.data()) != VK_SUCCESS)
+        allocInfo.commandBufferCount = static_cast<uint32_t>(count - previousCount);
+        if (vkAllocateCommandBuffers(GetDevice(), &allocInfo,
+                m_TransitionCommandBuffers.data() + previousCount) != VK_SUCCESS)
         {
+            m_TransitionCommandBuffers.resize(previousCount);
             ThrowErrorMessage("Failed to allocate image transition command buffers");
             return false;
         }
@@ -489,7 +512,7 @@ namespace RHI
         return true;
     }
 
-    void SwapChainVulKan::VkDestroyImageTransitionObjects()
+    void SwapChainVulKan::VkDestroyTransitionCommandBuffers()
     {
         if (m_TransitionCommandPool != VK_NULL_HANDLE)
         {

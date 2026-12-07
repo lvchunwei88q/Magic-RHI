@@ -389,7 +389,7 @@ vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetB
 **仍缺的一半**：
 - VK `Present`（`RHICommandListVulKan.cpp:270-273`）对 `VK_ERROR_OUT_OF_DATE_KHR` / `VK_SUBOPTIMAL_KHR` 只 `WarningCapture`，不重建；
 - D3D12 `Present`（`RHICommandListD3D12.cpp:262-273`）只识别 `DEVICE_REMOVED/RESET`，对 `DXGI_ERROR_OUT_OF_DATE` / `DXGI_STATUS_OCCLUDED` 等无处理。
-- ~~另外 VK `Resize` 重建出的新 backbuffer 在 `VkCreateSwapChain:327` 把 `FirstUseOfSwapChainImage` 复位为 `true`，这一点与 barrier 配合是对的。~~ **2026-12-07 更新**：该标志已随「创建/acquire 时即完成 layout 转换」一起删除，`Resize` 现在只负责重建 transition 用的命令池与命令缓冲（`VkDestroyImageTransitionObjects` → `VkCreateImageTransitionObjects`），不再有需要复位的首帧状态。
+- ~~另外 VK `Resize` 重建出的新 backbuffer 在 `VkCreateSwapChain:327` 把 `FirstUseOfSwapChainImage` 复位为 `true`，这一点与 barrier 配合是对的。~~ **2026-12-07 更新**：该标志已随「创建/acquire 时即完成 layout 转换」一起删除。`Resize` 现在只 `vkDeviceWaitIdle` → 重建链与视图 → `VkEnsureTransitionCommandBuffers(图像数)`；转换命令池与 `m_ImageLayoutReadySemaphore` 跟交换链同寿命，不再随 Resize 重建，也不再需要复位任何首帧状态。
 
 **建议修法**：在 `Present` 的返回结果里识别过期/遮挡，走与 `Resize` 相同的重建路径；等 GPU 空闲 → 销毁 RTV 包装（不销毁 swapchain 拥有的 image）→ 建新链 → 重新取 images + 建 view。
 

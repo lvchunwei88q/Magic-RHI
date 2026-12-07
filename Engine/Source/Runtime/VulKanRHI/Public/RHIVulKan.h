@@ -214,8 +214,11 @@ namespace RHI
         bool VkCreateSwapChain();
         bool VkCreateRenderTargetViews();
         bool VkCreateSyncObjects();
-        bool VkCreateImageTransitionObjects();
-        void VkDestroyImageTransitionObjects();
+        // The pool outlives the images; it is created once and only grows, so a resize never
+        // rebuilds it. Command buffers are added here when the image count grows past what we hold.
+        bool VkCreateTransitionCommandPool();
+        bool VkEnsureTransitionCommandBuffers(uint32_t count);
+        void VkDestroyTransitionCommandBuffers();
         /**
          * @brief Put the acquired back buffer into PRESENT_SRC_KHR on its own submit.
          *
