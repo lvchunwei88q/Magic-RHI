@@ -18,7 +18,7 @@
 
 ## 1. 总览
 
-**32 条编号条目 + 11 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
+**31 条编号条目 + 11 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
 
 | 编号 | 级别 | 位置 | 问题 | 后果 |
 |---|---|---|---|---|
@@ -49,7 +49,6 @@
 | P2-15 | 正确性 | `Core/Private/Jobsystem/JobSystem.cpp::Uninstall` / `::Wait` / `::WorkerLoop` | 置 `running=false` 后 join，工作线程最多再跑 1 个任务，队列剩余无人消费 | 等待这些任务句柄的 `Wait` 永久空转（`yield` 死循环） |
 | P2-16 | 死锁 | `JobSystem.cpp::ScheduleBatch` | 持 `queueMutex` 时调用用户工厂 `factory(i)` | 工厂内再 `Schedule` 即重入非递归锁 → 死锁 |
 | P2-19 | 越界访问 | `DescriptorHeapD3D12.cpp::GetDescriptorHeapView`、`DescriptorHeapVulKan.cpp::GetDescriptorHeapView` | 两端都只校验句柄类型，不校验 `index < Capacity` | 越界索引访问 `m_Descriptors[index]` |
-| P2-20 | 语义不一致 | `SwapChainVulkan.cpp::ChooseSwapPresentMode`、`SwapChainD3D12.cpp::Initialize` + `RHICommandListD3D12.cpp::Present` | VK 选 present mode 完全不看 `m_desc.VSync`（恒优先 `MAILBOX`）；D3D12 建链不带 `DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING`，`Present` 也从不传 `DXGI_PRESENT_ALLOW_TEARING` | `VSync = false` 两端不是一回事：VK 的 `Present` 不阻塞、帧计数虚高且大量帧被丢弃，D3D12 仍被合成器压到刷新率（120Hz 屏即 120 帧） |
 | P3-1 | 构建隐患 | `VulKanRHI` 多个头（`RHIVulkan.h`、`RHICommandListVulKan.h`、`RHIResourceVulKan.h`、`DescriptorHeapVulKan.h`、`RHIRootSignatureVulKan.h`、`RHIPipelineStateVulkan.h`、`RHIFormatVulkan.h`） | `VK_USE_PLATFORM_WIN32_KHR` / `VK_USE_PLATFORM_WAYLAND_KHR` 用 `#define` 写在 `#include <vulkan/vulkan.h>` **之后** | 靠显式 include 平台头兜住，能编过；`vulkan.h` 自身平台分支未启用，包含顺序仍敏感 |
 | P3-2 | 可维护性 | `CommandListVK_*` 全体 | 失败路径混用「静默 `return`」和 `ThrowErrorMessage` | 半成品不报错，只能靠校验层兜底 |
 | P3-4 | 测试 | `Tests/TestHelloTriangle/TestHelloTriangle.cpp` | 断言依赖 `graphicsPSO->IsValid()`，未按后端或能力差异给出可读原因 | 后端能力不足时失败点远离真因 |
@@ -264,14 +263,6 @@ target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 
 修法：`WM_DESTROY` 里 `PostQuitMessage(0)`，循环里判 `WM_MSG == WM_QUIT` 立即 break。
 
-### P2-20 `VSync` 标志两端语义不一致
-
-窗口模式下 D3D12 的 `Present(0, 0)` 不等于"立即上屏"：flip model 且未开 `ALLOW_TEARING` 时帧仍由 DWM 在垂直同步点取走，三个后缓冲占满后 `Present` 阻塞，稳定帧率就是刷新率。Vulkan 侧 `ChooseSwapPresentMode` 恒优先 `MAILBOX`，`Present` 立刻返回（旧帧被替换掉），于是同一个 `VSync = false` 在两端表现为"被节流"和"不节流"，帧率数字不可比。
-
-要立的口径是**标志的含义**，不是某个数字：`VSync = true` → 等垂直同步，两端都锁刷新率且无撕裂；`VSync = false` → 不节流，允许撕裂或丢帧。D3D12 的 `ALLOW_TEARING` 是建链时固定的，所以做法是一律带标志建链（`IDXGIFactory5` 支持时），把 `VSync` 降级成 `Present` 时的 `syncInterval`/`presentFlags` 策略，`ResizeBuffers` 沿用同一组 flags；Vulkan 侧按 `m_desc.VSync` 选 `FIFO`，关闭时才允许 `IMMEDIATE`（真撕裂）→ `MAILBOX`（不撕裂但会丢帧）。
-
-两端都兑现不了"不节流"时（驱动不支持 `ALLOW_TEARING` / `IMMEDIATE`），必须打警告，不能静默退化成 FIFO。
-
 ---
 
 ## 3. 建议修复顺序
@@ -283,7 +274,7 @@ target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 4. **P1-13 / P1-14 / P1-17**：D3D12 纹理描述符进对堆、`CopyResource` 类型分派、CB 对齐判断——可以合成一次"小命令与小判断补齐"。
 5. **P2-1 / P2-2 / P2-3 / P2-15 / P2-16**：同步正确性与并发。JobSystem 两条影响 `SubsystemControl` 退出，建议和第 2 步一起处理。
 6. **P2-9 / P2-10 / P2-11 / P2-12 / P2-13**：生命周期与上传写入范围，结合校验层验证。
-7. **P2-4 / P2-5 / P2-7 / P2-8 / P3-5**：性能、交换链 Present 侧自愈与测试收尾。P2-20 与 P2-7 同在 Present 路径，可以一起做。
+7. **P2-4 / P2-5 / P2-7 / P2-8 / P3-5**：性能、交换链 Present 侧自愈与测试收尾。
 
 ---
 
@@ -303,7 +294,6 @@ target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 - [ ] `JobSystem::Uninstall` 后队列已排空，无 `Wait` 空转（P2-15）；`ScheduleBatch` 内工厂再 `Schedule` 不死锁（P2-16）
 - [ ] `TestSwapChain` 手动关窗后 1 秒内退出，不跑满 5 秒（P3-5）
 - [ ] PSO 的 `RenderTargetFormats` / `DepthStencilFormat` 与当前 Rendering 附件不匹配时给出错误（格式尚未进入 `RHIRenderingDesc`，暂时无从比对）
-- [ ] `VSync = true` 时两端都锁在刷新率且不撕裂；`VSync = false` 时两端 `Present` 都不阻塞（或明确打警告说兑现不了），同一台机器上两端的提交速率同量级（P2-20）
 
 ---
 
