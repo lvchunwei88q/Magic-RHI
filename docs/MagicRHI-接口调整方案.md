@@ -55,14 +55,11 @@
 
 ## 2. Rendering 余项
 
-显式 `BeginRendering` / `EndRendering` + `RHILoadOp` / `RHIStoreOp` 的骨架已经在位，剩下两条：
+显式 `BeginRendering` / `EndRendering` + `RHILoadOp` / `RHIStoreOp` 的骨架已经在位，剩下一件事：
 
-1. **`ClearRenderTargetView` / `ClearDepthStencilView` 语义不统一。** 前者两端行为一致，后者一个空体、一个 `// TODO`。要么统一成"Rendering 范围之外的独立清除命令"，要么明确写"只能通过 LoadOp::Clear 清"，删掉这两个入口。倾向前者：深度/模板的局部清除（比如只清模板位、保留 depth）在 scope 外做不了。
-   注意 Vulkan 的限制——`vkCmdClearAttachments` 要求当前渲染实例的深度附件 `loadOp == LOAD`；如果 `BeginRendering` 用的是 `Clear`，清除命令会被静默忽略。这条必须写进注释，否则下一个人一定会踩。
+**附件格式不在描述里，PSO 与 Rendering 无法比对。** `RHIRenderingDesc` 目前只有 view 指针，PSO 的 `RenderTargetFormats` / `DepthStencilFormat` 无从校验。加上格式后，`BeginRendering` 入口逐槽比对，不匹配直接抛异常并点名第几个附件。
 
-2. **附件格式不在描述里，PSO 与 Rendering 无法比对。** `RHIRenderingDesc` 目前只有 view 指针，PSO 的 `RenderTargetFormats` / `DepthStencilFormat` 无从校验。加上格式后，`BeginRendering` 入口逐槽比对，不匹配直接抛异常并点名第几个附件。
-
-配套：后缓冲作为渲染目标时 `LoadOp` 只能是 `Clear` / `DontCare`（`Load` 会让上一帧内容与当前 PSO/视图状态错位），这条校验已在 `IsSwapChainBackBuffer()` 上落。
+配套约束（已在 `IsSwapChainBackBuffer()` 上强制）：后缓冲作为渲染目标时 `LoadOp` 只能是 `Clear` / `DontCare`，`Load` 会让上一帧内容与当前 PSO/视图状态错位。
 
 ---
 
@@ -187,7 +184,7 @@ M2 的深度链路是当前唯一阻塞项：视图不真建，Clear 写了也�
 
 - [ ] `TextureViewDesc` 落地后，D16/D32 纹理的 SRV aspect 由调用方指定，两后端一致
 - [ ] PSO 附件格式与 `RHIRenderingDesc` 不匹配时抛异常并点名第几个附件
-- [ ] VK 侧 `ClearDepthStencilView` 在 `loadOp == LOAD` 前提下生效，`Clear` 前提下给出明确错误而非静默忽略
+- [ ] 深度/模板清除在真实 DSV 上跑通——两端清 1.0 后读回一致（依赖视图落地）
 - [ ] 一个 PSO 带两个 descriptor table（第二个带非零偏移），两后端采样结果一致
 - [ ] 根描述符方案定案后，`GetGPUVirtualAddress` 的返回值语义在公共头写清
 - [ ] `BufferDesc` / `TextureDesc` 全程 `const`，能传临时对象

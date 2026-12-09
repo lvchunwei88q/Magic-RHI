@@ -10,7 +10,7 @@
 
 接口按 D3D12 语义建模：**D3D12 后端是透传方，Vulkan 后端是翻译方**。固定功能状态已是值语义（`RHIDefinitions.h` 描述结构 + 两端逐字段转换 + `ValidateDepthStencilState` 抛异常）。
 
-当前最硬的阻塞是**深度链路最后一段**：`Device` 能建纹理了，但 `CreateRTVHeapDescriptorView` / `CreateDSVHeapDescriptorView` 只占槽不建真视图——拿到深度纹理也绑不上；`ClearDepthStencilView` 两端仍是空函数。三者叠加，3D 场景做不了。
+当前最硬的阻塞是**深度链路最后一段**：`Device` 能建纹理了，但 `CreateRTVHeapDescriptorView` / `CreateDSVHeapDescriptorView` 只占槽不建真视图——拿到深度纹理也绑不上，深度/模板清除因此没有可用的目标。3D 场景做不了。
 
 链路之外未通的是**绑定层**：纹理/采样器描述符只占槽、Vulkan 侧没有可用采样器、表绑定写死 `{Standard,0}` 且忽略 offset、根描述符六个入口全 `// TODO`、Buffer SRV 的 descriptor type 与 usage 不匹配。底层生命周期与并发问题（单 fence、描述符池不回收、关闭顺序、JobSystem 队列遗弃）在"能出图"之后仍会继续咬人。
 
@@ -18,7 +18,7 @@
 
 ## 1. 总览
 
-**34 条编号条目 + 11 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
+**32 条编号条目 + 11 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
 
 | 编号 | 级别 | 位置 | 问题 | 后果 |
 |---|---|---|---|---|
@@ -26,7 +26,6 @@
 | P1-1 | 功能缺失 | `CommandListVK_RootSignature.cpp` 六个 `Set*Root{ConstantBuffer,ShaderResource,UnorderedAccess}View` | 函数体全是 `// TODO` | 根描述符调用不发出绑定，表绑定另见 P1-2 |
 | P1-2 | 逻辑错误 | `CommandListVK_RootSignature.cpp::SetGraphicsRootDescriptorTable` / `::SetComputeRootDescriptorTable` | 绑 descriptor set 时 heap 写死 `{Standard,0}`，且忽略 `offsetInDescriptorsFromTableStart` | 多表/带偏移时绑到同一份错误 set |
 | P1-3 | 功能缺失 | `VulKanRHI` `RHIResourceVulKan.cpp::DeviceVulKan::CreateSamplerState` | 直接 `return nullptr`；`DeleteSamplerState` 空体 | 采样器永不可用，写 descriptor 必带空指针 |
-| P1-5 | 功能缺失 | `CommandListVK_Clear.cpp::ClearDepthStencilView` | 空函数体 | 深度/模板无法单独清除 |
 | P1-7 | 逻辑错误 | `RHIPipelineStateD3D12.cpp::Initialize`、`RHIPipelineStateVulkan.cpp::Initialize` | D3D12 的 `PrimitiveTopologyType` 写死 `TRIANGLE`，Vulkan 的 `InputAssemblyState.topology` 写死 `TRIANGLE_LIST` | 点/线/细分拓扑不可用；与 `IASetPrimitiveTopology` 不一致时校验层报错 |
 | P1-9 | 内存安全 | `RHIResourceVulKan.cpp::DeviceVulKan::CreateBuffer`、`RHIResourceD3D12.cpp::DeviceD3D12::CreateBuffer` | 256 对齐后改写 `desc.SizeInBytes`，`memcpy` 仍用对齐后尺寸拷 `InitialData` | 调用方按原尺寸分配 → **越界读**（两后端同源） |
 | P1-10 | 逻辑错误 | `RHIRootSignatureVulKan.cpp`（保存 `PushRangeIndex`）、`CommandListVK_RootSignature.cpp`（消费） | push-constant range 下标在合并前保存、合并后使用；`PushConstantBaseOffset32` 恒 0 | 多个 `Constants` 参数时偏移/范围错位，常量互相覆盖 |
@@ -34,7 +33,6 @@
 | P1-12 | 逻辑错误 | `RHIResourceVulKan.cpp::ToVulkanBufferUsageFlags`、`DescriptorHeapVulKan.cpp::WriteSRVToSet` | Buffer SRV 写成 `STORAGE_BUFFER`，但创建时只声明了 `STORAGE_TEXEL_BUFFER` / `UNIFORM_TEXEL_BUFFER` | 违反 usage/descriptor 匹配，校验层报错、采样读不到 |
 | P1-13 | 功能缺失 | `DescriptorViewD3D12.cpp::CreateStandardHeapDescriptorView(RHITexture*)`、`::CreateSamplerHeapDescriptorView` | 纹理描述符从 **sampler 堆** 分配，`Type` 被忽略，不创建 SRV/UAV；采样器入口只占槽 | 句柄属于错误的堆类型，必然绑不上 |
 | P1-14 | 正确性 | `CommandListDX12_Resource.cpp::CommandListD3D12::CopyResource` | 对 `RHIResource*` 做 `static_cast<BufferD3D12*>`，无类型校验 | 传纹理进去即 UB |
-| P1-16 | 功能缺失 | `CommandListDX12_Clear.cpp::ClearDepthStencilView` | 只有 `// TODO` | 深度/模板无法单独清除（VK 侧同，见 P1-5） |
 | P1-17 | 逻辑错误 | `RHIResourceD3D12.cpp`（CB 对齐判断） | 判 `flag == BufferBindFlag::ConstantBuffer`，组合标志会漏 | CB + 其他标志组合时不对齐，CBV 无效；VK 侧用 `EnumHasAnyFlags`，是对的 |
 | P1-19 | 正确性 | `RHISPIRVGenerationReflection.cpp`（push constant 循环） | 把 push constant 当普通 descriptor 读 `DescriptorSet`/`Binding` decoration | 缺省拿到 0/0，混进 `resourcesBySet[0]` 与真实资源冲突 |
 | P2-1 | 性能/语义 | `Internal/RHICommandListVulKan.h`（`m_inFlightFence`）、`RHICommandListVulKan.cpp::ExecuteCommandLists` | 只有 1 个 fence，3 张后缓冲被串行化 | 实际只有 1 帧在飞，CPU/GPU 无法重叠 |
@@ -113,17 +111,6 @@ D3D12 允许根签名里直接放一个 GPU 虚拟地址的 CBV/SRV/UAV，Vulkan
 `DeviceVulKan::CreateSamplerState` 直接 `return nullptr`，`DeleteSamplerState` 空体。D3D12 侧正常（`RHIResourceD3D12.cpp` 的 `CreateSamplerState` 走 `CreateSampler` 并占 sampler 堆槽），所以这是**两后端行为不一致**，不只是缺功能。
 
 修法：`vkCreateSampler`，从 `SamplerStateDesc` 转 `filter`（min/mag/mipmap）、`addressMode`（U/V/W）、`maxAnisotropy`、`compareOp`、`borderColor`；`DeleteSamplerState` 里 `vkDestroySampler` 并置空。
-
-### P1-5 / P1-16 深度模板清除两端都空
-
-Vulkan 空函数体，D3D12 只有 `// TODO`。注意：**scope 内的深度清除不受影响**——`BeginRendering` 的 `LoadOp::Clear` 已经覆盖；这两条说的是独立的 `ClearDepthStencilView` 命令。
-
-两端差异：
-
-- D3D12 一行：`m_pCommandList->ClearDepthStencilView(handle, flags, depth, stencil, rectCount, pRects)`，句柄来自 DSV 槽；
-- Vulkan 没有对应命令，只能 `vkCmdClearAttachments`，且要求当前渲染实例的 `pDepthAttachment->loadOp == VK_ATTACHMENT_LOAD_OP_LOAD`。如果 `BeginRendering` 传了 `Clear`，这里必须改成 `LOAD` 才能让清除命令生效，否则会被静默忽略——这是最容易踩的坑。
-
-依赖：没有真实 DSV（N16）时实现了也无处可用。
 
 ### P1-7 拓扑类型写死
 
@@ -292,7 +279,7 @@ target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 
 ## 3. 建议修复顺序
 
-0. **打通深度链路（N16 → P1-5/P1-16 → P1-7）**。N16 是第一块骨牌：没有真实 DSV 就没有可绑的视图，Clear 实现了也无处可用。P1-7 顺带做，因为改 PSO 描述时本来就要动同一段代码。
+0. **打通深度链路（N16 → P1-7）**。N16 是第一块骨牌：视图不真建，深度纹理就绑不进 scope，`ClearDepthStencilView` 也没有可用目标。P1-7 顺带做，因为改 PSO 描述时本来就要动同一段代码。
 1. **描述符链路（P1-2 → P1-11 → P1-12 → P1-1）**：先修"绑错 set""空纹理槽位""descriptor type 不匹配"三个硬错误，再决定 root descriptor 的长期方案（推荐先立「Vulkan 只支持 descriptor table + push constant」的约束）。P1-3 与 P1-11 一起做，否则采样器仍是空指针。
 2. **内存安全（不依赖图形链路，可以现在修）**：P1-9（CB 对齐后越界读，两端）、P2-19（两端视图越界）、N9（`CreateBuffer` 形参收回 `const`）。P3-1 也可独立修。
 3. **P1-10 / P1-19**：push-constant 索引与反射分类，都是"绑定看起来成功但值不对"的隐蔽错误，做多参数/多资源场景前必须修。
@@ -312,8 +299,8 @@ target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 - [ ] 一个 PSO 带 2 个 Constants 参数（同 stageFlags 触发合并），两个常量都读到正确值（P1-10）
 - [ ] 纹理 + 采样器用例：两后端采样结果一致，VK 侧无 descriptor 相关 error（P1-3 / P1-11 / P1-12 / P1-13）
 - [ ] 改窗口尺寸连续 20 次不崩、不出 `OUT_OF_DATE` 死循环（P2-7 的 Present 侧）
-- [ ] 「关背面剔除 + 开 alpha blend + 开深度测试」用例两后端出图一致（缺真实 DSV：N16 + P1-5/P1-16）
-- [ ] 创建一个深度缓冲并清成 1.0，两端读回一致（N16 / P1-5 / P1-16）
+- [ ] 「关背面剔除 + 开 alpha blend + 开深度测试」用例两后端出图一致（缺真实 DSV：N16）
+- [ ] 创建一个深度缓冲并清成 1.0，两端读回一致（N16）
 - [ ] 一张 PSO 带两个 descriptor table（第二个带非零偏移）用例两后端一致（P1-2）
 - [ ] 创建 100 个 buffer 的耗时：只发生 1 次 GPU 往返（P2-4）
 - [ ] `JobSystem::Uninstall` 后队列已排空，无 `Wait` 空转（P2-15）；`ScheduleBatch` 内工厂再 `Schedule` 不死锁（P2-16）
