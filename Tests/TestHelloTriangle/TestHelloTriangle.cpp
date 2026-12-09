@@ -275,6 +275,7 @@ void RunHelloTriangleTest(RHI::RHIType type)
         
         const auto StartTime = std::chrono::steady_clock::now();
         bool bShouldQuit = false;
+        uint64_t FrameCount = 0;
 
         while (!bShouldQuit)
         {
@@ -376,6 +377,7 @@ void RunHelloTriangleTest(RHI::RHIType type)
             device->GetFrameCommandQueue()->Present();
 
             device->GetFrameCommandQueue()->EndFrame();
+            ++FrameCount;
             
             if (ExeSetSize) {
                 ExeSetSize = false;
@@ -383,6 +385,11 @@ void RunHelloTriangleTest(RHI::RHIType type)
                 swapChain->Resize(x, y);
             }
         }
+
+        // With VSync off both backends should be submitting far past the refresh rate; a number close
+        // to the panel refresh means the present path is still throttled (see P2-20 in the issue list).
+        std::cout << "Rendered " << FrameCount << " frames in 5s (~" << (FrameCount / 5) << " fps)" << std::endl;
+
         // ========== WaitForGPU ==========
         device->GetFrameCommandQueue ()->WaitForGPU ();
 

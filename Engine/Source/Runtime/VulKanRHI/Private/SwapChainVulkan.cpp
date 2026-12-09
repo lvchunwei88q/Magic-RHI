@@ -7,6 +7,9 @@
 #include "RHIVulKan.h"
 #include "VulkanStateConversion.h"
 
+#undef max
+#undef min
+
 namespace RHI
 {
     namespace
@@ -297,7 +300,20 @@ namespace RHI
         m_SwapChainFormat = surfaceFormat.format;
         m_SwapChainExtent = extent;
 
+        // Logged because "VSync off but we still ended up on FIFO" is otherwise invisible.
+        const char* PresentModeName = presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "IMMEDIATE"
+            : (presentMode == VK_PRESENT_MODE_MAILBOX_KHR ? "MAILBOX" : "FIFO");
+        Core::InfoCapture::Capture(std::string("SwapChainVulKan: present mode ") + PresentModeName);
+
         uint32_t imageCount = capabilities.minImageCount + 1;
+
+        // MAILBOX needs a third image to have something to replace; with two it behaves like FIFO.
+        if (presentMode == VK_PRESENT_MODE_MAILBOX_KHR)
+        {
+            imageCount = std::max(imageCount, 3u);
+        }
+
+        // 0 means "no limit"; otherwise the surface is the cap and we must not ask for more.
         if (capabilities.maxImageCount > 0 && imageCount > capabilities.maxImageCount)
         {
             imageCount = capabilities.maxImageCount;
@@ -610,9 +626,26 @@ namespace RHI
 
     VkPresentModeKHR SwapChainVulKan::ChooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes)
     {
+        // VSync asks for "wait for the vertical blank", and FIFO is exactly that. Everything else is
+        // only considered when the caller opted out.
+        if (m_desc.VSync)
+        {
+            return VK_PRESENT_MODE_FIFO_KHR;
+        }
+
         if (availablePresentModes.empty())
         {
             return VK_PRESENT_MODE_FIFO_KHR;
+        }
+
+        // IMMEDIATE tears but never blocks, which is the closest thing to DXGI tearing; MAILBOX keeps
+        // the picture whole but drops the frame it replaces.
+        for (const auto& availablePresentMode : availablePresentModes)
+        {
+            if (availablePresentMode == VK_PRESENT_MODE_IMMEDIATE_KHR)
+            {
+                return availablePresentMode;
+            }
         }
 
         for (const auto& availablePresentMode : availablePresentModes)
@@ -623,14 +656,7 @@ namespace RHI
             }
         }
 
-        for (const auto& availablePresentMode : availablePresentModes)
-        {
-            if (availablePresentMode == VK_PRESENT_MODE_IMMEDIATE_KHR)
-            {
-                return availablePresentMode;
-            }
-        }
-
+        Core::WarningCapture::Capture("SwapChainVulKan: VSync is off but the surface offers neither IMMEDIATE nor MAILBOX, falling back to FIFO");
         return VK_PRESENT_MODE_FIFO_KHR;
     }
 

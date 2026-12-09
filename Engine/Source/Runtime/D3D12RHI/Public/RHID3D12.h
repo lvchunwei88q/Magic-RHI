@@ -162,6 +162,9 @@ namespace RHI
         std::unique_ptr<RHIRenderTargetView> m_pRenderTargetViews[RHI_MULTI_BUFFERING];
 
         SwapChainDesc m_desc;
+        // Fixed at creation: Present decides per frame whether to use it, but the chain either has
+        // the allow-tearing flag or it does not.
+        bool m_bAllowTearing = false;
     };
 
     class D3D12RHI_API ShaderCompilerBackendD3D12 : public ShaderCompilerBackend

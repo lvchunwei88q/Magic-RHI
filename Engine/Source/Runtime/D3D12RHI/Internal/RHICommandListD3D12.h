@@ -137,6 +137,8 @@ namespace RHI
         IDXGISwapChain1* SwapChain = nullptr;
         UINT64 imageIndex = 0;
         bool VSync = true;
+        // Whether the swap chain was created with DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING.
+        bool AllowTearing = false;
 
         GraphicsQueueRequirementsD3D12() : GraphicsQueueRequirements() {}
     };

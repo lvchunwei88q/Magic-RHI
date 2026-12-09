@@ -255,8 +255,10 @@ namespace RHI
     {
         IDXGISwapChain1* nativeSwapChain = m_Requirements.SwapChain;
 
+        // DXGI_PRESENT_ALLOW_TEARING is only legal together with syncInterval 0, and only means
+        // anything when the chain was created with the matching flag.
         UINT syncInterval = m_Requirements.VSync ? 1 : 0; // 0 = No VSync (immediate), 1 = VSync
-        UINT presentFlags = 0; // 0 = No tearing by default
+        UINT presentFlags = (!m_Requirements.VSync && m_Requirements.AllowTearing) ? DXGI_PRESENT_ALLOW_TEARING : 0;
         HRESULT hr = nativeSwapChain->Present(syncInterval, presentFlags);
 
         if (FAILED(hr))

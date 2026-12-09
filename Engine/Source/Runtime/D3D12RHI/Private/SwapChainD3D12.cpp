@@ -54,6 +54,25 @@ namespace RHI
         swapChainDesc.SampleDesc.Count = 1;
         swapChainDesc.SampleDesc.Quality = 0;
 
+        // Tearing can only be switched on when the chain is created, while VSync is a per-frame
+        // decision, so the flag goes on unconditionally whenever the system supports it and Present
+        // picks the actual behaviour. ResizeBuffers has to pass the same flag or it is lost.
+        BOOL allowTearing = FALSE;
+        ComPtr<IDXGIFactory5> factory5;
+        if (SUCCEEDED(factory.As(&factory5)))
+        {
+            ThrowIfFailed(factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing)));
+        }
+        m_bAllowTearing = allowTearing == TRUE;
+        swapChainDesc.Flags = m_bAllowTearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+
+        Core::InfoCapture::Capture(std::string("SwapChainD3D12: tearing ") + (m_bAllowTearing ? "available" : "unavailable"));
+
+        if (desc.VSync == false && m_bAllowTearing == false)
+        {
+            Core::WarningCapture::Capture("SwapChainD3D12: VSync is off but the system does not support tearing, Present will stay throttled by the compositor");
+        }
+
         // Only a graphics queue can be bound to the swap chain
         GraphicsCommandQueueD3D12* GraphicsCommandQueue = SafeCast<GraphicsCommandQueueD3D12> (m_pRHI->GetFrameCommandQueue());
         ComPtr<IDXGISwapChain1> swapChain1;
@@ -180,7 +199,7 @@ namespace RHI
             width,
             height,
             SwapChainBackBufferFormat_DX12,
-            0
+            m_bAllowTearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0
         ));
 
         // Create new render target views
@@ -209,6 +228,7 @@ namespace RHI
         Requirements->imageIndex = m_pSwapChain3->GetCurrentBackBufferIndex();
         Requirements->SwapChain = m_pSwapChain1.Get();
         Requirements->VSync = m_desc.VSync;
+        Requirements->AllowTearing = m_bAllowTearing;
         return Requirements;
     }
 }

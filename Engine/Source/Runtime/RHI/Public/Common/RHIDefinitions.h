@@ -28,6 +28,20 @@ struct SwapChainDesc
     NativeWindowHandle WindowHandle;
     uint32_t Width      = UINT_INITIAL_VALUE;
     uint32_t Height     = UINT_INITIAL_VALUE;
+    /**
+     * @brief Whether presenting waits for the vertical blank.
+     *
+     * This is a behaviour contract, not a frame rate promise:
+     * - true : both backends wait for the vertical blank, the frame rate is capped at the display
+     *          refresh rate and nothing tears.
+     * - false: both backends try to keep presenting without blocking. That means tearing is allowed
+     *          (D3D12 with DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING, Vulkan with IMMEDIATE) or, when tearing
+     *          is unavailable, the queued frame is dropped instead (Vulkan MAILBOX).
+     *
+     * Window mode still hands the picture to the desktop compositor, so "false" is best effort: if a
+     * backend cannot deliver it, it emits a warning at swap chain creation instead of silently
+     * behaving like "true".
+     */
     bool VSync = false;
 };
 
