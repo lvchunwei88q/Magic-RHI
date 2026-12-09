@@ -1,6 +1,6 @@
 # Magic-RHI 问题清单（D3D12 / Vulkan 双后端）
 
-> 基线：HEAD `b222ce1`，`VERSION` 0.18.2.2。
+> 基线：HEAD `e4ea548`，`VERSION` 0.18.2.2。
 > 口径：**只列未解决的问题**。修好的直接删掉，不写"已修复"、不保留闭环记录；编号空缺即已移除，不重排。
 > 定位到**文件 + 函数**，不写行号——行号每次改动都会漂，函数名不会。
 
@@ -36,7 +36,7 @@
 | P1-17 | 逻辑错误 | `RHIResourceD3D12.cpp`（CB 对齐判断） | 判 `flag == BufferBindFlag::ConstantBuffer`，组合标志会漏 | CB + 其他标志组合时不对齐，CBV 无效；VK 侧用 `EnumHasAnyFlags`，是对的 |
 | P1-19 | 正确性 | `RHISPIRVGenerationReflection.cpp`（push constant 循环） | 把 push constant 当普通 descriptor 读 `DescriptorSet`/`Binding` decoration | 缺省拿到 0/0，混进 `resourcesBySet[0]` 与真实资源冲突 |
 | P2-1 | 性能/语义 | `Internal/RHICommandListVulKan.h`（`m_inFlightFence`）、`RHICommandListVulKan.cpp::ExecuteCommandLists` | 只有 1 个 fence，3 张后缓冲被串行化 | 实际只有 1 帧在飞，CPU/GPU 无法重叠 |
-| P2-2 | 资源管理 | `RHICommandListVulKan.cpp::ExecuteCommandLists` | 信号量按 `imageIndex` 建、fence 只有 1 个；resize 时旧信号量不销毁 | 同步模型自相矛盾；改尺寸漏信号量 |
+| P2-2 | 资源管理 | `RHICommandListVulKan.cpp::ExecuteCommandLists`、`Internal/RHICommandListVulKan.h`（`m_RenderFinishedSemaphores`） | 信号量在 `ExecuteCommandLists` 里按 `SwapChainBackBufferCount` 动态 `resize` 后重建，数量变化时旧句柄被直接覆盖、没有 `vkDestroySemaphore`；构造函数里那段创建代码整段注释留着，成员上还挂着 `// TODO: 实现创建功能` | 改尺寸漏信号量；注释与 TODO 已经和实现对不上，是过期记录 |
 | P2-3 | 语义隐患 | `RHICommandListD3D12.cpp::ExecuteCommandLists` / `::EndFrame` | 提交时写 `m_FrameFenceValues[m_CurrentFrameIndex]`，槽号到 `EndFrame` 才更新 | 记进数组的是上一帧槽位，能跑但语义错 |
 | P2-4 | 性能 | `RHIResourceD3D12.cpp::CreateBuffer`、`RHIResourceVulKan.cpp::CreateBuffer` | 带 `InitialData` 时内部直接 `WaitForGPU` | 加载期完全同步，无异步上传 |
 | P2-5 | 性能/扩展性 | `RHIResourceVulKan.cpp::CreateBufferAndMemory` | 每个 buffer 一次 `vkAllocateMemory` | 无 sub-allocation，受 `memoryTypeCount`/`maxMemoryAllocationCount` 限制 |
@@ -174,7 +174,9 @@ push constant 循环读 `DecorationDescriptorSet` / `DecorationBinding` 并 `res
 
 ### P2-1 / P2-2 Vulkan 帧同步只有 1 个 fence
 
-`BeginFrame` 只等 `m_inFlightFence`，`ExecuteCommandLists` 用同一个 fence 做完成信号。交换链有 3 张图，`m_RenderFinishedSemaphores` 也按 `imageIndex` 建了 3 个，但 CPU 侧只有 1 个 fence，第 2、3 帧无法与第 1 帧重叠——三缓冲退化成单缓冲。信号量数组在 `SwapChainBackBufferCount` 变化时 `resize`，旧信号量没有 `vkDestroySemaphore` 就被覆盖，来回改尺寸会漏。
+`BeginFrame` 只等 `m_inFlightFence`，`ExecuteCommandLists` 用同一个 fence 做完成信号。交换链有 3 张图，CPU 侧只有 1 个 fence，第 2、3 帧无法与第 1 帧重叠——三缓冲退化成单缓冲。
+
+信号量的创建现在放在 `ExecuteCommandLists` 里按需做：`m_RenderFinishedSemaphores.size() != SwapChainBackBufferCount` 时先 `resize` 再逐个 `vkCreateSemaphore`。`resize` 变小时不销毁旧句柄，句柄被直接覆盖，来回改尺寸会漏。同一个功能在构造函数里还留着一整段被注释掉的创建代码，成员声明处挂着 `// TODO: 实现创建功能`——三处（实现、注释代码、TODO）互相对不上，属于过期记录，应该直接删掉两处。
 
 修法：`std::vector<VkFence> m_inFlightFences`（大小 = 后备缓冲数），`BeginFrame` 等 `[m_CurrentFrameIndex]`，提交 signal 同一个，`EndFrame` 里 `(m_CurrentFrameIndex+1) % N`（与 D3D12 的 `m_FrameFenceValues[]` 同思路）。信号量 resize 前先 `vkDestroySemaphore` 旧条目。
 
