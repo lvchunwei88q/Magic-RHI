@@ -120,8 +120,9 @@ namespace RHI
         std::vector<RenderTargetViewD3D12*> m_CurrentRenderTargets;
         DepthStencilViewD3D12* m_CurrentDepthTarget = nullptr;
         bool m_CurrentDepthHasStencil = false;
+        // Always a concrete rect: RHIRenderingDesc.RenderArea of zero size is resolved into the full
+        // attachment extent when the scope opens, so there is no "unspecified" state to remember.
         D3D12_RECT m_CurrentRenderArea = {};
-        bool m_bCurrentRenderAreaExplicit = false;
     };
 
     using GraphicsCommandListD3D12 = CommandListD3D12;

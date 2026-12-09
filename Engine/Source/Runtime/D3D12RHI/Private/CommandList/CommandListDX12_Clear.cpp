@@ -38,7 +38,7 @@ namespace RHI
             != m_CurrentRenderTargets.end();
         ThrowIf(!bBound, kClearTargetNotBound);
 
-        const D3D12_RECT* pClearRect = m_bCurrentRenderAreaExplicit ? &m_CurrentRenderArea : nullptr;
+        const D3D12_RECT* pClearRect = &m_CurrentRenderArea;
         m_pCommandList->ClearRenderTargetView(*pRTView->GetCPUDescriptorHandle(), colorRGBA,
             pClearRect != nullptr ? 1u : 0u, pClearRect);
     }
@@ -67,7 +67,7 @@ namespace RHI
         if (bStencil)
             d3dClearFlags |= D3D12_CLEAR_FLAG_STENCIL;
 
-        const D3D12_RECT* pClearRect = m_bCurrentRenderAreaExplicit ? &m_CurrentRenderArea : nullptr;
+        const D3D12_RECT* pClearRect = &m_CurrentRenderArea;
         m_pCommandList->ClearDepthStencilView(*pDSView->GetCPUDescriptorHandle(), d3dClearFlags,
             depth, stencil, pClearRect != nullptr ? 1u : 0u, pClearRect);
     }

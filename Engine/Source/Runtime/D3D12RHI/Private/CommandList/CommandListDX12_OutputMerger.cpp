@@ -104,16 +104,27 @@ namespace RHI
         m_pCommandList->OMSetRenderTargets(desc.NumColorAttachments,
             rtHandles.empty() ? nullptr : rtHandles.data(), FALSE, pDSVHandle);
 
-        D3D12_RECT clearRect{};
-        D3D12_RECT* pClearRect = nullptr;
+        // A zero-sized RenderArea means "the whole attachment", so the default is resolved here,
+        // once. Every consumer of the scope — the LoadOp::Clear emissions below and both Clear*
+        // entries — then works from the same concrete rect.
+        m_CurrentRenderArea.left = 0;
+        m_CurrentRenderArea.top = 0;
+        m_CurrentRenderArea.right = static_cast<LONG>(renderWidth);
+        m_CurrentRenderArea.bottom = static_cast<LONG>(renderHeight);
         if (desc.RenderArea.Width != 0 && desc.RenderArea.Height != 0)
         {
-            clearRect.left = static_cast<LONG>(desc.RenderArea.X);
-            clearRect.top = static_cast<LONG>(desc.RenderArea.Y);
-            clearRect.right = static_cast<LONG>(desc.RenderArea.X + desc.RenderArea.Width);
-            clearRect.bottom = static_cast<LONG>(desc.RenderArea.Y + desc.RenderArea.Height);
-            pClearRect = &clearRect;
+            ThrowIf(desc.RenderArea.X > renderWidth || desc.RenderArea.Y > renderHeight ||
+                desc.RenderArea.Width > renderWidth - desc.RenderArea.X ||
+                desc.RenderArea.Height > renderHeight - desc.RenderArea.Y,
+            "RHIRenderingDesc.RenderArea exceeds the attachment extent");
+            
+            m_CurrentRenderArea.left = static_cast<LONG>(desc.RenderArea.X);
+            m_CurrentRenderArea.top = static_cast<LONG>(desc.RenderArea.Y);
+            m_CurrentRenderArea.right = static_cast<LONG>(desc.RenderArea.X + desc.RenderArea.Width);
+            m_CurrentRenderArea.bottom = static_cast<LONG>(desc.RenderArea.Y + desc.RenderArea.Height);
         }
+
+        const D3D12_RECT* pClearRect = &m_CurrentRenderArea;
 
         // Load and DontCare emit nothing: D3D12 cannot discard, and keeping the previous
         // contents is the conservative equivalent of "undefined".
@@ -161,11 +172,6 @@ namespace RHI
             ? SafeCast<DepthStencilViewD3D12>(depthDesc.pView) : nullptr;
         m_CurrentDepthHasStencil = depthDesc.pView != nullptr && depthDesc.HasStencil;
 
-        m_CurrentRenderArea = {};
-        m_bCurrentRenderAreaExplicit = pClearRect != nullptr;
-        if (pClearRect != nullptr)
-            m_CurrentRenderArea = *pClearRect;
-
         m_InProgressRendering = true;
     }
 
@@ -180,7 +186,6 @@ namespace RHI
         m_CurrentDepthTarget = nullptr;
         m_CurrentDepthHasStencil = false;
         m_CurrentRenderArea = {};
-        m_bCurrentRenderAreaExplicit = false;
         m_InProgressRendering = false;
     }
 }
