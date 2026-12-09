@@ -133,7 +133,7 @@ struct TextureViewDesc
 ### 5.2 余项
 
 - **拓扑**：类型（point/line/triangle/patch）进 PSO，具体拓扑（list/strip）进命令列表。目前两端 PSO 都写死 `TRIANGLE` / `TRIANGLE_LIST`，类型这一半还没进描述；
-- **索引缓冲**：`IASetIndexBuffer` 在 VK 侧还是空函数，`DrawIndexed` 因此不可用；
+- **索引缓冲**：两端已可用，绑定入口不带 `nullptr` 解绑语义（Vulkan 表达不了），`offset` 必须按索引宽度对齐；
 - 动态状态不提供"查询当前值"的接口——查询会鼓励"先读再改"的写法，两端都要额外镜像状态。
 
 ---
@@ -168,7 +168,7 @@ struct TextureViewDesc
 
 | 里程碑 | 内容 | 判据 |
 |---|---|---|
-| M2 余项 | 拓扑类型进 PSO、索引缓冲两端、深度链路（真 RTV/DSV + 附件格式校验） | 能画索引网格、能画带深度测试的场景 |
+| M2 余项 | 拓扑类型进 PSO、深度链路（真 RTV/DSV + 附件格式校验） | 能画带深度测试的场景 |
 | M3 | `TextureViewDesc` + 四类视图真建 + 采样器 | 纹理能被采样、能当 UAV 写，双后端一致 |
 | M4 余项 | Vulkan 表绑定修正 + 根描述符方案定案 | 一个 PSO 带两个表（第二个带偏移）能绑对 |
 | M5 | 子资源 barrier、Map 范围、`InitialState`、`const` 描述 | 上传/回读/子资源语义一致，ASan 无越界 |

@@ -18,11 +18,10 @@
 
 ## 1. 总览
 
-**32 条编号条目 + 11 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
+**31 条编号条目 + 11 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
 
 | 编号 | 级别 | 位置 | 问题 | 后果 |
 |---|---|---|---|---|
-| P0-3 | 阻塞 | `VulKanRHI` `CommandListVK_InputAssembly.cpp::IASetIndexBuffer` | 空函数体，`DrawIndexed` 没有 `vkCmdBindIndexBuffer` | 索引绘制不可用；非索引绘制已可出图 |
 | P1-1 | 功能缺失 | `CommandListVK_RootSignature.cpp` 六个 `Set*Root{ConstantBuffer,ShaderResource,UnorderedAccess}View` | 函数体全是 `// TODO` | 根描述符调用不发出绑定，表绑定另见 P1-2 |
 | P1-2 | 逻辑错误 | `CommandListVK_RootSignature.cpp::SetGraphicsRootDescriptorTable` / `::SetComputeRootDescriptorTable` | 绑 descriptor set 时 heap 写死 `{Standard,0}`，且忽略 `offsetInDescriptorsFromTableStart` | 多表/带偏移时绑到同一份错误 set |
 | P1-3 | 功能缺失 | `VulKanRHI` `RHIResourceVulKan.cpp::DeviceVulKan::CreateSamplerState` | 直接 `return nullptr`；`DeleteSamplerState` 空体 | 采样器永不可用，写 descriptor 必带空指针 |
@@ -74,19 +73,6 @@
 ---
 
 ## 2. 详细条目
-
-### P0-3 索引绘制
-
-`IASetIndexBuffer` 是空函数体，`DrawIndexed` 没有 `vkCmdBindIndexBuffer`。拓扑（`IASetPrimitiveTopology` 走 `vkCmdSetPrimitiveTopologyEXT`）与顶点缓冲（`vkCmdBindVertexBuffers`，槽位 1:1 不压缩、空槽留 `VK_NULL_HANDLE`）都已可用。
-
-修法：
-
-```cpp
-vkCmdBindIndexBuffer(m_CommandBuffer, SafeCast<BufferVulKan>(pIndexBuffer)->GetBuffer(), offset,
-                     format == RHIIndexFormat::UINT16 ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32);
-```
-
-注意三点：入参判空；`offset` 要满足格式对齐（UINT16 是 2 字节）；语义对齐 D3D12 侧 `IASetVertexBuffers` 那套 `BufferLocation`/`SizeInBytes` 的做法。
 
 ### P1-1 Vulkan 无 root-level CBV/SRV/UAV
 
@@ -285,7 +271,7 @@ target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 1. **描述符链路（P1-2 → P1-11 → P1-12 → P1-1）**：先修"绑错 set""空纹理槽位""descriptor type 不匹配"三个硬错误，再决定 root descriptor 的长期方案（推荐先立「Vulkan 只支持 descriptor table + push constant」的约束）。P1-3 与 P1-11 一起做，否则采样器仍是空指针。
 2. **内存安全（不依赖图形链路，可以现在修）**：P1-9（CB 对齐后越界读，两端）、P2-19（两端视图越界）、N9（`CreateBuffer` 形参收回 `const`）。P3-1 也可独立修。
 3. **P1-10 / P1-19**：push-constant 索引与反射分类，都是"绑定看起来成功但值不对"的隐蔽错误，做多参数/多资源场景前必须修。
-4. **P0-3 / P1-13 / P1-14 / P1-17**：索引缓冲、D3D12 纹理描述符进对堆、`CopyResource` 类型分派、CB 对齐判断——可以合成一次"小命令与小判断补齐"。
+4. **P1-13 / P1-14 / P1-17**：D3D12 纹理描述符进对堆、`CopyResource` 类型分派、CB 对齐判断——可以合成一次"小命令与小判断补齐"。
 5. **P2-1 / P2-2 / P2-3 / P2-15 / P2-16**：同步正确性与并发。JobSystem 两条影响 `SubsystemControl` 退出，建议和第 2 步一起处理。
 6. **P2-9 / P2-10 / P2-11 / P2-12 / P2-13**：生命周期与上传写入范围，结合校验层验证。
 7. **P2-4 / P2-5 / P2-7 / P2-8 / P3-5**：性能、交换链 Present 侧自愈与测试收尾。
