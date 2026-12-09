@@ -119,18 +119,21 @@ namespace RHI
 
     void CommandListD3D12::IASetIndexBuffer(RHIIndexBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset)
     {
-        if (pIndexBuffer)
-        {
-            BufferD3D12* dxBuffer = static_cast<BufferD3D12*>(pIndexBuffer);
-            D3D12_INDEX_BUFFER_VIEW view = {};  
-            view.BufferLocation = SafeCast<ID3D12Resource>(dxBuffer->GetResource())->GetGPUVirtualAddress() + offset;
-            view.Format = ConvertIndexFormat(format);
-            view.SizeInBytes = (UINT)(dxBuffer->GetSize() - offset);
-            m_pCommandList->IASetIndexBuffer(&view);
-        }
-        else
-        {
-            m_pCommandList->IASetIndexBuffer(nullptr);
-        }
+        // nullptr used to mean "unbind" here, which Vulkan has no equivalent for. The RHI therefore
+        // has no unbind contract: binding nothing is a caller error on both backends.
+        ThrowIf(pIndexBuffer == nullptr, "Index buffer is null");
+
+        BufferD3D12* dxBuffer = SafeCast<BufferD3D12>(pIndexBuffer);
+
+        const UINT indexSize = (format == RHIIndexFormat::Uint16) ? 2u : 4u;
+        ThrowIf(offset % indexSize != 0,
+            "RHIIndexBuffer offset must be a multiple of the index size (" + std::to_string(indexSize) + " bytes)");
+        ThrowIf(offset >= dxBuffer->GetSize(), "RHIIndexBuffer offset is outside the buffer");
+
+        D3D12_INDEX_BUFFER_VIEW view = {};
+        view.BufferLocation = SafeCast<ID3D12Resource>(dxBuffer->GetResource())->GetGPUVirtualAddress() + offset;
+        view.Format = ConvertIndexFormat(format);
+        view.SizeInBytes = (UINT)(dxBuffer->GetSize() - offset);
+        m_pCommandList->IASetIndexBuffer(&view);
     }
 }

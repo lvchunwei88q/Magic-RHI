@@ -1,5 +1,6 @@
 #include "RHICommandListVulKan.h"
 #include <Common/Checker.h>
+#include <string>
 
 namespace RHI
 {
@@ -23,6 +24,22 @@ namespace RHI
             case RHIPrimitiveTopology::TriangleStripAdj: return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP_WITH_ADJACENCY;
             case RHIPrimitiveTopology::ControlPointPatchList: return VK_PRIMITIVE_TOPOLOGY_PATCH_LIST;
             default:                                     return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+            }
+        }
+            
+        /**
+        * @brief Translate a public index format into a Vulkan index type.
+        *
+        * Only two formats exist, and the type also fixes the alignment vkCmdBindIndexBuffer demands
+        * on the offset, so the size comes from the same answer instead of a second switch.
+        */
+        inline VkIndexType ConvertToVkIndexType(RHIIndexFormat format)
+        {
+            switch (format)
+            {
+            case RHIIndexFormat::Uint16: return VK_INDEX_TYPE_UINT16;
+            case RHIIndexFormat::Uint32: return VK_INDEX_TYPE_UINT32;
+            default:                     return VK_INDEX_TYPE_MAX_ENUM;
             }
         }
     }
@@ -103,5 +120,22 @@ namespace RHI
 
     void CommandListVulKan::IASetIndexBuffer(RHIIndexBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset)
     {
+        // There is no unbind in Vulkan, so a null buffer is a caller error instead of a reset.
+        ThrowIf(m_CommandBuffer == VK_NULL_HANDLE, "Unable to bind an index buffer without an active command buffer");
+        ThrowIf(pIndexBuffer == nullptr, "Index buffer is null");
+
+        const VkIndexType indexType = ConvertToVkIndexType(format);
+        ThrowIf(indexType == VK_INDEX_TYPE_MAX_ENUM, "RHIIndexBuffer format is not a valid index format");
+
+        // Vulkan requires the offset to be a multiple of the index size; D3D12 is happy with any
+        // 4-byte aligned location, so the stricter rule is the one the RHI exposes.
+        const uint64_t indexSize = (indexType == VK_INDEX_TYPE_UINT16) ? 2ull : 4ull;
+        ThrowIf(offset % indexSize != 0,
+            "RHIIndexBuffer offset must be a multiple of the index size (" + std::to_string(indexSize) + " bytes)");
+
+        BufferVulKan* vkBuffer = SafeCast<BufferVulKan>(pIndexBuffer);
+        ThrowIf(offset >= vkBuffer->GetSize(), "RHIIndexBuffer offset is outside the buffer");
+
+        vkCmdBindIndexBuffer(m_CommandBuffer, vkBuffer->GetBuffer(), offset, indexType);
     }
 }

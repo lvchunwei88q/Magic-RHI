@@ -162,6 +162,20 @@ void RunHelloTriangleTest(RHI::RHIType type)
         
         ASSERT_TRUE(vertexBuffer != nullptr);
         std::cout << "VertexBuffer created successfully!" << std::endl;
+
+        // The triangle is drawn through the index buffer, so every run exercises IASetIndexBuffer and
+        // DrawIndexed. Uint16 keeps the 2-byte index path covered.
+        uint16_t indices[3] = { 0, 1, 2 };
+        RHI::BufferDesc ibdesc;
+        ibdesc.SizeInBytes = sizeof(indices);
+        ibdesc.Stride = sizeof(uint16_t);
+        ibdesc.InitialData = indices;
+        ibdesc.HeapType = RHI::BufferHeapType::Default;
+        ibdesc.BindFlags = RHI::BufferBindFlag::IndexBuffer;
+        std::shared_ptr<RHI::RHIIndexBuffer> indexBuffer = device->CreateBuffer(ibdesc);
+
+        ASSERT_TRUE(indexBuffer != nullptr);
+        std::cout << "IndexBuffer created successfully!" << std::endl;
         
         std::cout << "Shader compilation..." << std::endl;
         
@@ -341,7 +355,8 @@ void RunHelloTriangleTest(RHI::RHIType type)
             RHI::RHIRect scissorRect = {0, 0, (float)width, (float)height};
             cmdLists[ImageIndex]->RSSetScissorRects(1, &scissorRect);
 
-            cmdLists[ImageIndex]->Draw(3, 0);
+            cmdLists[ImageIndex]->IASetIndexBuffer(indexBuffer.get(), RHI::RHIIndexFormat::Uint16, 0);
+            cmdLists[ImageIndex]->DrawIndexed(3, 0, 0);
 
             // Close the scope before the transition back to Present.
             cmdLists[ImageIndex]->EndRendering();

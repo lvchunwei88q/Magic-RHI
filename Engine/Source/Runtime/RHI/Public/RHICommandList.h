@@ -91,10 +91,15 @@ namespace RHI
          */
         virtual void IASetVertexBuffers(uint32_t startSlot, uint32_t numBuffers, RHIVertexBuffer* const* ppBuffers, const uint64_t* pOffsets = nullptr) = 0;
         /**
-         * @brief
-         * @param pIndexBuffer
-         * @param format
-         * @param offset
+         * @brief Binds the index buffer every subsequent DrawIndexed resolves its indices from.
+         *
+         * The binding is sticky for the command list, like the vertex buffers.
+         *
+         * @param pIndexBuffer Must not be null. There is no unbind: Vulkan cannot express it, so the
+         *                     RHI does not offer it and both backends throw on a null buffer.
+         * @param format       Width of one index; it also fixes what a legal offset is.
+         * @param offset       Byte offset of the first index inside the buffer. Must be a multiple of
+         *                     the index size (2 for Uint16, 4 for Uint32) and inside the buffer.
          */
         virtual void IASetIndexBuffer(RHIIndexBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset = 0) = 0;
 
