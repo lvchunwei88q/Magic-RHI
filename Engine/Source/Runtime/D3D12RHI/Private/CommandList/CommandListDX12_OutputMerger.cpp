@@ -149,6 +149,23 @@ namespace RHI
             }
         }
 
+        // Cache the scope for the Clear* entries: which views are bound, whether the depth
+        // attachment carries a stencil aspect, and the render area to clear. Mirrors what the
+        // Vulkan backend keeps from its VkRenderingInfo.
+        m_CurrentRenderTargets.clear();
+        m_CurrentRenderTargets.reserve(desc.NumColorAttachments);
+        for (uint32_t i = 0; i < desc.NumColorAttachments; ++i)
+            m_CurrentRenderTargets.push_back(SafeCast<RenderTargetViewD3D12>(desc.ColorAttachments[i].pView));
+
+        m_CurrentDepthTarget = depthDesc.pView != nullptr
+            ? SafeCast<DepthStencilViewD3D12>(depthDesc.pView) : nullptr;
+        m_CurrentDepthHasStencil = depthDesc.pView != nullptr && depthDesc.HasStencil;
+
+        m_CurrentRenderArea = {};
+        m_bCurrentRenderAreaExplicit = pClearRect != nullptr;
+        if (pClearRect != nullptr)
+            m_CurrentRenderArea = *pClearRect;
+
         m_InProgressRendering = true;
     }
 
@@ -156,6 +173,14 @@ namespace RHI
     {
         ThrowIf(!m_InProgressRendering,
             "EndRendering was called but no rendering scope is open");
+
+        // Drop the attachment cache together with the scope: a stale entry would let a clear
+        // target a view that the next scope never bound.
+        m_CurrentRenderTargets.clear();
+        m_CurrentDepthTarget = nullptr;
+        m_CurrentDepthHasStencil = false;
+        m_CurrentRenderArea = {};
+        m_bCurrentRenderAreaExplicit = false;
         m_InProgressRendering = false;
     }
 }

@@ -88,6 +88,7 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType,const std::wstring& windowTi
         auto startTime = std::chrono::steady_clock::now();
 
         bool bCheckedBackBufferLoad = false;
+        bool bCheckedClearOutsideScope = false;
         while (true){
             while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
             {
@@ -150,6 +151,47 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType,const std::wstring& windowTi
                         ASSERT_TRUE(bThrew);
                         ASSERT_TRUE(thrownMessage.find("swap chain back buffer") != std::string::npos);
                         std::cout << "Back buffer LoadOp::Load rejected: " << thrownMessage << std::endl;
+                    }
+
+                    // Negative case, once: a clear may only target an attachment of the scope that is
+                    // open right now. D3D12 could clear a bound RTV at any time, but the contract is
+                    // shared with Vulkan, where vkCmdClearAttachments has no meaning outside a scope.
+                    if (!bCheckedClearOutsideScope)
+                    {
+                        bCheckedClearOutsideScope = true;
+
+                        const float outsideScopeColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+                        bool bThrew = false;
+                        std::string thrownMessage;
+                        try
+                        {
+                            cmdLists[ImageIndex]->ClearRenderTargetView(pRTV, outsideScopeColor);
+                        }
+                        catch (const std::exception& e)
+                        {
+                            bThrew = true;
+                            thrownMessage = e.what();
+                        }
+
+                        ASSERT_TRUE(bThrew);
+                        ASSERT_TRUE(thrownMessage.find("open rendering scope") != std::string::npos);
+                        std::cout << "Clear outside the rendering scope rejected: " << thrownMessage << std::endl;
+
+                        bool bDepthThrew = false;
+                        std::string depthThrownMessage;
+                        try
+                        {
+                            cmdLists[ImageIndex]->ClearDepthStencilView(nullptr, RHI::RHIClearFlags::Depth, 1.0f, 0);
+                        }
+                        catch (const std::exception& e)
+                        {
+                            bDepthThrew = true;
+                            depthThrownMessage = e.what();
+                        }
+
+                        ASSERT_TRUE(bDepthThrew);
+                        ASSERT_TRUE(depthThrownMessage.find("Depth stencil view is null") != std::string::npos);
+                        std::cout << "Depth clear rejected: " << depthThrownMessage << std::endl;
                     }
 
                     // Explicit rendering scope; the grey clear rides on LoadOp::Clear.

@@ -167,17 +167,32 @@ namespace RHI
 
         // Clear
         /**
-         * @brief
-         * @param pView
-         * @param colorRGBA
+         * @brief Clears one color attachment of the scope that is currently open.
+         *
+         * The view must be one of the attachments declared by the open BeginRendering call, and the
+         * clear covers that scope's render area. Both are enforced by the backends: a view that is
+         * not bound to the scope throws, and clearing outside a scope throws.
+         *
+         * @param pView      Color attachment view, already bound by the open scope
+         * @param colorRGBA  RGBA clear color
          */
         virtual void ClearRenderTargetView(class RHIRenderTargetView* pView, const float* colorRGBA) = 0;
         /**
-         * @brief
-         * @param pView
-         * @param clearFlags
-         * @param depth
-         * @param stencil
+         * @brief Clears the depth-stencil attachment of the scope that is currently open.
+         *
+         * Same scope rule as ClearRenderTargetView: the view must be the depth-stencil attachment of
+         * the open BeginRendering call, and the clear covers that scope's render area.
+         *
+         * clearFlags is restricted to what both backends can honour:
+         * - no stencil aspect in the scope (RHIRenderingDesc.DepthStencil.HasStencil == false):
+         *   Depth only;
+         * - combined depth-stencil attachment: DepthStencil only, because Vulkan clears both aspects
+         *   in a single attachment clear and cannot touch one of them alone.
+         *
+         * @param pView       Depth-stencil attachment view, already bound by the open scope
+         * @param clearFlags  Which aspects to clear
+         * @param depth       Depth value to write when Depth is set
+         * @param stencil     Stencil value to write when Stencil is set
          */
         virtual void ClearDepthStencilView(class RHIDepthStencilView* pView, RHIClearFlags clearFlags, float depth, uint8_t stencil) = 0;
 

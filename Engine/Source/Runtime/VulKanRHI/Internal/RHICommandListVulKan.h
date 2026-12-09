@@ -146,6 +146,12 @@ namespace RHI
         std::vector<RenderTargetViewVulKan*> m_CurrentRenderTargets;
         VkRect2D m_CurrentRenderArea{};
 
+        // A rendering instance has at most one depth-stencil attachment, so it is cached directly
+        // instead of being looked up by index: vkCmdClearAttachments addresses it as attachment 0
+        // with a DEPTH/STENCIL aspectMask. HasStencil mirrors RHIRenderingDesc.DepthStencil.HasStencil.
+        DepthStencilViewVulKan* m_CurrentDepthTarget = nullptr;
+        bool m_CurrentDepthHasStencil = false;
+
         // Cached currently-bound root signatures (for vkCmdBindDescriptorSets / vkCmdPushConstants access)
         RHIRootSignatureVulKan* m_pCurrentGraphicsRS = nullptr;
         RHIRootSignatureVulKan* m_pCurrentComputeRS = nullptr;

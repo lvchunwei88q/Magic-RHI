@@ -8,6 +8,7 @@
 #include <Common/RHIConfig.h> // RHI configuration
 
 #include <array>
+#include <vector>
 
 #include <RHICommandList.h>
 #include "RHIResourceD3D12.h"
@@ -111,6 +112,16 @@ namespace RHI
         // Tracks BeginRendering / EndRendering pairing. D3D12 has no render-pass object, so this
         // only guards the public contract (Barrier inside a scope, unbalanced calls).
         bool m_InProgressRendering = false;
+
+        // The open scope's attachments and render area. Cached for the same reason the Vulkan
+        // backend caches its VkRenderingInfo fields: ClearRenderTargetView / ClearDepthStencilView
+        // must reject a view the scope never bound, and must clear the scope's render area rather
+        // than the whole surface.
+        std::vector<RenderTargetViewD3D12*> m_CurrentRenderTargets;
+        DepthStencilViewD3D12* m_CurrentDepthTarget = nullptr;
+        bool m_CurrentDepthHasStencil = false;
+        D3D12_RECT m_CurrentRenderArea = {};
+        bool m_bCurrentRenderAreaExplicit = false;
     };
 
     using GraphicsCommandListD3D12 = CommandListD3D12;

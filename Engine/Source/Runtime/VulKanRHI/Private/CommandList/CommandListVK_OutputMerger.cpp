@@ -178,6 +178,10 @@ namespace RHI
             m_CurrentRenderTargets.push_back(SafeCast<RenderTargetViewVulKan>(desc.ColorAttachments[i].pView));
         m_CurrentRenderArea = renderArea;
 
+        m_CurrentDepthTarget = depthDesc.pView != nullptr
+            ? SafeCast<DepthStencilViewVulKan>(depthDesc.pView) : nullptr;
+        m_CurrentDepthHasStencil = depthDesc.pView != nullptr && depthDesc.HasStencil;
+
         ThrowIf(m_pfnCmdBeginRenderingKHR == nullptr, "vkCmdBeginRenderingKHR was not loaded");
         m_pfnCmdBeginRenderingKHR(m_CommandBuffer, &renderingInfo);
         m_InProgressRendering = true;
@@ -194,6 +198,8 @@ namespace RHI
         // ClearRenderTargetView resolve attachment indices against a previous scope.
         m_CurrentRenderTargets.clear();
         m_CurrentRenderArea = {};
+        m_CurrentDepthTarget = nullptr;
+        m_CurrentDepthHasStencil = false;
         m_InProgressRendering = false;
     }
 }
