@@ -38,9 +38,9 @@ namespace RHI
             != m_CurrentRenderTargets.end();
         ThrowIf(!bBound, kClearTargetNotBound);
 
-        const D3D12_RECT* pClearRect = &m_CurrentRenderArea;
+        // One rect, always: the scope resolved "unspecified" into the full extent when it opened.
         m_pCommandList->ClearRenderTargetView(*pRTView->GetCPUDescriptorHandle(), colorRGBA,
-            pClearRect != nullptr ? 1u : 0u, pClearRect);
+            1u, &m_CurrentRenderArea);
     }
 
     void CommandListD3D12::ClearDepthStencilView(RHIDepthStencilView* pView, RHIClearFlags clearFlags, float depth, uint8_t stencil)
@@ -67,8 +67,8 @@ namespace RHI
         if (bStencil)
             d3dClearFlags |= D3D12_CLEAR_FLAG_STENCIL;
 
-        const D3D12_RECT* pClearRect = &m_CurrentRenderArea;
+        // One rect, always: the scope resolved "unspecified" into the full extent when it opened.
         m_pCommandList->ClearDepthStencilView(*pDSView->GetCPUDescriptorHandle(), d3dClearFlags,
-            depth, stencil, pClearRect != nullptr ? 1u : 0u, pClearRect);
+            depth, stencil, 1u, &m_CurrentRenderArea);
     }
 }

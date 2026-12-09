@@ -113,18 +113,11 @@ namespace RHI
         m_CurrentRenderArea.bottom = static_cast<LONG>(renderHeight);
         if (desc.RenderArea.Width != 0 && desc.RenderArea.Height != 0)
         {
-            ThrowIf(desc.RenderArea.X > renderWidth || desc.RenderArea.Y > renderHeight ||
-                desc.RenderArea.Width > renderWidth - desc.RenderArea.X ||
-                desc.RenderArea.Height > renderHeight - desc.RenderArea.Y,
-            "RHIRenderingDesc.RenderArea exceeds the attachment extent");
-            
             m_CurrentRenderArea.left = static_cast<LONG>(desc.RenderArea.X);
             m_CurrentRenderArea.top = static_cast<LONG>(desc.RenderArea.Y);
             m_CurrentRenderArea.right = static_cast<LONG>(desc.RenderArea.X + desc.RenderArea.Width);
             m_CurrentRenderArea.bottom = static_cast<LONG>(desc.RenderArea.Y + desc.RenderArea.Height);
         }
-
-        const D3D12_RECT* pClearRect = &m_CurrentRenderArea;
 
         // Load and DontCare emit nothing: D3D12 cannot discard, and keeping the previous
         // contents is the conservative equivalent of "undefined".
@@ -138,7 +131,7 @@ namespace RHI
             ThrowIf(renderTarget == nullptr, "Render target view is not a D3D12 render target view");
 
             m_pCommandList->ClearRenderTargetView(*renderTarget->GetCPUDescriptorHandle(),
-                attachment.ClearColor, pClearRect != nullptr ? 1u : 0u, pClearRect);
+                attachment.ClearColor, 1u, &m_CurrentRenderArea);
         }
 
         if (depthDesc.pView != nullptr)
@@ -156,7 +149,7 @@ namespace RHI
 
                 m_pCommandList->ClearDepthStencilView(*depthStencilView->GetCPUDescriptorHandle(),
                     clearFlags, depthDesc.ClearDepth, depthDesc.ClearStencil,
-                    pClearRect != nullptr ? 1u : 0u, pClearRect);
+                    1u, &m_CurrentRenderArea);
             }
         }
 
