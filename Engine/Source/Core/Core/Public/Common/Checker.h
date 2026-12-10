@@ -21,18 +21,27 @@ using UINT = unsigned int;
     #define MAGIC_IN_IDE 1
   #elif defined(__cppcheck__) || defined(__clang_tidy__)
     #define MAGIC_IN_IDE 1
+  #elif defined(CLICE_LSP)
+    #define MAGIC_IN_IDE 1
   #else
     #define MAGIC_IN_IDE 0
   #endif
 #endif
 
 /*
-* This is used to control the compiler (MSVC) compilation settings.
-* Note that you should not use the tools here casually unless you know what you are doing.
+* This is used for compilation settings in MSVC and GCC.
+* Note, unless you know what you're doing, don't use this tool casually.
 */
-
-#define DISABLE_DLL_WARNINGS_PUSH __pragma(warning(push)) __pragma(warning(disable: 4251))
-#define DISABLE_DLL_WARNINGS_POP __pragma(warning(pop))
+#if defined(_MSC_VER)
+    #define DISABLE_DLL_WARNINGS_PUSH __pragma(warning(push)) __pragma(warning(disable: 4251))
+    #define DISABLE_DLL_WARNINGS_POP  __pragma(warning(pop))
+#elif defined(__GNUC__) || defined(__clang__)
+    #define DISABLE_DLL_WARNINGS_PUSH _Pragma("GCC diagnostic push") _Pragma("GCC diagnostic ignored \"-Wattributes\"")
+    #define DISABLE_DLL_WARNINGS_POP  _Pragma("GCC diagnostic pop")
+#else
+    #define DISABLE_DLL_WARNINGS_PUSH
+    #define DISABLE_DLL_WARNINGS_POP
+#endif
 
 template<typename To, typename From>
 inline To* SafeCast(From* ptr) {
@@ -61,12 +70,18 @@ inline To* SafeCast(From* ptr) {
     return nullptr;
 }
 
+#ifdef __linux__
+    #define sprintf_s(buf, ...) snprintf((buf), sizeof(buf), __VA_ARGS__)
+#endif
 inline std::string HrToString(HRESULT hr)
 {
     char s_str[64] = {};
     sprintf_s(s_str, "HRESULT of 0x%08X", static_cast<UINT>(hr));
     return std::string(s_str);
 }
+#ifdef __linux__
+    #undef sprintf_s
+#endif
 
 class HrException : public std::runtime_error
 {
