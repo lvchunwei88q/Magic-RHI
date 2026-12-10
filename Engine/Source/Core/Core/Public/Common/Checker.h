@@ -1,14 +1,20 @@
 #pragma once
 
 #include <cassert>
+#include <cstdint>
 #include <type_traits>
 #include <stdexcept>
 
+// To make sure the definition doesn’t conflict,
+// we use RESULT as the result value (it’s also defined in WinAdapter on Linux and in Windows header files on Windows).
+using RESULT = signed int;
+// Some Windows-specific code (D3D12RHI) needs this kind of definition
+#if defined(_WIN32) && !defined(_HRESULT_DEFINED)
 using HRESULT = long;
-using UINT = unsigned int;
+#endif
 
-#ifndef FAILED
-#define FAILED(hr) (((HRESULT)(hr)) < 0)
+#ifndef MAGIC_FAILED
+#define MAGIC_FAILED(hr) ((hr) < 0)
 #endif
 
 #ifndef MAGIC_IN_IDE
@@ -71,12 +77,12 @@ inline To* SafeCast(From* ptr) {
 }
 
 #ifdef __linux__
-    #define sprintf_s(buf, ...) snprintf((buf), sizeof(buf), __VA_ARGS__)
+    #define sprintf_s snprintf
 #endif
-inline std::string HrToString(HRESULT hr)
+inline std::string HrToString(RESULT hr)
 {
     char s_str[64] = {};
-    sprintf_s(s_str, "HRESULT of 0x%08X", static_cast<UINT>(hr));
+    sprintf_s(s_str, sizeof(s_str), "RESULT of 0x%08X", static_cast<uint32_t>(hr));
     return std::string(s_str);
 }
 #ifdef __linux__
@@ -86,19 +92,29 @@ inline std::string HrToString(HRESULT hr)
 class HrException : public std::runtime_error
 {
 public:
-    explicit HrException(HRESULT hr) : std::runtime_error(HrToString(hr)), m_hr(hr) {}
-    HRESULT Error() const { return m_hr; }
+    explicit HrException(RESULT hr) : std::runtime_error(HrToString(hr)), m_hr(hr) {}
+    RESULT Error() const { return m_hr; }
 private:
-    const HRESULT m_hr;
+    const RESULT m_hr;
 };
 
+#if defined(_WIN32)
 inline void ThrowIfFailed(HRESULT hr)
 {
-    if (FAILED(hr))
+    if (MAGIC_FAILED(static_cast<RESULT>(hr)))
+    {
+        throw HrException(static_cast<RESULT>(hr));
+    }
+}
+#else
+inline void ThrowIfFailed(RESULT hr)
+{
+    if (MAGIC_FAILED(hr))
     {
         throw HrException(hr);
     }
 }
+#endif
 
 template<typename T>
 inline void ThrowErrorMessage(T&& message)
