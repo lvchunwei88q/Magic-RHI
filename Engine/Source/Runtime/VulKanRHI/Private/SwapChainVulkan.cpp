@@ -368,6 +368,10 @@ namespace RHI
         images.resize(imageCount);
         vkGetSwapchainImagesKHR(GetDevice(), m_SwapChain, &imageCount, images.data());
 
+        // Logged because the count is the driver's choice, not ours: per-image resources must be
+        // sized from GetBackBufferCount() rather than from RHI_MULTI_BUFFERING.
+        Core::InfoCapture::Capture("SwapChainVulKan: " + std::to_string(imageCount) + " images");
+
         m_pBackBuffers.resize(imageCount);
         for (size_t i = 0; i < imageCount; ++i)
         {   

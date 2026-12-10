@@ -197,6 +197,8 @@ namespace RHI
         RHIRenderTargetView* GetRenderTargetView(uint32_t index) const override;
         RHITextureFormat GetRenderTargetFormat() const override;
         RHITexture* GetBackBuffer(uint32_t index) const override;
+        // The driver decides how many images we got, so report what vkGetSwapchainImagesKHR returned
+        uint32_t GetBackBufferCount() const override { return static_cast<uint32_t>(m_pBackBuffers.size()); }
         // Get GraphicsQueueRequirements
         std::unique_ptr<GraphicsQueueRequirements> GetGraphicsQueueRequirements() const override;
 

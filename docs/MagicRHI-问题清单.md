@@ -18,7 +18,7 @@
 
 ## 1. 总览
 
-**30 条编号条目 + 10 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
+**30 条编号条目 + 9 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
 
 | 编号 | 级别 | 位置 | 问题 | 后果 |
 |---|---|---|---|---|
@@ -60,7 +60,6 @@
 | N1 | `DescriptorHeapVulKan.cpp::AllocateDescriptorSet` / `::Free` / 析构 | 每个描述符新建一条 1-binding `VkDescriptorSetLayout`，`Free` 只 `Release()` 绑定，堆析构只毁 pool，layout 从不销毁 | 长期反复分配持续泄漏 descriptor set layout |
 | N2 | `RHIPipelineStateVulkan.cpp`（计算管线 `Initialize`） | 局部 `VkPipelineLayoutCreateInfo`（`setLayoutCount=0`、`pushConstantRangeCount=0`）从未使用，实际传的是 `rootSig->GetPipelineLayout()` | 死代码，易误读为"计算管线用了独立 layout" |
 | N3 | `RHIResourceVulKan.cpp` `BufferVulKan::GetGPUVirtualAddress` / `ShaderResourceViewVulKan::GetGPUVirtualAddress` | 前者恒返回 0；后者对纹理返回 `VkImageView` 句柄、对 buffer 返回 `m_Offset` | Vulkan 没有"buffer GPU 虚拟地址"这一公共概念；非零值看起来"有效"，更容易误导 root descriptor 路径 |
-| N5 | `Tests/TestSwapChain/TestSwapChain.cpp`、`Tests/TestHelloTriangle/TestHelloTriangle.cpp` | 用 `ImageIndex` 直接索引 `cmdPools[ImageIndex]` / `cmdLists[ImageIndex]`，未校验 `< RHI_MULTI_BUFFERING` | `AcquireNextImage` 返回 `UINT32_MAX` 时越界 |
 | N7 | `RHICommandListD3D12.cpp` / `RHICommandListVulKan.cpp` `::SetGraphicsQueueRequirements` | 第一句就是 `if (Info->GetType() != ...)`，`Info == nullptr` 崩在虚调用上；紧接着的 `SafeCast` 判空说明本意要判 | 接口收裸指针，调用方传空即崩 |
 | N8 | `SwapChainVulkan.cpp` / `SwapChainD3D12.cpp` `::GetGraphicsQueueRequirements` | 每次调用 `std::make_unique`，而两个测试在帧循环里每帧调一次，随后 `SetGraphicsQueueRequirements` 又整份拷贝 | 一帧一次 new/delete 的纯冗余；结构只有 5 个字段，生命周期就是本帧 |
 | N9 | `RHIInterface.h` `Device::CreateBuffer` | 形参是 `BufferDesc&` 而非 `const BufferDesc&`，后端借机就地改写调用方对象 | 调用方 desc 被静默改大，`const` 语义丢失，无法传临时对象 |

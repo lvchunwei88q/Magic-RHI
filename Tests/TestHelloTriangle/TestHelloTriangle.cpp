@@ -217,10 +217,13 @@ void RunHelloTriangleTest(RHI::RHIType type)
         ASSERT_TRUE(graphicsPSO && graphicsPSO->IsValid());
         std::cout << "GraphicsPipelineState created successfully!" << std::endl;
 
-        std::vector<std::shared_ptr<RHI::RHICommandPool>> cmdPools (RHI_MULTI_BUFFERING);
-        std::vector<std::shared_ptr<RHI::RHICommandList>> cmdLists (RHI_MULTI_BUFFERING);
+        // One pool and one list per swap chain image. The count comes from the swap chain, because
+        // Vulkan may hand back more images than we asked for while D3D12 is fixed at BufferCount.
+        const uint32_t BackBufferCount = swapChain->GetBackBufferCount();
+        std::vector<std::shared_ptr<RHI::RHICommandPool>> cmdPools (BackBufferCount);
+        std::vector<std::shared_ptr<RHI::RHICommandList>> cmdLists (BackBufferCount);
 
-        for (size_t i = 0; i < RHI_MULTI_BUFFERING; ++i)
+        for (uint32_t i = 0; i < BackBufferCount; ++i)
         {
             cmdPools[i] = device->CreateCommandPool (RHI::RHICmdType::Graphics);
             cmdLists[i] = device->CreateCommandList (cmdPools[i]);
@@ -246,6 +249,7 @@ void RunHelloTriangleTest(RHI::RHIType type)
 
             device->GetFrameCommandQueue()->BeginFrame();
             uint32_t ImageIndex = swapChain->AcquireNextImage ();
+            ASSERT_TRUE(ImageIndex < cmdPools.size(), "AcquireNextImage returned an index outside the back buffer range");
             device->GetFrameCommandQueue()->ResetCommandPoolMemory(cmdPools[ImageIndex].get ());
             auto GQSCInfo = swapChain->GetGraphicsQueueRequirements();
             device->GetFrameCommandQueue()->SetGraphicsQueueRequirements(GQSCInfo.get());

@@ -144,6 +144,8 @@ namespace RHI
         RHITextureFormat GetRenderTargetFormat() const override;
         // Get back buffer
         RHITexture* GetBackBuffer(uint32_t index) const override;
+        // BufferCount is fixed at creation, so the answer is the same as the array size
+        uint32_t GetBackBufferCount() const override { return RHI_MULTI_BUFFERING; }
         // Get graphicsQueueRequirements
         std::unique_ptr<GraphicsQueueRequirements> GetGraphicsQueueRequirements() const override;
 

@@ -341,6 +341,13 @@ namespace RHI
          */
         virtual RHITexture* GetBackBuffer(uint32_t index) const = 0;
         /**
+         * @brief Number of images the swap chain actually rotates through.
+         * @note This is the backend's answer, not RHI_MULTI_BUFFERING: D3D12 creates exactly
+         *       RHI_MULTI_BUFFERING buffers, while Vulkan may receive more images than requested.
+         *       Per-image resources must be sized from this value and indexed by AcquireNextImage().
+         */
+        virtual uint32_t GetBackBufferCount() const = 0;
+        /**
          * @brief
          * @return
          */
