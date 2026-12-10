@@ -2,53 +2,27 @@
 #include <chrono>
 #include <cstdint>
 #include <iostream>
-#include <windows.h>
+#include <string>
 
 #include <CoreMinimal.h>
 #include <RHI.hpp>
 #include <IO.h>
 
 #include "../Common/TestFramework.h"
+#include "../Common/TestWindow.h"
 
-uint32_t x, y; // windows size 
-bool ExeSetSize = false;
-
-LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
-{
-    switch (uMsg)
-    {
-    case WM_DESTROY:
-        PostQuitMessage(0);
-        return 0;
-    case WM_SIZE:
-    {
-        UINT width = LOWORD(lParam);
-        UINT height = HIWORD(lParam);
-        if (width > 0 && height > 0)
-        {
-            x = width;
-            y = height;
-            ExeSetSize = true;
-        }
-        return 0;
-    }
-    default:
-        return DefWindowProc(hwnd, uMsg, wParam, lParam);
-    }
-}
-
-std::wstring GetRHIWindowName(RHI::RHIType type)
+std::string GetRHIWindowName(RHI::RHIType type)
 {
     if (EnumHasAnyFlags(type, RHI::RHIType::None)) {
-        return L"RHI None Window";
+        return "RHI None Window";
     }else if (EnumHasAnyFlags(type, RHI::RHIType::D3D12)) {
-        return L"RHI D3D12 Window";
+        return "RHI D3D12 Window";
     }else if (EnumHasAnyFlags(type, RHI::RHIType::VulKan)) {
-        return L"RHI Vulkan Window";
+        return "RHI Vulkan Window";
     }else if (EnumHasAnyFlags(type, RHI::RHIType::Unknown)) {
-        return L"RHI Unknown Window";
+        return "RHI Unknown Window";
     }else{
-        return L"RHI Unknown Window";
+        return "RHI Unknown Window";
     }
 }
 
@@ -79,28 +53,15 @@ void RunHelloTriangleTest(RHI::RHIType type)
             });
         }
 
-        const wchar_t CLASS_NAME[] = L"RHIWindowClass";
-        
-        WNDCLASS wc = {0};
-        wc.lpfnWndProc = WindowProc;
-        wc.hInstance = GetModuleHandle(nullptr);
-        wc.lpszClassName = CLASS_NAME;
-        wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-        
-        RegisterClass(&wc);
+        std::string windowName = GetRHIWindowName(type);
 
-        std::wstring windowName = GetRHIWindowName(type);
-        
-        HWND hwnd = CreateWindowEx(
-            0, CLASS_NAME, windowName.c_str(), WS_OVERLAPPEDWINDOW,
-            CW_USEDEFAULT, CW_USEDEFAULT, 800, 600,
-            nullptr, nullptr, GetModuleHandle(nullptr), nullptr
-        );
-        
-        // Use a test assertion instead of the original return 1;
-        EXPECT_TRUE(hwnd != nullptr);
+        TestWindow::SizeState SizeState;
+        PLFWwindow* window = TestWindow::Create(800, 600, windowName, SizeState);
+        EXPECT_TRUE(window != nullptr);
 
-        ShowWindow(hwnd, SW_SHOW);
+        // The RHI still takes the native handle; PLFW owns the window and its message pump.
+        RHI::NativeWindowHandle windowHandle = TestWindow::GetNativeHandle(window);
+        ASSERT_TRUE(windowHandle.Window != 0);
         
         std::cout << "Initializing Device..." << std::endl;
 
@@ -118,10 +79,6 @@ void RunHelloTriangleTest(RHI::RHIType type)
         std::cout << "Feature Level: " << GetFeatureLevelName(device->GetFeatureLevel()) << std::endl;
         std::cout << "Shader Model Version: " << ShaderModelToString(device->GetShaderModelVersion()) << std::endl;
         std::wcout << L"Device initialized successfully: " << device->GetAdapterName() << std::endl;
-        
-        RHI::NativeWindowHandle windowHandle;
-        windowHandle.hwnd = reinterpret_cast<uint64_t>(hwnd);
-        windowHandle.hinstance = reinterpret_cast<uint64_t>(GetModuleHandle(nullptr));
 
         RHI::SwapChainDesc swapChainDesc = {};
         swapChainDesc.WindowHandle = windowHandle;
@@ -271,31 +228,13 @@ void RunHelloTriangleTest(RHI::RHIType type)
 
         std::cout << "CommandList created successfully!" << std::endl;
 
-        MSG msg = {};
-        
         const auto StartTime = std::chrono::steady_clock::now();
-        bool bShouldQuit = false;
         uint64_t FrameCount = 0;
 
-        while (!bShouldQuit)
+        // PLFW drives the message pump; closing the window flips should-close and ends the loop.
+        while (!plfwWindowShouldClose(window))
         {
-            while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
-            {
-                if (msg.message == WM_QUIT) {
-                    // When the previous backend window closed, WM_DESTROY -> PostQuitMessage would leave a WM_QUIT in the thread queue.
-                    // If this window is still alive, ignore it (exit relies only on the timer below); only really exit if this window has been closed.
-                    if (!IsWindow(hwnd)) {
-                        bShouldQuit = true;
-                        break;
-                    }
-                    continue;
-                }
-                TranslateMessage(&msg);
-                DispatchMessage(&msg);
-            }
-            if (bShouldQuit) {
-                break;
-            }
+            plfwPollEvents();
 
             const auto ElapsedSeconds = std::chrono::duration_cast<std::chrono::seconds>(
                 std::chrono::steady_clock::now() - StartTime).count();
@@ -379,10 +318,10 @@ void RunHelloTriangleTest(RHI::RHIType type)
             device->GetFrameCommandQueue()->EndFrame();
             ++FrameCount;
             
-            if (ExeSetSize) {
-                ExeSetSize = false;
+            if (SizeState.bPending) {
+                SizeState.bPending = false;
                 device->GetFrameCommandQueue()->WaitForGPU();
-                swapChain->Resize(x, y);
+                swapChain->Resize(SizeState.Width, SizeState.Height);
             }
         }
 
@@ -393,12 +332,11 @@ void RunHelloTriangleTest(RHI::RHIType type)
         // ========== WaitForGPU ==========
         device->GetFrameCommandQueue ()->WaitForGPU ();
 
-        // Close the window first and unregister the window class, so the next backend can recreate a window with the same class name
-        if (hwnd) {
-            DestroyWindow(hwnd);
-            hwnd = nullptr;
-        }
-        UnregisterClass(CLASS_NAME, GetModuleHandle(nullptr));
+        // Release the swap chain while both the device and the window are still alive, then hand the
+        // window back to PLFW. PLFW unregisters its own window class, so the next backend can open a
+        // window with the same title.
+        swapChain.reset();
+        TestWindow::Destroy(window);
     }
     // cleanup subsystem
     Core::SubsystemControl::Uninstall();

@@ -1,32 +1,16 @@
 #include <Subsystem/Subsystem.h>
 #include <iostream>
-#include <windows.h>
+#include <string>
 #include <CoreMinimal.h>
 #include <RHI.hpp>
 #include <IO.h>
 #include <chrono>
+#include <thread>
+
 #include "../Common/TestFramework.h"
+#include "../Common/TestWindow.h"
 
-uint32_t x, y;
-bool ExeSetSize = false;
-
-LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
-{
-    switch (uMsg)
-    {
-    case WM_DESTROY: return 0;
-    case WM_SIZE:
-    {
-        UINT width = LOWORD(lParam);
-        UINT height = HIWORD(lParam);
-        if (width > 0 && height > 0) { x = width; y = height; ExeSetSize = true; }
-        return 0;
-    }
-    default: return DefWindowProc(hwnd, uMsg, wParam, lParam);
-    }
-}
-
-void RunTestDeviceAndSwapChain(RHI::RHIType rhiType,const std::wstring& windowTitle)
+void RunTestDeviceAndSwapChain(RHI::RHIType rhiType, const std::string& windowTitle)
 {
     Core::SubsystemControl::Init();
     {
@@ -42,28 +26,19 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType,const std::wstring& windowTi
             });
         }
 
-        std::wstring windowName = L"RHIWindowClass_" + windowTitle;
-        WNDCLASS wc = {0};
-        wc.lpfnWndProc = WindowProc;
-        wc.hInstance = GetModuleHandle(nullptr);
-        wc.lpszClassName = windowName.c_str();
-        wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-        RegisterClass(&wc);
+        TestWindow::SizeState SizeState;
+        PLFWwindow* window = TestWindow::Create(800, 600, windowTitle, SizeState);
+        ASSERT_TRUE(window != nullptr);
 
-        HWND hwnd = CreateWindowEx(0, windowName.c_str(), windowTitle.c_str(), WS_OVERLAPPEDWINDOW,
-                                CW_USEDEFAULT, CW_USEDEFAULT, 800, 600, nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
-        ASSERT_TRUE(hwnd != nullptr);
-        ShowWindow(hwnd, SW_SHOW);
+        // The RHI still takes the native handle; PLFW owns the window and its message pump.
+        RHI::NativeWindowHandle windowHandle = TestWindow::GetNativeHandle(window);
+        ASSERT_TRUE(windowHandle.Window != 0);
 
         RHIAPILoader* loader = RHIModule::GetRHILoader();
         ASSERT_TRUE(loader->Load(rhiType));
 
         auto device = loader->CreateDevice();
         ASSERT_TRUE(device && device->Initialize() && device->IsValid());
-        
-        RHI::NativeWindowHandle windowHandle;
-        windowHandle.hwnd = reinterpret_cast<uint64_t>(hwnd);
-        windowHandle.hinstance = reinterpret_cast<uint64_t>(GetModuleHandle(nullptr));
 
         RHI::SwapChainDesc swapChainDesc = {};
         swapChainDesc.WindowHandle = windowHandle;
@@ -84,18 +59,13 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType,const std::wstring& windowTi
             ASSERT_TRUE (cmdLists[i] && cmdLists[i].get () != nullptr);
         }
 
-        MSG msg = {};
-        auto startTime = std::chrono::steady_clock::now();
-
         bool bCheckedBackBufferLoad = false;
         bool bCheckedClearOutsideScope = false;
-        while (true){
-            while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
-            {
-                TranslateMessage(&msg);
-                DispatchMessage(&msg);
-            }
+        auto startTime = std::chrono::steady_clock::now();
 
+        // PLFW drives the message pump; closing the window flips should-close and ends the loop.
+        while (!plfwWindowShouldClose(window)){
+            plfwPollEvents();
 
             auto currentTime = std::chrono::steady_clock::now();
             auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(currentTime - startTime).count();
@@ -220,26 +190,24 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType,const std::wstring& windowTi
 
             device->GetFrameCommandQueue()->EndFrame();
 
-            if (ExeSetSize) 
-            { 
-                ExeSetSize = false;
+            if (SizeState.bPending)
+            {
+                SizeState.bPending = false;
                 device->GetFrameCommandQueue()->WaitForGPU();
-                swapChain->Resize(x, y);
+                swapChain->Resize(SizeState.Width, SizeState.Height);
             }
         }
 
-        // Cleanup
-        if (hwnd) {
-            device->GetFrameCommandQueue()->WaitForGPU();
-            DestroyWindow(hwnd);
-            hwnd = nullptr;
-        }
-        UnregisterClass(windowName.c_str(), GetModuleHandle(nullptr));
+        // Cleanup: wait for the GPU, release the swap chain while device and window are both alive,
+        // then hand the window back to PLFW.
+        device->GetFrameCommandQueue()->WaitForGPU();
+        swapChain.reset();
+        TestWindow::Destroy(window);
     }
     Core::SubsystemControl::Uninstall();
 
-    // Wait a moment before exiting to make sure Windows has finished its asynchronous cleanup.
-    Sleep(10); 
+    // Wait a moment before exiting to make sure the OS has finished its asynchronous cleanup.
+    std::this_thread::sleep_for(std::chrono::milliseconds(10)); 
 }
 
 int testCount = 0;
@@ -248,7 +216,7 @@ void TestDeviceAndSwapChainVulkan()
 {
     if (EnumHasAnyFlags (type, RHI::RHIType::VulKan)) {
         std::cout << "Running SwapChain Test with Vulkan..." << std::endl;
-        RunTestDeviceAndSwapChain (RHI::RHIType::VulKan, L"Vulkan SwapChain Test");
+        RunTestDeviceAndSwapChain (RHI::RHIType::VulKan, "Vulkan SwapChain Test");
         testCount++;
     }
 
@@ -261,7 +229,7 @@ void TestDeviceAndSwapChainD3D12()
 {
     if(EnumHasAnyFlags(type, RHI::RHIType::D3D12)) {
         std::cout << "Running SwapChain Test with D3D12..." << std::endl;
-        RunTestDeviceAndSwapChain(RHI::RHIType::D3D12, L"D3D12 SwapChain Test");
+        RunTestDeviceAndSwapChain(RHI::RHIType::D3D12, "D3D12 SwapChain Test");
         testCount++;
     }
     
