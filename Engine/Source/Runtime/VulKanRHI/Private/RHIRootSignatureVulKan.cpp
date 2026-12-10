@@ -4,6 +4,10 @@
 
 #include <Common/Checker.h>
 #include <map>
+
+// Disable min/max macros from Windows headers, which can conflict with std::min/std::max
+#undef max
+#undef min
 #include <algorithm>
 
 namespace RHI
