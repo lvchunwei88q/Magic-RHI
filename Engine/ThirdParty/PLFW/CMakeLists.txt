@@ -51,7 +51,7 @@ if (PLFW_BUILD_WAYLAND)
     endif()
 
     macro(generate_wayland_protocol protocol_file)
-        set(protocol_path "${PLFW_SOURCE_DIR}/deps/wayland/${protocol_file}")
+        set(protocol_path "${CMAKE_CURRENT_SOURCE_DIR}/deps/wayland/${protocol_file}")
 
         string(REGEX REPLACE "\\.xml$" "-client-protocol.h" header_file ${protocol_file})
         string(REGEX REPLACE "\\.xml$" "-client-protocol-code.h" code_file ${protocol_file})
