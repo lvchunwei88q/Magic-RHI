@@ -14,10 +14,17 @@ namespace RHI
 {
 /**
  * @brief Native Window Handle
+ *
+ * Field names carry no platform meaning; the platform decides what each one points at:
+ * - Windows: `Window` = HWND, `Instance` = HINSTANCE
+ * - Wayland: `Window` = wl_surface*, `Instance` = wl_display*
+ *
+ * The caller fills both from its windowing layer (PLFW), and the backend that cannot use the pair
+ * it is given must say so instead of reinterpreting the fields.
  */
 struct NativeWindowHandle {
-    uint64_t hwnd;       // Windows: HWND；Wayland: wl_surface*
-    uint64_t hinstance;  // Windows: HINSTANCE；Wayland: wl_display*
+    uint64_t Window   = 0;
+    uint64_t Instance = 0;
 };
 
 /**

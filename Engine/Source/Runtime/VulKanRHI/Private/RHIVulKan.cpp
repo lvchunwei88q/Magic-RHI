@@ -868,14 +868,14 @@ namespace RHI
 #if defined(_WIN32)
         VkWin32SurfaceCreateInfoKHR createInfo{};
         createInfo.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
-        createInfo.hwnd = reinterpret_cast<HWND>(windowHandle.hwnd); // HWND
-        createInfo.hinstance = reinterpret_cast<HINSTANCE>(windowHandle.hinstance); // HINSTANCE
+        createInfo.hwnd = reinterpret_cast<HWND>(windowHandle.Window); // HWND
+        createInfo.hinstance = reinterpret_cast<HINSTANCE>(windowHandle.Instance); // HINSTANCE
         result = vkCreateWin32SurfaceKHR(m_Instance, &createInfo, nullptr, &m_Surface);
 #elif defined(__linux__)
         VkWaylandSurfaceCreateInfoKHR createInfo{};
         createInfo.sType = VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR;
-        createInfo.display = reinterpret_cast<wl_display*>(windowHandle.hinstance); // wl_display*
-        createInfo.surface = reinterpret_cast<wl_surface*>(windowHandle.hwnd);      // wl_surface*
+        createInfo.display = reinterpret_cast<wl_display*>(windowHandle.Instance); // wl_display*
+        createInfo.surface = reinterpret_cast<wl_surface*>(windowHandle.Window);   // wl_surface*
         result = vkCreateWaylandSurfaceKHR(m_Instance, &createInfo, nullptr, &m_Surface);
 #endif
 

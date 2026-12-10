@@ -30,9 +30,9 @@ namespace RHI
     {
         m_Initialization = InitialState::Initialize;
         // Get the window handle from the device
-        HWND windowHandle = reinterpret_cast<HWND>(desc.WindowHandle.hwnd);
+        HWND windowHandle = reinterpret_cast<HWND>(desc.WindowHandle.Window);
         // You usually don't need to use this
-        HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(desc.WindowHandle.hinstance);
+        HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(desc.WindowHandle.Instance);
 
         m_pRHI = SafeCast<DeviceD3D12>(device);
         if (!m_pRHI)
