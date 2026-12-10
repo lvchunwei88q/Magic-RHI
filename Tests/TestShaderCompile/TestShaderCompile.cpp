@@ -379,7 +379,7 @@ void TestShaderCompilation()
         std::cout << "Testing concurrent shader compilation and reflection..." << std::endl;
 
         RHIAPILoader* loader = RHIModule::GetRHILoader();
-        const std::string executablePath = IO::ToNarrowString(IO::AbsolutePath::Get().GetExecutableDirectory());
+        const std::string executablePath = IO::AbsolutePath::Get().GetEngineDirectory().string();
         const std::string shaderPath = executablePath + "\\..\\..\\Tests\\TestShaderCompile\\Shader";
         std::array<ShaderTestInput, 3> shaders = {{
             { "testVS.hlsl", "vs_6_0", {} },

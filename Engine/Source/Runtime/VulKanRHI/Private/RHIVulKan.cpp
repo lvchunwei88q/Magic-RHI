@@ -431,7 +431,7 @@ namespace RHI
         m_Initialization = InitialState::Initialize;
 
 		// Set the environment variable to specify the path for Vulkan layers
-		std::wstring layerPath = IO::AbsolutePath::Get().GetExecutableDirectory();
+		std::wstring layerPath = IO::AbsolutePath::Get().GetEngineDirectory().wstring();
         if (!SetEnvironmentVariableW(L"VK_ADD_LAYER_PATH", layerPath.c_str()))
         {
             ThrowErrorMessage("Failed to set environment variable for Vulkan layers");
