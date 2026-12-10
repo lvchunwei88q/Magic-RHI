@@ -9,6 +9,7 @@
 #include <IO.h>
 
 #include "../Common/TestFramework.h"
+#include "../Common/TestPaths.h"
 #include "../Common/TestWindow.h"
 
 std::string GetRHIWindowName(RHI::RHIType type)
@@ -136,24 +137,24 @@ void RunHelloTriangleTest(RHI::RHIType type)
         
         std::cout << "Shader compilation..." << std::endl;
         
-        std::string exePath = IO::AbsolutePath::Get().GetEngineDirectory().string();
-        std::string ShaderPath = exePath + "\\..\\..\\Tests\\TestHelloTriangle\\Shader";
-        std::string vsshaderPath = ShaderPath + "\\testVS.hlsl"; 
-        std::string psshaderPath = ShaderPath + "\\testPS.hlsl";
+        const IO::path ShaderDir = TestPaths::ShaderDirectory("TestHelloTriangle");
+        const std::string ShaderPath = ShaderDir.string();
+        const std::string vsshaderPath = (ShaderDir / "testVS.hlsl").string();
+        const std::string psshaderPath = (ShaderDir / "testPS.hlsl").string();
         
         RHI::ShaderCompileOptions vsOption{};
         vsOption.targetProfile = "vs_6_0";
         vsOption.debugInfo = true;
         vsOption.optimize = true;
         vsOption.entryPoint = "main";
-        vsOption.includePaths.push_back(std::string(ShaderPath + "\\"));
+        vsOption.includePaths.push_back(TestPaths::WithTrailingSeparator(ShaderPath));
 
         RHI::ShaderCompileOptions psOption{};
         psOption.targetProfile = "ps_6_0";
         psOption.debugInfo = true;
         psOption.optimize = true;
         psOption.entryPoint = "main";
-        psOption.includePaths.push_back(std::string(ShaderPath + "\\"));
+        psOption.includePaths.push_back(TestPaths::WithTrailingSeparator(ShaderPath));
 
         RHI::ShaderBuildRequest vsRequest{};
         vsRequest.options = vsOption;

@@ -3,6 +3,7 @@
 #include <RHI.hpp>
 #include <IO.h>
 #include "../Common/TestFramework.h"
+#include "../Common/TestPaths.h"
 #include <RHIPlatformDetection.h>
 
 #include <algorithm>
@@ -191,7 +192,7 @@ namespace
         options.entryPoint = "main";
         options.optimize = optimize;
         options.debugInfo = debugInfo;
-        options.includePaths.push_back(shaderPath + "\\");
+        options.includePaths.push_back(TestPaths::WithTrailingSeparator(shaderPath));
 
         RHI::ShaderCompileSource source{};
         source.sourceType = useSourceCode
@@ -199,7 +200,7 @@ namespace
             : RHI::ShaderCompileSource::SourceType::SourcePath;
         source.sourceDescription = useSourceCode
             ? shader.sourceCode
-            : shaderPath + "\\" + shader.fileName;
+            : TestPaths::Join(shaderPath, shader.fileName);
 
         if (shaderName == "vertex")
         {
@@ -379,8 +380,7 @@ void TestShaderCompilation()
         std::cout << "Testing concurrent shader compilation and reflection..." << std::endl;
 
         RHIAPILoader* loader = RHIModule::GetRHILoader();
-        const std::string executablePath = IO::AbsolutePath::Get().GetEngineDirectory().string();
-        const std::string shaderPath = executablePath + "\\..\\..\\Tests\\TestShaderCompile\\Shader";
+        const std::string shaderPath = TestPaths::ShaderDirectory("TestShaderCompile").string();
         std::array<ShaderTestInput, 3> shaders = {{
             { "testVS.hlsl", "vs_6_0", {} },
             { "testPS.hlsl", "ps_6_0", {} },
@@ -390,7 +390,7 @@ void TestShaderCompilation()
         bool filesLoaded = true;
         for (ShaderTestInput& shader : shaders)
         {
-            const std::string path = shaderPath + "\\" + shader.fileName;
+            const std::string path = TestPaths::Join(shaderPath, shader.fileName);
             if (!ReadTextFile(path, shader.sourceCode))
             {
                 std::cerr << "Failed to read shader test file: " << path << std::endl;
