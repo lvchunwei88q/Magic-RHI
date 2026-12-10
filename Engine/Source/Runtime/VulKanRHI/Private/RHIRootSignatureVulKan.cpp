@@ -4,6 +4,7 @@
 
 #include <Common/Checker.h>
 #include <map>
+#include <algorithm>
 
 namespace RHI
 {
@@ -74,7 +75,7 @@ namespace RHI
                 // If this stageFlags combination already exists, take the larger size
                 auto it = mergedSizes.find(range.stageFlags);
                 if (it != mergedSizes.end()) {
-                    it->second = max(it->second, range.size);
+                    it->second = std::max(it->second, range.size);
                 } else
                     mergedSizes[range.stageFlags] = range.size;
             }
@@ -105,7 +106,7 @@ namespace RHI
                     if (combinedFlags & keys[j]) {
                         // There's an overlap, merge
                         combinedFlags |= keys[j];
-                        combinedSize = max(combinedSize, mergedSizes[keys[j]]);
+                        combinedSize = std::max(combinedSize, mergedSizes[keys[j]]);
                         used[j] = true;
                     }
                 }
