@@ -2,7 +2,12 @@
 #include <Utilities/EnumClassFlags.h>
 #include <RHI.modules.generated.h>
 
+#include <string>
 #include <type_traits>
+
+#if !defined(_WIN32)
+#include <dlfcn.h>
+#endif
 
 using namespace Core;
 namespace RHI
@@ -30,6 +35,55 @@ namespace RHI
             // Check if the value is a power of two, which indicates that only one bit is set
             return (val & (val - 1)) == 0;
         }
+
+        // The only place that knows how a module is opened and looked up. Windows keeps the Win32
+        // entry points, which already search the executable directory; elsewhere the search path is
+        // the caller's responsibility, so the module name has to be reachable (same directory, an
+        // rpath entry, or LD_LIBRARY_PATH).
+#if defined(_WIN32)
+        ModuleHandle OpenModule(const char* name)
+        {
+            return LoadLibraryA(name);
+        }
+
+        void CloseModule(ModuleHandle module)
+        {
+            FreeLibrary(module);
+        }
+
+        void* LoadSymbol(ModuleHandle module, const char* symbol)
+        {
+            return reinterpret_cast<void*>(GetProcAddress(module, symbol));
+        }
+
+        std::string GetModuleError()
+        {
+            return "error code " + std::to_string(GetLastError());
+        }
+#else
+        ModuleHandle OpenModule(const char* name)
+        {
+            return dlopen(name, RTLD_NOW | RTLD_LOCAL);
+        }
+
+        void CloseModule(ModuleHandle module)
+        {
+            // dlclose only drops this reference; a module holding static objects or threads may stay
+            // mapped for the lifetime of the process.
+            dlclose(module);
+        }
+
+        void* LoadSymbol(ModuleHandle module, const char* symbol)
+        {
+            return dlsym(module, symbol);
+        }
+
+        std::string GetModuleError()
+        {
+            const char* error = dlerror();
+            return error ? std::string(error) : std::string("no error reported");
+        }
+#endif
     }
 
     bool RHILoader::Init()
@@ -49,7 +103,7 @@ namespace RHI
             return false;
         }
 
-        if (m_hModule) {
+        if (m_Module) {
             if (m_loadedType == type) {
                 return true;
             }
@@ -58,33 +112,40 @@ namespace RHI
             return false;
         }
 
-        const char* dllName = nullptr;
-        // Determine the DLL name based on the RHI type
+        const char* moduleName = nullptr;
+        // Determine the module name based on the RHI type
         if (EnumHasAnyFlags(type, RHIType::D3D12)) {
-            dllName = RHI_D3D12_DLL_FILE;
+            moduleName = RHI_D3D12_DLL_FILE;
         }else if (EnumHasAnyFlags(type, RHIType::VulKan)) {
-            dllName = RHI_VULKAN_DLL_FILE;
+            moduleName = RHI_VULKAN_DLL_FILE;
         }else {
             ErrorCapture::Capture("Unsupported RHI type: " + std::string(RHITypeToString(type)));
             return false;
         }
+
+        // A platform without that backend gets an empty name from the generated header, which must be
+        // reported here rather than turned into a load attempt.
+        if (!moduleName || moduleName[0] == '\0') {
+            ErrorCapture::Capture("No RHI module is built for " + std::string(RHITypeToString(type))
+                      + " on this platform");
+            return false;
+        }
         
-        // load dll
-        InfoCapture::Capture("Loading RHI DLL: " + std::string(dllName));
-        m_hModule = LoadLibraryA(dllName);
-        if (!m_hModule) {
-            DWORD error = GetLastError();
-            ErrorCapture::Capture("Failed to load RHI DLL: " + std::string(dllName) 
-                      + " with error code: " + std::to_string(error));
+        // load module
+        InfoCapture::Capture("Loading RHI module: " + std::string(moduleName));
+        m_Module = OpenModule(moduleName);
+        if (!m_Module) {
+            ErrorCapture::Capture("Failed to load RHI module: " + std::string(moduleName)
+                      + " with " + GetModuleError());
             return false;
         }
         
         // get the module entry table
         PFN_GetRHIModuleEntry getModuleEntry = reinterpret_cast<PFN_GetRHIModuleEntry>(
-            GetProcAddress(m_hModule, "GetRHIModuleEntry"));
+            LoadSymbol(m_Module, "GetRHIModuleEntry"));
         if (!getModuleEntry) {
             Unload();
-            ErrorCapture::Capture("Failed to load RHI DLL: " + std::string(dllName)
+            ErrorCapture::Capture("Failed to load RHI module: " + std::string(moduleName)
                       + " does not export GetRHIModuleEntry");
             return false;
         }
@@ -92,15 +153,15 @@ namespace RHI
         const RHIModuleEntry* moduleEntry = getModuleEntry();
         if (!moduleEntry) {
             Unload();
-            ErrorCapture::Capture("RHI DLL returned an empty module entry: " + std::string(dllName));
+            ErrorCapture::Capture("RHI module returned an empty entry table: " + std::string(moduleName));
             return false;
         }
 
         if (moduleEntry->Version < RHIModuleEntry::CurrentVersion) {
             Unload();
-            ErrorCapture::Capture("RHI DLL was built against module entry version "
+            ErrorCapture::Capture("RHI module was built against module entry version "
                       + std::to_string(moduleEntry->Version) + ", the loader needs "
-                      + std::to_string(RHIModuleEntry::CurrentVersion) + ": " + std::string(dllName));
+                      + std::to_string(RHIModuleEntry::CurrentVersion) + ": " + std::string(moduleName));
             return false;
         }
 
@@ -131,9 +192,9 @@ namespace RHI
 
     void RHILoader::Unload()
     {
-        if (m_hModule) {
-            FreeLibrary(m_hModule);
-            m_hModule = nullptr;
+        if (m_Module) {
+            CloseModule(m_Module);
+            m_Module = nullptr;
         }
         
         m_CreateDevice = nullptr;
