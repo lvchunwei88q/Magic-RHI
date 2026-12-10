@@ -7,12 +7,6 @@
 #include <algorithm>
 #include <set>
 
-// Set the environment variable to specify the path for Vulkan layers
-#if defined(_WIN32)
-#include <windows.h>
-#elif defined(__linux__)
-#endif
-
 namespace RHI
 {
     // Local Vulkan Shared Context Definition
@@ -453,21 +447,6 @@ namespace RHI
 
     bool DeviceVulKan::Initialize()
     {
-        m_Initialization = InitialState::Initialize;
-
-		// Set the environment variable to specify the path for Vulkan layers
-#if defined(_WIN32)
-        std::wstring layerPath = IO::AbsolutePath::Get().GetEngineDirectory().wstring();
-        if (!SetEnvironmentVariableW(L"VK_ADD_LAYER_PATH", layerPath.c_str()))
-#elif defined(__linux__)
-        std::string layerPath = IO::AbsolutePath::Get().GetEngineDirectory().string();
-        if (setenv("VK_ADD_LAYER_PATH", layerPath.c_str(), 1) != 0)
-#endif
-        {
-            ThrowErrorMessage("Failed to set environment variable for Vulkan layers");
-            return false;
-        }
-
         // Create Vulkan instance 
         if (!CreateInstance())
         {
@@ -506,6 +485,8 @@ namespace RHI
         // Get all extension functions
         GetVkExtensionFunctionPointer();
 
+        // Set the initialization state to Initialize
+        m_Initialization = InitialState::Initialize;
         return true;
     }
 
