@@ -115,9 +115,9 @@ namespace RHI
         const char* moduleName = nullptr;
         // Determine the module name based on the RHI type
         if (EnumHasAnyFlags(type, RHIType::D3D12)) {
-            moduleName = RHI_D3D12_DLL_FILE;
+            moduleName = RHI_D3D12_MODULE_FILE;
         }else if (EnumHasAnyFlags(type, RHIType::VulKan)) {
-            moduleName = RHI_VULKAN_DLL_FILE;
+            moduleName = RHI_VULKAN_MODULE_FILE;
         }else {
             ErrorCapture::Capture("Unsupported RHI type: " + std::string(RHITypeToString(type)));
             return false;
