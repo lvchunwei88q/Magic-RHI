@@ -65,7 +65,7 @@ struct CAT(T, _AutoRegister)                                                \
         T::Get().Register<T, ::Core::Priority::Priority_>();                \
     }                                                                       \
 };                                                                          \
-static CAT(T, _AutoRegister) CAT(s_##T, _AutoRegister);
+CAT(T, _AutoRegister) CAT(s_##T, _AutoRegister);
 
 #define AUTO_REGISTER_SINGLETON_NOTIFICATION(T,TAGS , Priority_)            \
 struct CAT(T, _AutoRegister)                                                \
@@ -74,7 +74,7 @@ struct CAT(T, _AutoRegister)                                                \
         T::Get().Register<T, ::Core::Priority::Priority_>(TAGS);            \
     }                                                                       \
 };                                                                          \
-static CAT(T, _AutoRegister) CAT(s_##T, _AutoRegister);
+CAT(T, _AutoRegister) CAT(s_##T, _AutoRegister);
 
 #define AUTO_REGISTER_SINGLETON_INCLUDE(T)                        \
 struct CAT(T, _AutoRegister);                                     \

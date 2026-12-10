@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <cstddef>
 #include <Utilities/EnumClassFlags.h>
 
 #define MAX_uint32_t 0xFFFFFFFF
