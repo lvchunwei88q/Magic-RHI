@@ -7,8 +7,11 @@
 #include <algorithm>
 #include <set>
 
-// SetEnvironmentVariable
+// Set the environment variable to specify the path for Vulkan layers
+#if defined(_WIN32)
 #include <windows.h>
+#elif defined(__linux__)
+#endif
 
 namespace RHI
 {
@@ -187,7 +190,11 @@ namespace RHI
             std::vector<const char*> requiredExtensions;
             // Add basic extension 
             requiredExtensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
+#if defined(_WIN32)
             requiredExtensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
+#elif defined(__linux__)
+            requiredExtensions.push_back(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME);
+#endif
 
             // Add debug utils extension
             if (enableValidation)
@@ -431,8 +438,13 @@ namespace RHI
         m_Initialization = InitialState::Initialize;
 
 		// Set the environment variable to specify the path for Vulkan layers
-		std::wstring layerPath = IO::AbsolutePath::Get().GetEngineDirectory().wstring();
+#if defined(_WIN32)
+        std::wstring layerPath = IO::AbsolutePath::Get().GetEngineDirectory().wstring();
         if (!SetEnvironmentVariableW(L"VK_ADD_LAYER_PATH", layerPath.c_str()))
+#elif defined(__linux__)
+        std::string layerPath = IO::AbsolutePath::Get().GetEngineDirectory().string();
+        if (setenv("VK_ADD_LAYER_PATH", layerPath.c_str(), 1) != 0)
+#endif
         {
             ThrowErrorMessage("Failed to set environment variable for Vulkan layers");
             return false;
@@ -648,11 +660,13 @@ namespace RHI
 		// Set the physical device API version in the shared context
 		SharedVulkanContextLoacl.PhysicalDeviceApiVersion = PhysicalDeviceApiVersion;
 
-#if RHI_ENABLE_DEBUG_INFO
         // If in debug mode, output detailed information
-        char debugBuffer[512];
+        char GPUInfoBuffer[512];
         const auto& best = candidates[0];
-        sprintf_s(debugBuffer,
+#ifdef __linux__
+    #define sprintf_s(buf, ...) snprintf((buf), sizeof(buf), __VA_ARGS__)
+#endif
+        sprintf_s(GPUInfoBuffer,
             "[Vulkan] Selected Device:\n"
             "  Name: %s\n"
             "  Type: %s\n"
@@ -673,9 +687,10 @@ namespace RHI
             m_ComputeQueueFamilyIndex,
             m_CopyQueueFamilyIndex
         );
-        Core::InfoCapture::Capture(debugBuffer);
+#ifdef __linux__
+    #undef sprintf_s
 #endif
-
+        Core::InfoCapture::Capture(GPUInfoBuffer);
         candidates.clear();
         return true;
     }
