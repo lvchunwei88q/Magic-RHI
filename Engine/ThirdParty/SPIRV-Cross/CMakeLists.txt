@@ -33,3 +33,6 @@ target_include_directories(spirv-cross-backend
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/Public # Other projects can also access it
 )
+
+# Set position independent code for both libraries to avoid issues when linking into shared libraries
+set_target_properties(spirv-cross-core spirv-cross-backend PROPERTIES POSITION_INDEPENDENT_CODE ON)
