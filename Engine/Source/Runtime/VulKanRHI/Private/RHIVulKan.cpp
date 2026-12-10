@@ -68,6 +68,14 @@ namespace RHI
         uint32_t score; // Score for sorting
         bool isSoftware;
     };
+
+    struct FindPhysicalDeviceResult
+    {
+        bool IsSoftwareDevice;
+        bool HasGraphicsFamily;
+        bool HasComputeFamily;
+        bool HasTransferFamily;
+    };
     
     namespace
     {
@@ -246,16 +254,23 @@ namespace RHI
             return features;
         }
 
-        bool IsPhysicalDeviceSuitable(VkPhysicalDevice physicalDevice, uint32_t& graphicsFamily, uint32_t& computeFamily, uint32_t& transferFamily)
+        FindPhysicalDeviceResult FindPhysicalDeviceFamily(VkPhysicalDevice physicalDevice, uint32_t& graphicsFamily, uint32_t& computeFamily, uint32_t& transferFamily)
         {
             VkPhysicalDeviceProperties deviceProperties;
             vkGetPhysicalDeviceProperties(physicalDevice, &deviceProperties);
+
+            FindPhysicalDeviceResult result{};
+            result.IsSoftwareDevice = false;
+            result.HasGraphicsFamily = false;
+            result.HasComputeFamily = false;
+            result.HasTransferFamily = false;
             // Check if the device is a discrete GPU or an integrated GPU
             if (deviceProperties.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU &&
                 deviceProperties.deviceType != VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)
             {
-                // If the device is not a discrete GPU or an integrated GPU, return false
-                return false;
+                // If the device is not a discrete GPU or an integrated GPU:
+                Core::WarningCapture::Capture("Physical device " + std::string(deviceProperties.deviceName) + " is not a discrete or integrated GPU.");
+                result.IsSoftwareDevice = true;
             }
             
             // Get queue family count
@@ -297,16 +312,19 @@ namespace RHI
             }
 
             // Check if all required queue families are found
-            return graphicsFamily != UINT32_MAX && computeFamily != UINT32_MAX && transferFamily != UINT32_MAX;
+            result.HasGraphicsFamily = (graphicsFamily != UINT32_MAX);
+            result.HasComputeFamily = (computeFamily != UINT32_MAX);
+            result.HasTransferFamily = (transferFamily != UINT32_MAX);
+            return result;
         }
 
-        std::wstring GetPhysicalDeviceName(VkPhysicalDevice physicalDevice)
+        std::string GetPhysicalDeviceName(VkPhysicalDevice physicalDevice)
         {
             VkPhysicalDeviceProperties deviceProperties;
             vkGetPhysicalDeviceProperties(physicalDevice, &deviceProperties);
             
             std::string name(deviceProperties.deviceName);
-            return std::wstring(name.begin(), name.end());
+            return name;
         }
 
         FeatureLevel FromVulkanVersionLevel(uint32_t apiVersion)
@@ -601,7 +619,20 @@ namespace RHI
 
             // Get queue families supported
             uint32_t graphicsFamily, computeFamily, transferFamily;
-            bool isSoftware = !IsPhysicalDeviceSuitable(device, graphicsFamily, computeFamily, transferFamily);
+            FindPhysicalDeviceResult result = FindPhysicalDeviceFamily(device, graphicsFamily, computeFamily, transferFamily);
+            bool isSoftware = result.IsSoftwareDevice;
+            if (!result.HasGraphicsFamily)
+            {
+                continue; // Skip this device if it doesn't have all required queue families
+            }
+            if (!result.HasComputeFamily)
+            {
+                Core::InfoCapture::Capture("Physical device " + GetPhysicalDeviceName(device) + " does not have a dedicated compute queue family, using graphics queue for compute.");
+            }
+            if (!result.HasTransferFamily)
+            {
+                Core::InfoCapture::Capture("Physical device " + GetPhysicalDeviceName(device) + " does not have a dedicated transfer queue family, using graphics queue for transfer.");
+            }
             
             // Get physical device properties
             VkPhysicalDeviceProperties properties;
