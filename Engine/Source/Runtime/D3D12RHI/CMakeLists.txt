@@ -20,10 +20,6 @@ target_include_directories(D3D12RHI
         ${CMAKE_CURRENT_SOURCE_DIR}/Internal # Other projects cannot access it
 )
 
-target_link_options(D3D12RHI PRIVATE 
-    /DEF:${CMAKE_CURRENT_SOURCE_DIR}/Private/D3D12RHI.def
-)
-
 target_compile_definitions(D3D12RHI PRIVATE D3D12RHI_EXPORTS)
 
 target_link_libraries(D3D12RHI

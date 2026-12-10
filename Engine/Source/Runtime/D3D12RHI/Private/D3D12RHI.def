@@ -1,6 +1,0 @@
-﻿; D3D12RHI.def
-EXPORTS
-    CreateDevice
-    CreateSwapChain
-    CreateShaderCompilerBackend
-    GetRHIType

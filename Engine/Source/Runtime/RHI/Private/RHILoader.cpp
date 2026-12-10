@@ -79,11 +79,36 @@ namespace RHI
             return false;
         }
         
-        // get function pointers
-        m_CreateDevice = reinterpret_cast<PFN_CreateDevice>(GetProcAddress(m_hModule, "CreateDevice"));
-        m_CreateSwapChain = reinterpret_cast<PFN_CreateSwapChain>(GetProcAddress(m_hModule, "CreateSwapChain"));
-        m_CreateShaderCompilerBackend = reinterpret_cast<PFN_CreateShaderCompilerBackend>(GetProcAddress(m_hModule, "CreateShaderCompilerBackend"));
-        m_GetRHIType = reinterpret_cast<PFN_GetRHIType>(GetProcAddress(m_hModule, "GetRHIType"));
+        // get the module entry table
+        PFN_GetRHIModuleEntry getModuleEntry = reinterpret_cast<PFN_GetRHIModuleEntry>(
+            GetProcAddress(m_hModule, "GetRHIModuleEntry"));
+        if (!getModuleEntry) {
+            Unload();
+            ErrorCapture::Capture("Failed to load RHI DLL: " + std::string(dllName)
+                      + " does not export GetRHIModuleEntry");
+            return false;
+        }
+
+        const RHIModuleEntry* moduleEntry = getModuleEntry();
+        if (!moduleEntry) {
+            Unload();
+            ErrorCapture::Capture("RHI DLL returned an empty module entry: " + std::string(dllName));
+            return false;
+        }
+
+        if (moduleEntry->Version < RHIModuleEntry::CurrentVersion) {
+            Unload();
+            ErrorCapture::Capture("RHI DLL was built against module entry version "
+                      + std::to_string(moduleEntry->Version) + ", the loader needs "
+                      + std::to_string(RHIModuleEntry::CurrentVersion) + ": " + std::string(dllName));
+            return false;
+        }
+
+        // take the function pointers out of the table
+        m_CreateDevice = moduleEntry->CreateDevice;
+        m_CreateSwapChain = moduleEntry->CreateSwapChain;
+        m_CreateShaderCompilerBackend = moduleEntry->CreateShaderCompilerBackend;
+        m_GetRHIType = moduleEntry->GetRHIType;
         
         if (!m_CreateDevice || !m_CreateSwapChain || !m_CreateShaderCompilerBackend || !m_GetRHIType) {
             Unload();

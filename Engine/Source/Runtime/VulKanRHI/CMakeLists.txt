@@ -18,10 +18,6 @@ target_include_directories(VulKanRHI
         ${VULKAN_INCLUDE_DIRS} # include Vulkan headers
 )
 
-target_link_options(VulKanRHI PRIVATE 
-    /DEF:${CMAKE_CURRENT_SOURCE_DIR}/Private/VulKanRHI.def
-)
-
 target_compile_definitions(VulKanRHI PRIVATE VULKANRHI_EXPORTS)
 
 target_link_libraries(VulKanRHI PRIVATE Vulkan::Vulkan)
