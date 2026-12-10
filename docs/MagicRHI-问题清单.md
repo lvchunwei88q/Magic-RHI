@@ -1,6 +1,6 @@
 # Magic-RHI 问题清单（D3D12 / Vulkan 双后端）
 
-> 基线：HEAD `e4ea548`，`VERSION` 0.18.2.2。
+> 基线：HEAD `81943e0`，`VERSION` 0.18.7.0。
 > 口径：**只列未解决的问题**。修好的直接删掉，不写"已修复"、不保留闭环记录；编号空缺即已移除，不重排。
 > 定位到**文件 + 函数**，不写行号——行号每次改动都会漂，函数名不会。
 
@@ -18,7 +18,7 @@
 
 ## 1. 总览
 
-**31 条编号条目 + 11 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
+**30 条编号条目 + 10 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
 
 | 编号 | 级别 | 位置 | 问题 | 后果 |
 |---|---|---|---|---|
@@ -52,7 +52,6 @@
 | P3-1 | 构建隐患 | `VulKanRHI` 多个头（`RHIVulkan.h`、`RHICommandListVulKan.h`、`RHIResourceVulKan.h`、`DescriptorHeapVulKan.h`、`RHIRootSignatureVulKan.h`、`RHIPipelineStateVulkan.h`、`RHIFormatVulkan.h`） | `VK_USE_PLATFORM_WIN32_KHR` / `VK_USE_PLATFORM_WAYLAND_KHR` 用 `#define` 写在 `#include <vulkan/vulkan.h>` **之后** | 靠显式 include 平台头兜住，能编过；`vulkan.h` 自身平台分支未启用，包含顺序仍敏感 |
 | P3-2 | 可维护性 | `CommandListVK_*` 全体 | 失败路径混用「静默 `return`」和 `ThrowErrorMessage` | 半成品不报错，只能靠校验层兜底 |
 | P3-4 | 测试 | `Tests/TestHelloTriangle/TestHelloTriangle.cpp` | 断言依赖 `graphicsPSO->IsValid()`，未按后端或能力差异给出可读原因 | 后端能力不足时失败点远离真因 |
-| P3-5 | 测试 | `Tests/TestSwapChain/TestSwapChain.cpp` | `WM_DESTROY` 里直接 `return 0` 不发退出消息；循环 `while(true)` 只靠 5 秒超时退出 | 关窗后仍向已销毁窗口的交换链提交，直到超时 |
 
 ### 未编号条目
 
@@ -65,7 +64,6 @@
 | N7 | `RHICommandListD3D12.cpp` / `RHICommandListVulKan.cpp` `::SetGraphicsQueueRequirements` | 第一句就是 `if (Info->GetType() != ...)`，`Info == nullptr` 崩在虚调用上；紧接着的 `SafeCast` 判空说明本意要判 | 接口收裸指针，调用方传空即崩 |
 | N8 | `SwapChainVulkan.cpp` / `SwapChainD3D12.cpp` `::GetGraphicsQueueRequirements` | 每次调用 `std::make_unique`，而两个测试在帧循环里每帧调一次，随后 `SetGraphicsQueueRequirements` 又整份拷贝 | 一帧一次 new/delete 的纯冗余；结构只有 5 个字段，生命周期就是本帧 |
 | N9 | `RHIInterface.h` `Device::CreateBuffer` | 形参是 `BufferDesc&` 而非 `const BufferDesc&`，后端借机就地改写调用方对象 | 调用方 desc 被静默改大，`const` 语义丢失，无法传临时对象 |
-| N12 | `RHIVulKan.cpp`（Wayland 分支 `vkCreateWaylandSurfaceKHR`） | 把 `NativeWindowHandle::hwnd` 当 `wl_surface*`、`hinstance` 当 `wl_display*` | 字段名仍是 Windows 语义，跨平台调用方极易传错 |
 | N13 | `SwapChainVulkan.cpp`（`SwapChainFormat_RHI` 全局） | RHI 格式是匿名命名空间里的可变全局，与 `ChooseSwapSurfaceFormat` 实际选中的 `VkFormat` 无绑定 | 走到"取第一个可用格式"兜底时，image 与 PSO 再次静默错位，sRGB 编解码也会丢 |
 | N14 | `RHIVulKan.cpp`（`appInfo.apiVersion`） | 声明 1.2，而 DXC 默认产 SPIR-V 1.6，校验层每次 `vkCreateShaderModule` 报版本不匹配 | 驱动宽容则能出图，严格实现可能创建失败 |
 | N16 | `DescriptorViewD3D12.cpp::CreateDSVHeapDescriptorView`、`DescriptorViewVulKan.cpp::CreateDSVHeapDescriptorView`（RTV 同理） | 两端都只 `return m_pDSVHeap->Allocate()`，不建 `D3D12_CPU_DESCRIPTOR_HANDLE` 指向的描述符、不建 `VkImageView` | 深度纹理造出来了也绑不上：D3D12 重新触发校验层 ID 680，Vulkan 直接丢弃深度附件。视图 aspect 必须复用 `Internal/VulkanStateConversion.h::GetImageAspectMask`，否则 D16/D32 会在视图上再错一次 |
@@ -257,12 +255,6 @@ target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 
 `TestHelloTriangle` 里 `CreateGraphicsPipelineState` 之后紧接 `ASSERT_TRUE(graphicsPSO && graphicsPSO->IsValid())`，断言与后端能力耦合，失败时不给可读原因。建议对 `IsValid()` 为 false 的情况单独打一条"后端起不来 + 具体后端"的信息。
 
-### P3-5 交换链测试关窗后继续提交
-
-`WM_DESTROY` 里 `return 0` 不发 `WM_QUIT`，循环 `while(true)` 唯一退出条件是 5 秒超时。用户提前关窗后，循环仍 `AcquireNextImage` 并向已销毁窗口的交换链提交。
-
-修法：`WM_DESTROY` 里 `PostQuitMessage(0)`，循环里判 `WM_MSG == WM_QUIT` 立即 break。
-
 ---
 
 ## 3. 建议修复顺序
@@ -274,7 +266,7 @@ target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 4. **P1-13 / P1-14 / P1-17**：D3D12 纹理描述符进对堆、`CopyResource` 类型分派、CB 对齐判断——可以合成一次"小命令与小判断补齐"。
 5. **P2-1 / P2-2 / P2-3 / P2-15 / P2-16**：同步正确性与并发。JobSystem 两条影响 `SubsystemControl` 退出，建议和第 2 步一起处理。
 6. **P2-9 / P2-10 / P2-11 / P2-12 / P2-13**：生命周期与上传写入范围，结合校验层验证。
-7. **P2-4 / P2-5 / P2-7 / P2-8 / P3-5**：性能、交换链 Present 侧自愈与测试收尾。
+7. **P2-4 / P2-5 / P2-7 / P2-8**：性能、交换链 Present 侧自愈与测试收尾。
 
 ---
 
@@ -292,7 +284,6 @@ target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 - [ ] 一张 PSO 带两个 descriptor table（第二个带非零偏移）用例两后端一致（P1-2）
 - [ ] 创建 100 个 buffer 的耗时：只发生 1 次 GPU 往返（P2-4）
 - [ ] `JobSystem::Uninstall` 后队列已排空，无 `Wait` 空转（P2-15）；`ScheduleBatch` 内工厂再 `Schedule` 不死锁（P2-16）
-- [ ] `TestSwapChain` 手动关窗后 1 秒内退出，不跑满 5 秒（P3-5）
 - [ ] PSO 的 `RenderTargetFormats` / `DepthStencilFormat` 与当前 Rendering 附件不匹配时给出错误（格式尚未进入 `RHIRenderingDesc`，暂时无从比对）
 
 ---
