@@ -41,6 +41,8 @@ target_include_directories(RHI
 target_compile_definitions(RHI PRIVATE RHI_EXPORTS)
 
 target_link_libraries(RHI PRIVATE Core)
+# dlopen / dlsym on POSIX; empty on Windows
+target_link_libraries(RHI PRIVATE ${CMAKE_DL_LIBS})
 # SPI SPIRV-Cross
 target_link_libraries(RHI PRIVATE spirv-cross-core)
 target_link_libraries(RHI PRIVATE spirv-cross-backend)
