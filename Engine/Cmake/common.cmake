@@ -19,6 +19,7 @@ set(THIRD_PARTY_DIR ${CMAKE_SOURCE_DIR}/Engine/ThirdParty)
 set(CONTENT_DIR ${CMAKE_SOURCE_DIR}/Engine/Content)
 
 # Set the output directory for runtime files
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/Binary/$<CONFIG>)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/Binary/$<CONFIG>)
 # POSIX: encode build rpaths relative to the binary ($ORIGIN), so the tests find Magic-*.so and the
 # backend modules find libMagic-RHI.so in the same directory. No effect on Windows.
