@@ -52,21 +52,22 @@ if (PLFW_BUILD_WAYLAND)
 
     macro(generate_wayland_protocol protocol_file)
         set(protocol_path "${CMAKE_CURRENT_SOURCE_DIR}/deps/wayland/${protocol_file}")
+        set(gen_dir "${CMAKE_CURRENT_BINARY_DIR}/wayland-gen")
 
         string(REGEX REPLACE "\\.xml$" "-client-protocol.h" header_file ${protocol_file})
         string(REGEX REPLACE "\\.xml$" "-client-protocol-code.h" code_file ${protocol_file})
 
-        add_custom_command(OUTPUT ${header_file}
-            COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" client-header "${protocol_path}" ${header_file}
+        add_custom_command(OUTPUT "${gen_dir}/${header_file}"
+            COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" client-header "${protocol_path}" "${gen_dir}/${header_file}"
             DEPENDS "${protocol_path}"
             VERBATIM)
 
-        add_custom_command(OUTPUT ${code_file}
-            COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" private-code "${protocol_path}" ${code_file}
+        add_custom_command(OUTPUT "${gen_dir}/${code_file}"
+            COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" private-code "${protocol_path}" "${gen_dir}/${code_file}"
             DEPENDS "${protocol_path}"
             VERBATIM)
 
-        target_sources(PLFW PRIVATE ${header_file} ${code_file})
+        target_sources(PLFW PRIVATE "${gen_dir}/${header_file}" "${gen_dir}/${code_file}")
     endmacro()
 
     generate_wayland_protocol("wayland.xml")
@@ -78,6 +79,9 @@ if (PLFW_BUILD_WAYLAND)
     generate_wayland_protocol("fractional-scale-v1.xml")
     generate_wayland_protocol("xdg-activation-v1.xml")
     generate_wayland_protocol("xdg-decoration-unstable-v1.xml")
+
+    # add the generated headers to the include path so that they can be found by the compiler
+    target_include_directories(PLFW PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/wayland-gen)
 endif()
 
 if (WIN32)
