@@ -1,14 +1,14 @@
 #include "RHIPlatformDetection.h"
 
-// For Windows, we can use the Windows API to check if D3D11, Vulkan, and D3D12 are available.
+// Each platform answers the same question with its own loader: probing a backend means checking that
+// the loader library can be opened, nothing more.
 #if RHI_PLATFORM_SUPPORTED_WINDOWS
 #include <windows.h>
+#elif RHI_PLATFORM_SUPPORTED_LINUX
+#include <dlfcn.h>
 #endif
 
-/*
-* We'll implement Windows detection here
-**/
-#if RHI_PLATFORM_SUPPORTED_WINDOWS 
+#if RHI_PLATFORM_SUPPORTED_WINDOWS
 static bool IsD3D12Available()
 {
     static bool available = ([]() {
@@ -18,23 +18,33 @@ static bool IsD3D12Available()
     })();
     return available;
 }
+#endif
+
+// Vulkan is the cross-platform backend, so this probe runs everywhere; only the loader library name
+// differs, and on Linux the distribution decides between the versioned and the development name.
 static bool IsVulkanAvailable()
 {
     static bool available = ([]() {
+#if RHI_PLATFORM_SUPPORTED_WINDOWS
         HMODULE dll = LoadLibraryA("vulkan-1.dll");
         if (dll) FreeLibrary(dll);
         return dll != nullptr;
+#else
+        const char* Candidates[] = { "libvulkan.so.1", "libvulkan.so" };
+        for (const char* Candidate : Candidates)
+        {
+            void* Handle = dlopen(Candidate, RTLD_NOW | RTLD_LOCAL);
+            if (Handle)
+            {
+                dlclose(Handle);
+                return true;
+            }
+        }
+        return false;
+#endif
     })();
     return available;
 }
-#endif
-
-/*
-* We’re going to implement Linux detection here
-**/
-#if RHI_PLATFORM_SUPPORTED_LINUX
-// Linux detection logic can be implemented here, for example, checking for Vulkan loader or other libraries
-#endif
 
 namespace RHI
 {
