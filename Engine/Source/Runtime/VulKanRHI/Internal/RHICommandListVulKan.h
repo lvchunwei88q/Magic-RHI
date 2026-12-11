@@ -219,6 +219,8 @@ namespace RHI
         GraphicsCommandQueueVulKan(const GraphicsCommandQueueVulKan&) = delete;
         GraphicsCommandQueueVulKan& operator=(const GraphicsCommandQueueVulKan&) = delete;
 
+        // Now the place where the frame starts will reset the fence,
+        // so the frame start has to follow the commit, otherwise it will cause a deadlock.
         void BeginFrame() override;
         void EndFrame() override;
         void Present() override;

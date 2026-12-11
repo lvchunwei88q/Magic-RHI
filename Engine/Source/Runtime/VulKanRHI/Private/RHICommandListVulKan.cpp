@@ -183,9 +183,6 @@ namespace RHI
     {
         if (cmdLists.empty())
             return;
-
-        // Reset the render-complete semaphore from the previous frame
-        vkResetFences(GetDevice(), 1, &m_inFlightFence);
         
         // Adjust the number of render-complete semaphores
         uint32_t SwapChainBackBufferCount = m_Requirements.SwapChainBackBufferCount;
@@ -247,6 +244,9 @@ namespace RHI
     {
         // Waiting for the previous frame to finish rendering
         vkWaitForFences (GetDevice(), 1, &m_inFlightFence, VK_TRUE, UINT64_MAX);
+
+        // Reset the render-complete fence from the previous frame
+        vkResetFences(GetDevice(), 1, &m_inFlightFence);
     }
 
     void GraphicsCommandQueueVulKan::EndFrame()
@@ -353,7 +353,7 @@ namespace RHI
         std::vector<VkCommandBuffer> commandBuffers;
         EXTRACT_VK_COMMAND_BUFFERS(commandBuffers,cmdLists);
 
-        // Reset semaphore
+        // Reset the fence status.
         vkResetFences(GetDevice(), 1, &m_ComputeFence);
 
         // Create submit info
@@ -392,7 +392,7 @@ namespace RHI
         std::vector<VkCommandBuffer> commandBuffers;
         EXTRACT_VK_COMMAND_BUFFERS(commandBuffers,cmdLists);
 
-        // Reset semaphore
+        // Reset the fence status.
         vkResetFences(GetDevice(), 1, &m_CopyFence);
 
         // Create submit info
