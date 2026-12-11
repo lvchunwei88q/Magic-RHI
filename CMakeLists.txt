@@ -34,3 +34,7 @@ AddRHITest(TestShaderCompile "Tests/TestShaderCompile")
 AddRHITest(TestBufferCopy "Tests/TestBufferCopy")
 AddRHITest(TestTextureCreate "Tests/TestTextureCreate")
 # add ...
+# FeiCuiLiuJin: Full-Screen Triangles   Procedural Shader
+AddRHITest(FeiCuiLiuJin "Tests/FeiCuiLiuJin")
+target_link_libraries(FeiCuiLiuJin PRIVATE PLFW)
+
