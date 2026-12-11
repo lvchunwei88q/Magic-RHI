@@ -301,7 +301,7 @@ namespace RHI
         virtual bool IsValid() const = 0;
 
         /**
-         * @brief
+         * @brief Resetting the swap chain size—actually, you don't really have to reset it, RHI won't give a warning for that anyway.
          * @param width
          * @param height
          */
