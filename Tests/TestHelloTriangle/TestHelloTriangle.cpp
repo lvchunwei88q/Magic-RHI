@@ -240,6 +240,22 @@ void RunHelloTriangleTest(RHI::RHIType type)
         {
             plfwPollEvents();
 
+            // The window's size is already final here: plfwPollEvents dispatched the resize and the
+            // callback filled SizeState. Rebuild before anything touches the swap chain and skip this
+            // frame - drawing into the old back buffers would be a frame out of sync with the window,
+            // and this is the one point in the loop where no image is held, so BeginFrame/EndFrame
+            // stay balanced.
+            if (SizeState.bPending)
+            {
+                SizeState.bPending = false;
+                if (SizeState.Width > 0 && SizeState.Height > 0) // minimized: nothing to rebuild
+                {
+                    device->GetFrameCommandQueue()->WaitForGPU();
+                    swapChain->Resize(SizeState.Width, SizeState.Height);
+                }
+                continue;
+            }
+
             const auto ElapsedSeconds = std::chrono::duration_cast<std::chrono::seconds>(
                 std::chrono::steady_clock::now() - StartTime).count();
             if (ElapsedSeconds >= 5) {
@@ -322,12 +338,6 @@ void RunHelloTriangleTest(RHI::RHIType type)
 
             device->GetFrameCommandQueue()->EndFrame();
             ++FrameCount;
-            
-            if (SizeState.bPending) {
-                SizeState.bPending = false;
-                device->GetFrameCommandQueue()->WaitForGPU();
-                swapChain->Resize(SizeState.Width, SizeState.Height);
-            }
         }
 
         // With VSync off both backends should be submitting far past the refresh rate; a number close

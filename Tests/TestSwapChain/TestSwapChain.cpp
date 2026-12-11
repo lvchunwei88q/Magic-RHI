@@ -70,6 +70,22 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType, const std::string& windowTi
         while (!plfwWindowShouldClose(window)){
             plfwPollEvents();
 
+            // The window's size is already final at this point: plfwPollEvents dispatched the resize
+            // and the callback filled SizeState. Rebuild before anything touches the swap chain, then
+            // skip this frame - drawing into the old back buffers would be a frame out of sync with
+            // the window. This is also the only place the rebuild may happen: no image is acquired
+            // yet, so there is nothing to release, and BeginFrame/EndFrame stay balanced.
+            if (SizeState.bPending)
+            {
+                SizeState.bPending = false;
+                if (SizeState.Width > 0 && SizeState.Height > 0) // minimized: nothing to rebuild
+                {
+                    device->GetFrameCommandQueue()->WaitForGPU();
+                    swapChain->Resize(SizeState.Width, SizeState.Height);
+                }
+                continue;
+            }
+
             auto currentTime = std::chrono::steady_clock::now();
             auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(currentTime - startTime).count();
             if (elapsed >= 5) 
@@ -193,13 +209,6 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType, const std::string& windowTi
             device->GetFrameCommandQueue()->Present();
 
             device->GetFrameCommandQueue()->EndFrame();
-
-            if (SizeState.bPending)
-            {
-                SizeState.bPending = false;
-                device->GetFrameCommandQueue()->WaitForGPU();
-                swapChain->Resize(SizeState.Width, SizeState.Height);
-            }
         }
 
         // Cleanup: wait for the GPU, release the swap chain while device and window are both alive,
