@@ -232,7 +232,7 @@ namespace RHI
         submitInfo.pSignalSemaphores = signalSemaphores;
 
         // Submit submit info
-        VkResult result = vkQueueSubmit(m_Queue, 1, &submitInfo, m_inFlightFence);
+        VkResult result = vkQueueSubmit(m_Queue, 1, &submitInfo, m_inFlightFences[m_NextFenceIndex]);
         if (result != VK_SUCCESS) {
             // Error handling
             Core::ErrorCapture::Capture("Failed to signal timeline semaphore");
@@ -243,15 +243,15 @@ namespace RHI
     void GraphicsCommandQueueVulKan::BeginFrame()
     {
         // Waiting for the previous frame to finish rendering
-        vkWaitForFences (GetDevice(), 1, &m_inFlightFence, VK_TRUE, UINT64_MAX);
+        vkWaitForFences (GetDevice(), 1, &m_inFlightFences[m_NextFenceIndex], VK_TRUE, UINT64_MAX);
 
         // Reset the render-complete fence from the previous frame
-        vkResetFences(GetDevice(), 1, &m_inFlightFence);
+        vkResetFences(GetDevice(), 1, &m_inFlightFences[m_NextFenceIndex]);
     }
 
     void GraphicsCommandQueueVulKan::EndFrame()
     {
-        m_CurrentFrameIndex = (m_CurrentFrameIndex + 1) % RHI_MULTI_BUFFERING;
+        m_NextFenceIndex = (m_NextFenceIndex + 1) % FENCE_NUMBER;
     }
 
     void GraphicsCommandQueueVulKan::Present()
@@ -331,7 +331,7 @@ namespace RHI
 
     uint64_t GraphicsCommandQueueVulKan::GetFrameIndex() const
     {
-        return m_CurrentFrameIndex;
+        return m_Requirements.imageIndex;
     }
 
     // ============================================================ ComputeCommandQueueVulKan

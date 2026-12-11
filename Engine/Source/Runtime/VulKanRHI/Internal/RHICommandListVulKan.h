@@ -1,5 +1,6 @@
 #pragma once
 #include <CoreMinimal.h>
+#include <array>
 
 #include <vulkan/vulkan.h>
 #include <Common/Checker.h>
@@ -26,6 +27,9 @@
         return *m_PhysicalDevice;                                       \
     }                                                                   \
     const VkQueue GetQueue() const { return m_Queue; }
+
+// This amount can keep the GPU running all the time
+#define FENCE_NUMBER 2
 
 namespace RHI
 {
@@ -189,10 +193,13 @@ namespace RHI
                 fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
                 fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
-                VkResult result = vkCreateFence (GetDevice(), &fenceInfo, nullptr, &m_inFlightFence);
-                if (result != VK_SUCCESS)
+                for (size_t i = 0; i < m_inFlightFences.size(); ++i)
                 {
-                    ThrowErrorMessage("Failed to create a usable image fence");
+                    VkResult result = vkCreateFence (GetDevice(), &fenceInfo, nullptr, &m_inFlightFences[i]);
+                    if (result != VK_SUCCESS)
+                    {
+                        ThrowErrorMessage("Failed to create a usable in-flight fence");
+                    }
                 }
 
                 // We choose to create dynamically
@@ -213,7 +220,10 @@ namespace RHI
                 vkDestroySemaphore(GetDevice(), renderFinishedSemaphore, nullptr);
             }
 
-            vkDestroyFence (GetDevice(), m_inFlightFence, nullptr);
+            for (auto inFlightFence : m_inFlightFences)
+            {
+                vkDestroyFence(GetDevice(), inFlightFence, nullptr);
+            }
         };
         // No copying
         GraphicsCommandQueueVulKan(const GraphicsCommandQueueVulKan&) = delete;
@@ -242,11 +252,11 @@ namespace RHI
         const VkPhysicalDevice* m_PhysicalDevice;
 
         // Set up semaphores and fences These will be used for frame sync in Vulkan because the GPU is always asynchronous
-        std::vector<VkSemaphore> m_RenderFinishedSemaphores; // TODO: 实现创建功能
-        VkFence m_inFlightFence = VK_NULL_HANDLE;
+        std::vector<VkSemaphore> m_RenderFinishedSemaphores;
+        std::array<VkFence,FENCE_NUMBER> m_inFlightFences;
         // We can record the commands needed for the next frame in advance while the GPU is working asynchronously,
         // so the GPU can start rendering the next frame right away without waiting for the CPU to finish.
-        uint32_t m_CurrentFrameIndex = 0;
+        uint32_t m_NextFenceIndex = 0;
 
         // GraphicsQueue Requirements 
         GraphicsQueueRequirementsVulKan m_Requirements;
