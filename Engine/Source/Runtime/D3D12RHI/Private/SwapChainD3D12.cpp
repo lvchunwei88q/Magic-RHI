@@ -206,6 +206,12 @@ namespace RHI
         CreateRenderTargetView();
     }
 
+    uint32_t SwapChainD3D12::AcquireNextImage()
+    {
+        // return swap chain's current back buffer index.
+        return m_pSwapChain3->GetCurrentBackBufferIndex();
+    }
+
     RHIRenderTargetView* SwapChainD3D12::GetRenderTargetView(uint32_t index) const
     {
         return m_pRenderTargetViews[index].get();

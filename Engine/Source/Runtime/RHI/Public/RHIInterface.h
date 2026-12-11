@@ -307,8 +307,9 @@ namespace RHI
          */
         virtual void Resize(uint32_t width, uint32_t height) = 0;
         /**
-         * @brief
-         * @return
+         * @brief Acquire the next available image from the swap chain for rendering.
+         * This function should be called once per frame before rendering to the swap chain.
+         * @return The index of the acquired image.
          */
         virtual uint32_t AcquireNextImage() = 0;
 

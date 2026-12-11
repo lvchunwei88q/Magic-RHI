@@ -277,7 +277,11 @@ namespace RHI
 
         if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
         {
-            Core::WarningCapture::Capture("This swap chain is outdated");
+            if (result == VK_ERROR_OUT_OF_DATE_KHR)
+                Core::WarningCapture::Capture("Swap chain out of date, rebuild required");
+            else
+                //Core::WarningCapture::Capture("Swap chain suboptimal, rebuild recommended")
+            ;
         }
         else if (result != VK_SUCCESS)
         {

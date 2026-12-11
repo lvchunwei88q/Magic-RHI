@@ -169,15 +169,8 @@ namespace RHI
 
         if (result == VK_ERROR_OUT_OF_DATE_KHR)
         {
-            Resize(m_desc.Width, m_desc.Height);
-            result = vkAcquireNextImageKHR(
-                GetDevice(),
-                m_SwapChain,
-                UINT64_MAX,
-                m_ImageAvailableSemaphore,
-                VK_NULL_HANDLE,
-                &m_AvailableSwapChainImageIndex
-            );
+            ThrowErrorMessage("Swap chain is out of date and needs to be recreated");
+            return UINT32_MAX;
         }
         else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
         {
@@ -499,6 +492,17 @@ namespace RHI
         return true;
     }
 
+    void SwapChainVulKan::VkDestroyTransitionCommandBuffers()
+    {
+        if (m_TransitionCommandPool != VK_NULL_HANDLE)
+        {
+            // Destroying the pool also frees the command buffers allocated from it.
+            vkDestroyCommandPool(GetDevice(), m_TransitionCommandPool, nullptr);
+            m_TransitionCommandPool = VK_NULL_HANDLE;
+        }
+        m_TransitionCommandBuffers.clear();
+    }
+
     bool SwapChainVulKan::VkEnsureTransitionCommandBuffers(uint32_t count)
     {
         if (count == 0)
@@ -531,17 +535,6 @@ namespace RHI
         }
 
         return true;
-    }
-
-    void SwapChainVulKan::VkDestroyTransitionCommandBuffers()
-    {
-        if (m_TransitionCommandPool != VK_NULL_HANDLE)
-        {
-            // Destroying the pool also frees the command buffers allocated from it.
-            vkDestroyCommandPool(GetDevice(), m_TransitionCommandPool, nullptr);
-            m_TransitionCommandPool = VK_NULL_HANDLE;
-        }
-        m_TransitionCommandBuffers.clear();
     }
 
     bool SwapChainVulKan::InitializeImageLayoutAfterAcquire(uint32_t imageIndex)
