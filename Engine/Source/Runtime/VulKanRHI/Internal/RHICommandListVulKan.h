@@ -28,9 +28,6 @@
     }                                                                   \
     const VkQueue GetQueue() const { return m_Queue; }
 
-// This amount can keep the GPU running all the time
-#define FENCE_NUMBER 2
-
 namespace RHI
 {
     class CommandPoolVulKan : public RHICommandPool
@@ -171,7 +168,8 @@ namespace RHI
         RHIType GetType() const override { return RHIType::VulKan; }
 
         VkSwapchainKHR SwapChain = VK_NULL_HANDLE;
-        VkSemaphore Semaphore = VK_NULL_HANDLE;
+        std::array<VkSemaphore, MAX_FRAMES_IN_FLIGHT> Semaphores;
+        uint32_t* nextFenceIndex = nullptr;
         uint32_t imageIndex = 0;
         uint32_t SwapChainBackBufferCount = 0;
         bool VSync = true;
@@ -253,10 +251,7 @@ namespace RHI
 
         // Set up semaphores and fences These will be used for frame sync in Vulkan because the GPU is always asynchronous
         std::vector<VkSemaphore> m_RenderFinishedSemaphores;
-        std::array<VkFence,FENCE_NUMBER> m_inFlightFences;
-        // We can record the commands needed for the next frame in advance while the GPU is working asynchronously,
-        // so the GPU can start rendering the next frame right away without waiting for the CPU to finish.
-        uint32_t m_NextFenceIndex = 0;
+        std::array<VkFence, MAX_FRAMES_IN_FLIGHT> m_inFlightFences;
 
         // GraphicsQueue Requirements 
         GraphicsQueueRequirementsVulKan m_Requirements;

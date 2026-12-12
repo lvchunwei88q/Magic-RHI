@@ -110,11 +110,11 @@ namespace RHI
     {
         m_Initialization = InitialState::Shutdown;
 
-        if (m_ImageAvailableSemaphore != VK_NULL_HANDLE)
+        for (auto semaphore : m_ImageAvailableSemaphores)
         {
-            vkDestroySemaphore(GetDevice(), m_ImageAvailableSemaphore, nullptr);
-            m_ImageAvailableSemaphore = VK_NULL_HANDLE;
+            vkDestroySemaphore(GetDevice(), semaphore, nullptr);
         }
+        m_ImageAvailableSemaphores.fill(VK_NULL_HANDLE);
 
         // First clear the RTV, let the image memory be handled by the swap chain, and make sure to clear the RTV before deleting the swap chain.
         m_pRenderTargetViews.clear();
@@ -141,7 +141,7 @@ namespace RHI
             GetDevice(),
             m_SwapChain,
             UINT64_MAX,
-            m_ImageAvailableSemaphore,
+            m_ImageAvailableSemaphores[m_NextFenceIndex],
             VK_NULL_HANDLE,
             &m_AvailableSwapChainImageIndex
         );
@@ -221,9 +221,8 @@ namespace RHI
         auto Requirements = std::make_unique<GraphicsQueueRequirementsVulKan>();
         Requirements->imageIndex = m_AvailableSwapChainImageIndex;
         Requirements->SwapChain = m_SwapChain;
-        // The frame waits on the layout transition's signal, not on the acquire semaphore: the
-        // transition submit already consumed that one, and a binary semaphore is waited only once.
-        Requirements->Semaphore = m_ImageAvailableSemaphore;
+        Requirements->nextFenceIndex = &m_NextFenceIndex;
+        Requirements->Semaphores = m_ImageAvailableSemaphores;
         Requirements->SwapChainBackBufferCount = (uint32_t)m_pBackBuffers.size();
         Requirements->VSync = m_desc.VSync;
         return Requirements;
@@ -423,11 +422,15 @@ namespace RHI
         fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
         fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
-        VkResult result = vkCreateSemaphore(GetDevice(), &semaphoreInfo, nullptr, &m_ImageAvailableSemaphore);
-        if (result != VK_SUCCESS)
+        //m_ImageAvailableSemaphores.resize(m_pBackBuffers.size());
+        for (size_t i = 0; i < m_ImageAvailableSemaphores.size(); ++i)
         {
-            ThrowErrorMessage("Failed to create image available semaphore");
-            return false;
+            VkResult result = vkCreateSemaphore(GetDevice(), &semaphoreInfo, nullptr, &m_ImageAvailableSemaphores[i]);
+            if (result != VK_SUCCESS)
+            {
+                ThrowErrorMessage("Failed to create image available semaphore");
+                return false;
+            }
         }
 
         return true;

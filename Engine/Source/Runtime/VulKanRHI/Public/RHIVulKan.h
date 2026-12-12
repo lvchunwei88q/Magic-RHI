@@ -24,7 +24,11 @@
 
 #include <string>
 #include <vector>
+#include <array>
 #include <memory>
+
+// This amount can keep the GPU running all the time
+#define MAX_FRAMES_IN_FLIGHT 2
 
 namespace RHI
 {
@@ -235,7 +239,11 @@ namespace RHI
         std::vector<std::unique_ptr<RHIRenderTargetView>> m_pRenderTargetViews;
 
         // Set up semaphores These will be used for frame sync in Vulkan because the GPU is always asynchronous
-        VkSemaphore m_ImageAvailableSemaphore = VK_NULL_HANDLE;
+        std::array<VkSemaphore, MAX_FRAMES_IN_FLIGHT> m_ImageAvailableSemaphores;
+        // We can record the commands needed for the next frame in advance while the GPU is working asynchronously,
+        // so the GPU can start rendering the next frame right away without waiting for the CPU to finish.
+        mutable uint32_t m_NextFenceIndex = 0;
+
         // Current available swap chain image index.
         uint32_t m_AvailableSwapChainImageIndex = 0;
     };

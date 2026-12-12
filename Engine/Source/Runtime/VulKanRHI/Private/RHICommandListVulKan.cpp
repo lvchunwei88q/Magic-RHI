@@ -212,11 +212,14 @@ namespace RHI
         // only records barriers get here with no image-available semaphore and no back buffers to
         // signal. Submitting a null semaphore is not an error the driver reports - it hangs.
         const bool hasSwapChain = m_Requirements.SwapChain != VK_NULL_HANDLE
-                               && m_Requirements.Semaphore != VK_NULL_HANDLE
+                               && m_Requirements.Semaphores.size() > 0
                                && m_Requirements.imageIndex < m_RenderFinishedSemaphores.size();
 
+        // Get the next fence index for the current frame
+        uint32_t nextFenceIndex = m_Requirements.nextFenceIndex ? *m_Requirements.nextFenceIndex : 0;
+
         // Set wait semaphore
-        VkSemaphore vkImageAvailableSemaphore = (m_Requirements.Semaphore);
+        VkSemaphore vkImageAvailableSemaphore = (m_Requirements.Semaphores[nextFenceIndex]);
         VkSemaphore waitSemaphores[] = { vkImageAvailableSemaphore };
         VkPipelineStageFlags waitStages[] = { VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT };
         submitInfo.waitSemaphoreCount = hasSwapChain ? 1u : 0u;
@@ -232,7 +235,7 @@ namespace RHI
         submitInfo.pSignalSemaphores = signalSemaphores;
 
         // Submit submit info
-        VkResult result = vkQueueSubmit(m_Queue, 1, &submitInfo, m_inFlightFences[m_NextFenceIndex]);
+        VkResult result = vkQueueSubmit(m_Queue, 1, &submitInfo, m_inFlightFences[nextFenceIndex]);
         if (result != VK_SUCCESS) {
             // Error handling
             Core::ErrorCapture::Capture("Failed to signal timeline semaphore");
@@ -242,16 +245,21 @@ namespace RHI
 
     void GraphicsCommandQueueVulKan::BeginFrame()
     {
+        // Get the next fence index for the current frame
+        uint32_t nextFenceIndex = m_Requirements.nextFenceIndex ? *m_Requirements.nextFenceIndex : 0;
+
         // Waiting for the previous frame to finish rendering
-        vkWaitForFences (GetDevice(), 1, &m_inFlightFences[m_NextFenceIndex], VK_TRUE, UINT64_MAX);
+        vkWaitForFences (GetDevice(), 1, &m_inFlightFences[nextFenceIndex], VK_TRUE, UINT64_MAX);
 
         // Reset the render-complete fence from the previous frame
-        vkResetFences(GetDevice(), 1, &m_inFlightFences[m_NextFenceIndex]);
+        vkResetFences(GetDevice(), 1, &m_inFlightFences[nextFenceIndex]);
     }
 
     void GraphicsCommandQueueVulKan::EndFrame()
     {
-        m_NextFenceIndex = (m_NextFenceIndex + 1) % FENCE_NUMBER;
+        // Get the next fence index for the current frame
+        uint32_t* nextFenceIndex = m_Requirements.nextFenceIndex ? m_Requirements.nextFenceIndex : 0;
+        *nextFenceIndex = (*nextFenceIndex + 1) % MAX_FRAMES_IN_FLIGHT;
     }
 
     void GraphicsCommandQueueVulKan::Present()
