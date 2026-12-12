@@ -124,6 +124,7 @@ void TestFeiCuiLiuJin()
         SwapDesc.Width        = 1280;
         SwapDesc.Height       = 720;
         SwapDesc.VSync        = false;
+        SwapDesc.Depth        = RHI::RHISwapChainDepth::ExtraBuffer;
         auto SwapChain = Loader->CreateSwapChain();
         ASSERT_TRUE(SwapChain && SwapChain->Initialize(Device.get(), SwapDesc) && SwapChain->IsValid(), "swap chain created");
 
