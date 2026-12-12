@@ -219,16 +219,92 @@ void RunHelloTriangleTest(RHI::RHIType type)
 
         // One pool and one list per swap chain image. The count comes from the swap chain, because
         // Vulkan may hand back more images than we asked for while D3D12 is fixed at BufferCount.
-        const uint32_t BackBufferCount = swapChain->GetBackBufferCount();
-        std::vector<std::shared_ptr<RHI::RHICommandPool>> cmdPools (BackBufferCount);
-        std::vector<std::shared_ptr<RHI::RHICommandList>> cmdLists (BackBufferCount);
+        std::vector<std::shared_ptr<RHI::RHICommandPool>> cmdPools;
+        std::vector<std::shared_ptr<RHI::RHICommandList>> cmdLists;
 
-        for (uint32_t i = 0; i < BackBufferCount; ++i)
+        // Nothing in this scene changes between frames: same pipeline, same buffers, same viewport,
+        // same clear colour, and the entry barrier is written as RHIResourceState::Undefined, which is
+        // legal from any previous layout. So each back buffer is recorded exactly once and that same
+        // command list is submitted again every time the image comes back around. Re-recording it
+        // every frame was pure CPU cost.
+        // Resize invalidates the views and the viewport, so the lists are rebuilt there.
+        auto BuildAndRecordCommandLists = [&]()
         {
-            cmdPools[i] = device->CreateCommandPool (RHI::RHICmdType::Graphics);
-            cmdLists[i] = device->CreateCommandList (cmdPools[i]);
-            ASSERT_TRUE (cmdLists[i] && cmdLists[i].get () != nullptr);
-        }
+            cmdLists.clear();
+            cmdPools.clear();
+
+            const uint32_t Count = swapChain->GetBackBufferCount();
+            cmdPools.resize(Count);
+            cmdLists.resize(Count);
+
+            for (uint32_t i = 0; i < Count; ++i)
+            {
+                cmdPools[i] = device->CreateCommandPool (RHI::RHICmdType::Graphics);
+                cmdLists[i] = device->CreateCommandList (cmdPools[i]);
+                ASSERT_TRUE (cmdLists[i] && cmdLists[i].get () != nullptr);
+
+                RHI::RHICommandList* cl = cmdLists[i].get();
+                RHI::RHITexture* BackBufferTexture = swapChain->GetBackBuffer(i);
+
+                cl->BeginRecording ();
+
+                RHI::BarrierDesc barrier = {};
+                barrier.Type                        = RHI::ResourceBarrierType::Transition;
+                barrier.ResourceType                = RHI::BarrierResourceType::Texture;
+                barrier.Flags                       = RHI::ResourceBarrierFlags::None;
+                barrier.Transition.pResource        = BackBufferTexture;
+                barrier.Transition.Subresource      = 0;
+                barrier.Transition.StateBefore      = RHI::RHIResourceState::Undefined;
+                barrier.Transition.StateAfter       = RHI::RHIResourceState::RenderTarget;
+
+                cl->ResourceBarrier(1, &barrier);
+
+                RHI::RHIRenderTargetView* pRTV = swapChain->GetRenderTargetView(i);
+                RHI::RHIRenderingDesc renderingDesc = {};
+                renderingDesc.NumColorAttachments = 1;
+                renderingDesc.ColorAttachments[0].pView = pRTV;
+                renderingDesc.ColorAttachments[0].LoadOp = RHI::RHILoadOp::Clear;
+                renderingDesc.ColorAttachments[0].StoreOp = RHI::RHIStoreOp::Store;
+                renderingDesc.ColorAttachments[0].ClearColor[0] = 0.0f;
+                renderingDesc.ColorAttachments[0].ClearColor[1] = 0.0f;
+                renderingDesc.ColorAttachments[0].ClearColor[2] = 0.0f;
+                renderingDesc.ColorAttachments[0].ClearColor[3] = 1.0f;
+                cl->BeginRendering(renderingDesc);
+
+                cl->SetGraphicsRootSignature(rootSignature.get());
+                cl->SetPipelineState(graphicsPSO.get(), RHI::PipelineStateType::Graphics);
+
+                cl->IASetPrimitiveTopology(RHI::RHIPrimitiveTopology::TriangleList);
+
+                RHI::RHIVertexBuffer* pRawBuffers[] = { vertexBuffer.get() };
+                cl->IASetVertexBuffers(0, 1, pRawBuffers, 0);
+
+                RHI::RHIViewport viewport = { 0.0f, 0.0f, (float)swapChain->GetWidth(), (float)swapChain->GetHeight(), 0.0f, 1.0f };
+                cl->RSSetViewports(1, &viewport);
+
+                RHI::RHIRect scissorRect = { 0, 0, (float)swapChain->GetWidth(), (float)swapChain->GetHeight() };
+                cl->RSSetScissorRects(1, &scissorRect);
+
+                cl->IASetIndexBuffer(indexBuffer.get(), RHI::RHIIndexFormat::Uint16, 0);
+                cl->DrawIndexed(3, 0, 0);
+
+                cl->EndRendering();
+
+                RHI::BarrierDesc barrierToPresent = {};
+                barrierToPresent.Type                        = RHI::ResourceBarrierType::Transition;
+                barrierToPresent.ResourceType                = RHI::BarrierResourceType::Texture;
+                barrierToPresent.Flags                       = RHI::ResourceBarrierFlags::None;
+                barrierToPresent.Transition.pResource        = BackBufferTexture;
+                barrierToPresent.Transition.Subresource      = 0;
+                barrierToPresent.Transition.StateBefore      = RHI::RHIResourceState::RenderTarget;
+                barrierToPresent.Transition.StateAfter       = RHI::RHIResourceState::Present;
+                cl->ResourceBarrier(1, &barrierToPresent);
+
+                cl->EndRecording();
+            }
+        };
+
+        BuildAndRecordCommandLists();
 
         std::cout << "CommandList created successfully!" << std::endl;
 
@@ -252,6 +328,8 @@ void RunHelloTriangleTest(RHI::RHIType type)
                 {
                     device->GetFrameCommandQueue()->WaitForGPU();
                     swapChain->Resize(SizeState.Width, SizeState.Height);
+                    // The recorded lists still reference the old back buffer views and the old viewport.
+                    BuildAndRecordCommandLists();
                 }
                 continue;
             }
@@ -264,75 +342,12 @@ void RunHelloTriangleTest(RHI::RHIType type)
             }
 
             device->GetFrameCommandQueue()->BeginFrame();
-            uint32_t ImageIndex = swapChain->AcquireNextImage ();
-            //ASSERT_TRUE(ImageIndex < cmdPools.size(), "AcquireNextImage returned an index outside the back buffer range");
-            device->GetFrameCommandQueue()->ResetCommandPoolMemory(cmdPools[ImageIndex].get ());
+            const uint32_t ImageIndex = swapChain->AcquireNextImage ();
+
             auto GQSCInfo = swapChain->GetGraphicsQueueRequirements();
             device->GetFrameCommandQueue()->SetGraphicsQueueRequirements(GQSCInfo.get());
 
-            cmdLists[ImageIndex]->BeginRecording ();
-            RHI::RHITexture* BackBufferTexture = swapChain->GetBackBuffer(ImageIndex);
-
-            RHI::BarrierDesc barrier = {};
-            barrier.Type                        = RHI::ResourceBarrierType::Transition;
-            barrier.ResourceType                = RHI::BarrierResourceType::Texture;
-            barrier.Flags                       = RHI::ResourceBarrierFlags::None;
-            barrier.Transition.pResource        = BackBufferTexture;
-            barrier.Transition.Subresource      = 0;
-            barrier.Transition.StateBefore      = RHI::RHIResourceState::Undefined;
-            barrier.Transition.StateAfter       = RHI::RHIResourceState::RenderTarget;
-            
-            cmdLists[ImageIndex]->ResourceBarrier(1, &barrier);
-            
-            RHI::RHIRenderTargetView* pRTV = swapChain->GetRenderTargetView(ImageIndex);
-            // Explicit rendering scope: the clear is part of the scope description now, so the
-            // separate ClearRenderTargetView call is gone. Vulkan turns LoadOp::Clear into the
-            // attachment loadOp, D3D12 turns it into a ClearRenderTargetView command.
-            RHI::RHIRenderingDesc renderingDesc = {};
-            renderingDesc.NumColorAttachments = 1;
-            renderingDesc.ColorAttachments[0].pView = pRTV;
-            renderingDesc.ColorAttachments[0].LoadOp = RHI::RHILoadOp::Clear;
-            renderingDesc.ColorAttachments[0].StoreOp = RHI::RHIStoreOp::Store;
-            renderingDesc.ColorAttachments[0].ClearColor[0] = 0.0f;
-            renderingDesc.ColorAttachments[0].ClearColor[1] = 0.0f;
-            renderingDesc.ColorAttachments[0].ClearColor[2] = 0.0f;
-            renderingDesc.ColorAttachments[0].ClearColor[3] = 1.0f;
-            cmdLists[ImageIndex]->BeginRendering(renderingDesc);
-            
-            cmdLists[ImageIndex]->SetGraphicsRootSignature(rootSignature.get());
-            cmdLists[ImageIndex]->SetPipelineState(graphicsPSO.get(), RHI::PipelineStateType::Graphics);
-            
-            cmdLists[ImageIndex]->IASetPrimitiveTopology(RHI::RHIPrimitiveTopology::TriangleList);
-            
-            RHI::RHIVertexBuffer* pRawBuffers[] = {vertexBuffer.get()};
-            cmdLists[ImageIndex]->IASetVertexBuffers(0, 1, pRawBuffers,0);
-
-            uint32_t width = swapChain->GetWidth();
-            uint32_t height = swapChain->GetHeight();
-
-            RHI::RHIViewport viewport = {0.0f, 0.0f, (float)width, (float)height, 0.0f, 1.0f};
-            cmdLists[ImageIndex]->RSSetViewports(1, &viewport);
-
-            RHI::RHIRect scissorRect = {0, 0, (float)width, (float)height};
-            cmdLists[ImageIndex]->RSSetScissorRects(1, &scissorRect);
-
-            cmdLists[ImageIndex]->IASetIndexBuffer(indexBuffer.get(), RHI::RHIIndexFormat::Uint16, 0);
-            cmdLists[ImageIndex]->DrawIndexed(3, 0, 0);
-
-            // Close the scope before the transition back to Present.
-            cmdLists[ImageIndex]->EndRendering();
-
-            RHI::BarrierDesc barrierToPresent = {};
-            barrierToPresent.Type                        = RHI::ResourceBarrierType::Transition;
-            barrierToPresent.ResourceType                = RHI::BarrierResourceType::Texture;
-            barrierToPresent.Flags                       = RHI::ResourceBarrierFlags::None;
-            barrierToPresent.Transition.pResource        = BackBufferTexture;
-            barrierToPresent.Transition.Subresource      = 0;
-            barrierToPresent.Transition.StateBefore      = RHI::RHIResourceState::RenderTarget;
-            barrierToPresent.Transition.StateAfter       = RHI::RHIResourceState::Present;
-            cmdLists[ImageIndex]->ResourceBarrier(1, &barrierToPresent);
-            cmdLists[ImageIndex]->EndRecording();
-            
+            // The triangle was recorded once per back buffer at startup; this frame only submits it.
             device->GetFrameCommandQueue()->ExecuteCommandLists({ cmdLists[ImageIndex]});
             device->GetFrameCommandQueue()->Present();
 
