@@ -20,6 +20,10 @@ namespace RHI
     {
         if (state == RHIResourceState::Common)
             return D3D12_RESOURCE_STATE_COMMON;
+        // D3D12 has no "undefined contents" state; COMMON is the only legal source that carries no
+        // promise about what the resource held before, so Undefined collapses into it.
+        if (state == RHIResourceState::Undefined)
+            return D3D12_RESOURCE_STATE_COMMON;
         if (state == RHIResourceState::Present)
             return D3D12_RESOURCE_STATE_PRESENT;
 

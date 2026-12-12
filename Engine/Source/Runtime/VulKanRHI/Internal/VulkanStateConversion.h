@@ -15,6 +15,11 @@ namespace RHI
      */
     inline VkImageLayout ConvertToVkImageLayout(RHIResourceState stateAfter)
     {
+        // Checked first: UNDEFINED is a legal source only, and it has to stay UNDEFINED so the
+        // driver knows the old contents can be discarded (no cache flush, no read-after-write).
+        if (stateAfter == RHIResourceState::Undefined)
+            return VK_IMAGE_LAYOUT_UNDEFINED;
+
         if ((stateAfter & RHIResourceState::Present) != RHIResourceState::Common)
             return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 
@@ -42,6 +47,10 @@ namespace RHI
     // Bitwise Analysis: Converting RHI States to Vulkan Access Flags
     inline VkAccessFlags ConvertToVkAccessFlags(RHIResourceState state)
     {
+        // Nothing was written or read before the transition, so there is nothing to flush.
+        if (state == RHIResourceState::Undefined)
+            return 0;
+
         VkAccessFlags flags = 0;
 
         if ((state & RHIResourceState::VertexBuffer) != RHIResourceState::Common)       flags |= VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT;
@@ -67,6 +76,11 @@ namespace RHI
     // Bitwise Analysis: Converting RHI States to Vulkan Pipeline Stages
     inline VkPipelineStageFlags ConvertToVkPipelineStageFlags(RHIResourceState state)
     {
+        // Nothing has run against the image yet, so the transition starts at the top of the pipe
+        // instead of falling through to the ALL_COMMANDS backstop below.
+        if (state == RHIResourceState::Undefined)
+            return VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+
         VkPipelineStageFlags flags = 0;
 
         if ((state & (RHIResourceState::VertexBuffer | RHIResourceState::IndexBuffer)) != RHIResourceState::Common)

@@ -207,7 +207,7 @@ void TestFeiCuiLiuJin()
             RHI::BarrierDesc ToTarget = {};
             ToTarget.ResourceType           = RHI::BarrierResourceType::Texture;
             ToTarget.Transition.pResource   = BackBuffer;
-            ToTarget.Transition.StateBefore = RHI::RHIResourceState::Present;
+            ToTarget.Transition.StateBefore = RHI::RHIResourceState::Undefined;
             ToTarget.Transition.StateAfter  = RHI::RHIResourceState::RenderTarget;
             CommandList->ResourceBarrier(1, &ToTarget);
 

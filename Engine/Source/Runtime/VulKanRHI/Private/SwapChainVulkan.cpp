@@ -102,18 +102,6 @@ namespace RHI
             return false;
         }
 
-        if (!VkCreateTransitionCommandPool())
-        {
-            ThrowErrorMessage("Failed to create image transition command pool");
-            return false;
-        }
-
-        if (!VkEnsureTransitionCommandBuffers(static_cast<uint32_t>(m_pBackBuffers.size())))
-        {
-            ThrowErrorMessage("Failed to create image transition objects");
-            return false;
-        }
-
         m_Initialization = InitialState::Initialize;
         return true;
     }
@@ -121,15 +109,6 @@ namespace RHI
     void SwapChainVulKan::Shutdown()
     {
         m_Initialization = InitialState::Shutdown;
-
-        // Destroy the command pool and buffers before destroying the swap chain
-        VkDestroyTransitionCommandBuffers();
-
-        if (m_ImageLayoutReadySemaphore != VK_NULL_HANDLE)
-        {
-            vkDestroySemaphore(GetDevice(), m_ImageLayoutReadySemaphore, nullptr);
-            m_ImageLayoutReadySemaphore = VK_NULL_HANDLE;
-        }
 
         if (m_ImageAvailableSemaphore != VK_NULL_HANDLE)
         {
@@ -178,11 +157,6 @@ namespace RHI
             return UINT32_MAX;
         }
 
-        // The image belongs to us now, so this is the earliest legal moment to move it out of
-        // UNDEFINED - and the last moment before the caller records anything against it.
-        if (!InitializeImageLayoutAfterAcquire(m_AvailableSwapChainImageIndex))
-            return UINT32_MAX;
-
         // return the Vulkan texture's image index
         return m_AvailableSwapChainImageIndex;
     }
@@ -220,11 +194,6 @@ namespace RHI
             return;
         }
 
-        if (!VkEnsureTransitionCommandBuffers(static_cast<uint32_t>(m_pBackBuffers.size())))
-        {
-            ThrowErrorMessage("Failed to create image transition objects");
-            return;
-        }
     }
 
     RHIRenderTargetView* SwapChainVulKan::GetRenderTargetView(uint32_t index) const
@@ -254,7 +223,7 @@ namespace RHI
         Requirements->SwapChain = m_SwapChain;
         // The frame waits on the layout transition's signal, not on the acquire semaphore: the
         // transition submit already consumed that one, and a binary semaphore is waited only once.
-        Requirements->Semaphore = m_ImageLayoutReadySemaphore;
+        Requirements->Semaphore = m_ImageAvailableSemaphore;
         Requirements->SwapChainBackBufferCount = (uint32_t)m_pBackBuffers.size();
         Requirements->VSync = m_desc.VSync;
         return Requirements;
@@ -458,142 +427,6 @@ namespace RHI
         if (result != VK_SUCCESS)
         {
             ThrowErrorMessage("Failed to create image available semaphore");
-            return false;
-        }
-
-        // Signaled by the layout transition submit and waited by the frame submit. Nothing about it
-        // depends on the swap chain's images, so it lives exactly as long as the swap chain does.
-        result = vkCreateSemaphore(GetDevice(), &semaphoreInfo, nullptr, &m_ImageLayoutReadySemaphore);
-        if (result != VK_SUCCESS)
-        {
-            ThrowErrorMessage("Failed to create image layout ready semaphore");
-            return false;
-        }
-
-        return true;
-    }
-
-    bool SwapChainVulKan::VkCreateTransitionCommandPool()
-    {
-        ThrowIf(m_TransitionCommandPool != VK_NULL_HANDLE,
-            "VkCreateTransitionCommandPool is called twice; the pool is created once per swap chain");
-
-        VkCommandPoolCreateInfo poolInfo{};
-        poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-        poolInfo.queueFamilyIndex = m_pRHI->GetGraphicsQueueFamilyIndex();
-        // Per buffer reset: every acquire re-records the transition into the same command buffer.
-        poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-        if (vkCreateCommandPool(GetDevice(), &poolInfo, nullptr, &m_TransitionCommandPool) != VK_SUCCESS)
-        {
-            ThrowErrorMessage("Failed to create image transition command pool");
-            return false;
-        }
-
-        return true;
-    }
-
-    void SwapChainVulKan::VkDestroyTransitionCommandBuffers()
-    {
-        if (m_TransitionCommandPool != VK_NULL_HANDLE)
-        {
-            // Destroying the pool also frees the command buffers allocated from it.
-            vkDestroyCommandPool(GetDevice(), m_TransitionCommandPool, nullptr);
-            m_TransitionCommandPool = VK_NULL_HANDLE;
-        }
-        m_TransitionCommandBuffers.clear();
-    }
-
-    bool SwapChainVulKan::VkEnsureTransitionCommandBuffers(uint32_t count)
-    {
-        if (count == 0)
-            return true;
-
-        // Asserted, not created here: the pool is a swap chain lifetime object, and letting this
-        // function create it on demand is what made the resize path look like it rebuilt things.
-        ThrowIf(m_TransitionCommandPool == VK_NULL_HANDLE,
-            "VkEnsureTransitionCommandBuffers requires the transition command pool to exist");
-
-        if (m_TransitionCommandBuffers.size() >= count)
-            return true;
-
-        // Grown, never shrunk: truncating the vector would leave command buffers owned by the pool
-        // but untracked, and a few idle surplus buffers cost nothing.
-        const size_t previousCount = m_TransitionCommandBuffers.size();
-        m_TransitionCommandBuffers.resize(count);
-
-        VkCommandBufferAllocateInfo allocInfo{};
-        allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-        allocInfo.commandPool = m_TransitionCommandPool;
-        allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        allocInfo.commandBufferCount = static_cast<uint32_t>(count - previousCount);
-        if (vkAllocateCommandBuffers(GetDevice(), &allocInfo,
-                m_TransitionCommandBuffers.data() + previousCount) != VK_SUCCESS)
-        {
-            m_TransitionCommandBuffers.resize(previousCount);
-            ThrowErrorMessage("Failed to allocate image transition command buffers");
-            return false;
-        }
-
-        return true;
-    }
-
-    bool SwapChainVulKan::InitializeImageLayoutAfterAcquire(uint32_t imageIndex)
-    {
-        if (imageIndex >= m_TransitionCommandBuffers.size() || imageIndex >= m_pBackBuffers.size())
-        {
-            ThrowErrorMessage("Acquired image index is out of range for the layout transition");
-            return false;
-        }
-
-        TextureVulKan* pTexture = SafeCast<TextureVulKan>(m_pBackBuffers[imageIndex].get());
-        ThrowIf(pTexture == nullptr, "Swap chain back buffer is not a Vulkan texture");
-
-        VkCommandBuffer commandBuffer = m_TransitionCommandBuffers[imageIndex];
-
-        if (vkResetCommandBuffer(commandBuffer, 0) != VK_SUCCESS)
-        {
-            ThrowErrorMessage("Failed to reset the image transition command buffer");
-            return false;
-        }
-
-        VkCommandBufferBeginInfo beginInfo{};
-        beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-        beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS)
-        {
-            ThrowErrorMessage("Failed to begin the image transition command buffer");
-            return false;
-        }
-
-        RecordInitializeImageLayout(commandBuffer, pTexture->GetImage(),
-            GetImageAspectMask(SwapChainFormat_RHI), RHIResourceState::Present);
-
-        if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS)
-        {
-            ThrowErrorMessage("Failed to end the image transition command buffer");
-            return false;
-        }
-
-        auto* pGraphicsQueue = SafeCast<GraphicsCommandQueueVulKan>(m_pRHI->GetFrameCommandQueue());
-        ThrowIf(pGraphicsQueue == nullptr, "Swap chain needs the graphics queue for the layout transition");
-
-        VkSemaphore waitSemaphores[] = { m_ImageAvailableSemaphore };
-        VkPipelineStageFlags waitStages[] = { VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT };
-        VkSemaphore signalSemaphores[] = { m_ImageLayoutReadySemaphore };
-
-        VkSubmitInfo submitInfo{};
-        submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-        submitInfo.waitSemaphoreCount = 1;
-        submitInfo.pWaitSemaphores = waitSemaphores;
-        submitInfo.pWaitDstStageMask = waitStages;
-        submitInfo.commandBufferCount = 1;
-        submitInfo.pCommandBuffers = &commandBuffer;
-        submitInfo.signalSemaphoreCount = 1;
-        submitInfo.pSignalSemaphores = signalSemaphores;
-
-        if (vkQueueSubmit(pGraphicsQueue->GetQueue(), 1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS)
-        {
-            ThrowErrorMessage("Failed to submit the image layout transition");
             return false;
         }
 

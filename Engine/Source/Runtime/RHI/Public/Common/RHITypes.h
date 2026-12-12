@@ -602,6 +602,10 @@ enum class RHIResourceState : uint64_t
     ShadingRateSource             	= 0x1000000,
     // Combined state
     Present                     	= 0x2000000,
+    // Not a state the GPU can work in: it means "the contents are undefined and may be thrown
+    // away", which every backend accepts as the source of a transition. Vulkan maps it to
+    // VK_IMAGE_LAYOUT_UNDEFINED (transition needs no cache flush), D3D12 to COMMON.
+    Undefined                   	= 0x4000000,
     GenericRead                 	= VertexBuffer | IndexBuffer | NonPixelShaderResource | 
                   						PixelShaderResource | IndirectArgument | CopySource | ResolveSource,
     AllShaderResource           	= NonPixelShaderResource | PixelShaderResource,

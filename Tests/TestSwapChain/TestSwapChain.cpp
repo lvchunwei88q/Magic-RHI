@@ -108,7 +108,7 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType, const std::string& windowTi
                 barrier.Type = RHI::ResourceBarrierType::Transition;
                 barrier.ResourceType = RHI::BarrierResourceType::Texture;
                 barrier.Transition.pResource = backBuffer;
-                barrier.Transition.StateBefore = RHI::RHIResourceState::Present;
+                barrier.Transition.StateBefore = RHI::RHIResourceState::Undefined;
                 barrier.Transition.StateAfter = RHI::RHIResourceState::RenderTarget;
                 cmdLists[ImageIndex]->ResourceBarrier(1, &barrier);
 

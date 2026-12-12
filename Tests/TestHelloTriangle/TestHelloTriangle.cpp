@@ -279,7 +279,7 @@ void RunHelloTriangleTest(RHI::RHIType type)
             barrier.Flags                       = RHI::ResourceBarrierFlags::None;
             barrier.Transition.pResource        = BackBufferTexture;
             barrier.Transition.Subresource      = 0;
-            barrier.Transition.StateBefore      = RHI::RHIResourceState::Present;
+            barrier.Transition.StateBefore      = RHI::RHIResourceState::Undefined;
             barrier.Transition.StateAfter       = RHI::RHIResourceState::RenderTarget;
             
             cmdLists[ImageIndex]->ResourceBarrier(1, &barrier);

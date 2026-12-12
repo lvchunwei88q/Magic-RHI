@@ -216,20 +216,7 @@ namespace RHI
         bool VkCreateSwapChain();
         bool VkCreateRenderTargetViews();
         bool VkCreateSyncObjects();
-        // The pool outlives the images; it is created once and only grows, so a resize never
-        // rebuilds it. Command buffers are added here when the image count grows past what we hold.
-        bool VkCreateTransitionCommandPool();
-        bool VkEnsureTransitionCommandBuffers(uint32_t count);
-        void VkDestroyTransitionCommandBuffers();
-        /**
-         * @brief Put the acquired back buffer into PRESENT_SRC_KHR on its own submit.
-         *
-         * A presentable image may only be touched between acquire and present, so this transition
-         * cannot happen at creation time the way it does for ordinary textures. Doing it here keeps
-         * the same promise though: by the time the caller records its first barrier, the image is
-         * already in a known layout, so no barrier anywhere has to special-case "first use".
-         */
-        bool InitializeImageLayoutAfterAcquire(uint32_t imageIndex);
+
         VkSurfaceFormatKHR ChooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats);
         VkPresentModeKHR ChooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes);
         VkExtent2D ChooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities);
@@ -249,13 +236,6 @@ namespace RHI
 
         // Set up semaphores These will be used for frame sync in Vulkan because the GPU is always asynchronous
         VkSemaphore m_ImageAvailableSemaphore = VK_NULL_HANDLE;
-        // Signaled by the layout transition submit, waited by the frame submit. A binary semaphore
-        // can only be waited once, so the frame cannot wait on m_ImageAvailableSemaphore too.
-        VkSemaphore m_ImageLayoutReadySemaphore = VK_NULL_HANDLE;
-        // One single-use command buffer per back buffer: re-recording one that the GPU may still be
-        // executing would be invalid, and an image is only re-acquired after its own submit finished.
-        VkCommandPool m_TransitionCommandPool = VK_NULL_HANDLE;
-        std::vector<VkCommandBuffer> m_TransitionCommandBuffers;
         // Current available swap chain image index.
         uint32_t m_AvailableSwapChainImageIndex = 0;
     };
