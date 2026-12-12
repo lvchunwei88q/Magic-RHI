@@ -266,7 +266,18 @@ namespace RHI
             : (presentMode == VK_PRESENT_MODE_MAILBOX_KHR ? "MAILBOX" : "FIFO");
         Core::InfoCapture::Capture(std::string("SwapChainVulKan: present mode ") + PresentModeName);
 
-        uint32_t imageCount = capabilities.minImageCount + 1;
+        // Ask for a fixed depth so Default and ExtraBuffer mean the same count on every machine,
+        // then respect the surface floor: a chain asking for fewer images than minImageCount is
+        // rejected outright. minImageCount is not a constant - it reads 3 on some drivers and 2 on
+        // others - so deriving the request from it (minImageCount + 1) shifts the whole range up on
+        // those machines instead of giving the depth the caller asked for. Whatever we ask for stays
+        // a lower bound: the driver may hand back more, and GetBackBufferCount() is the only answer.
+        uint32_t imageCount = RHI_MULTI_BUFFERING
+            + (m_desc.Depth == RHISwapChainDepth::ExtraBuffer ? 1u : 0u);
+        if (imageCount < capabilities.minImageCount)
+        {
+            imageCount = capabilities.minImageCount;
+        }
 
         // MAILBOX needs a third image to have something to replace; with two it behaves like FIFO.
         if (presentMode == VK_PRESENT_MODE_MAILBOX_KHR)
