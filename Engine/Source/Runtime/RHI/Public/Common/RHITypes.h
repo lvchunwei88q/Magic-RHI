@@ -30,6 +30,43 @@ enum class InitialState : uint8_t {
 };
 
 /**
+ * @brief How deep the caller wants the swap chain to be, expressed as intent rather than a number.
+ *
+ * This is an expectation, not a contract: a backend that cannot benefit from a deeper chain is
+ * free to ignore it. D3D12 does exactly that and keeps RHI_MULTI_BUFFERING buffers, because DXGI
+ * has no acquire step and the extra image only adds latency. The real count is always the one
+ * reported by ISwapChain::GetBackBufferCount(); size every per-image resource from that, never
+ * from this enum.
+ */
+enum class RHISwapChainDepth : uint32_t
+{
+    /**
+     * Backend standard: D3D12 creates RHI_MULTI_BUFFERING buffers, Vulkan requests
+     * minImageCount + 1. This is the right choice unless a measurement says otherwise.
+     */
+    Default = 0,
+
+    /**
+     * One buffer more than Default. It exists for scenes where the CPU and GPU frame times are
+     * close (roughly within 20%) and the CPU keeps running ahead of the GPU.
+     *
+     * @note Implemented by Vulkan only. The CPU stops stalling inside vkAcquireNextImageKHR while
+     *       the presentation engine still owns every image - measured about +10% throughput on a
+     *       balanced full-screen fluid scene. D3D12 ignores this value on purpose: it has no
+     *       acquire step (the wait lives inside Present), a fourth buffer measured as no gain, and
+     *       the only real effect would be one more frame of latency. Never assume the extra buffer
+     *       exists; GetBackBufferCount() is the only answer.
+     * @note What it costs: one extra back buffer of memory, and one extra frame of latency when
+     *       VSync is on (with VSync off the extra image stays idle and latency is unchanged).
+     * @note When it does nothing: if the GPU is clearly the bottleneck (GPU frame time two times
+     *       the CPU's or more) the present call already throttles the CPU and the queue never
+     *       fills up; if the CPU is clearly the bottleneck the image is consumed too slowly to
+     *       ever run out. Only the balanced case benefits.
+     */
+    ExtraBuffer = 1,
+};
+
+/**
  * @brief An enumeration of the different RHI reference types.
  */
 enum RHIResourceType : uint8_t
