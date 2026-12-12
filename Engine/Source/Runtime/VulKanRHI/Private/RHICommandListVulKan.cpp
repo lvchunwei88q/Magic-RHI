@@ -149,7 +149,10 @@ namespace RHI
 
         VkCommandBufferBeginInfo beginInfo = {};
         beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-        beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        // A command buffer may be recorded once and submitted on many frames (static scenes), so
+        // ONE_TIME_SUBMIT must not be set: it tells the driver the contents die after one submit and
+        // lets it drop state that a later resubmission would still need.
+        beginInfo.flags = 0;
 
         VkResult result = vkBeginCommandBuffer(m_CommandBuffer, &beginInfo);
         if (result != VK_SUCCESS)
