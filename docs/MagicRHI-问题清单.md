@@ -1,6 +1,6 @@
 # Magic-RHI 问题清单（D3D12 / Vulkan 双后端）
 
-> 基线：HEAD `81943e0`，`VERSION` 0.18.7.0。
+> 基线：HEAD `4849646`，`VERSION` 0.22.0.1。
 > 口径：**只列未解决的问题**。修好的直接删掉，不写"已修复"、不保留闭环记录；编号空缺即已移除，不重排。
 > 定位到**文件 + 函数**，不写行号——行号每次改动都会漂，函数名不会。
 
@@ -12,13 +12,13 @@
 
 当前最硬的阻塞是**深度链路最后一段**：`Device` 能建纹理了，但 `CreateRTVHeapDescriptorView` / `CreateDSVHeapDescriptorView` 只占槽不建真视图——拿到深度纹理也绑不上，深度/模板清除因此没有可用的目标。3D 场景做不了。
 
-链路之外未通的是**绑定层**：纹理/采样器描述符只占槽、Vulkan 侧没有可用采样器、表绑定写死 `{Standard,0}` 且忽略 offset、根描述符六个入口全 `// TODO`、Buffer SRV 的 descriptor type 与 usage 不匹配。底层生命周期与并发问题（单 fence、描述符池不回收、关闭顺序、JobSystem 队列遗弃）在"能出图"之后仍会继续咬人。
+链路之外未通的是**绑定层**：纹理/采样器描述符只占槽、Vulkan 侧没有可用采样器、表绑定写死 `{Standard,0}` 且忽略 offset、根描述符六个入口全 `// TODO`、Buffer SRV 的 descriptor type 与 usage 不匹配。底层生命周期与并发问题（描述符池不回收、关闭顺序、JobSystem 队列遗弃）在"能出图"之后仍会继续咬人。
 
 ---
 
 ## 1. 总览
 
-**30 条编号条目 + 9 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
+**28 条编号条目 + 9 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
 
 | 编号 | 级别 | 位置 | 问题 | 后果 |
 |---|---|---|---|---|
@@ -34,13 +34,11 @@
 | P1-14 | 正确性 | `CommandListDX12_Resource.cpp::CommandListD3D12::CopyResource` | 对 `RHIResource*` 做 `static_cast<BufferD3D12*>`，无类型校验 | 传纹理进去即 UB |
 | P1-17 | 逻辑错误 | `RHIResourceD3D12.cpp`（CB 对齐判断） | 判 `flag == BufferBindFlag::ConstantBuffer`，组合标志会漏 | CB + 其他标志组合时不对齐，CBV 无效；VK 侧用 `EnumHasAnyFlags`，是对的 |
 | P1-19 | 正确性 | `RHISPIRVGenerationReflection.cpp`（push constant 循环） | 把 push constant 当普通 descriptor 读 `DescriptorSet`/`Binding` decoration | 缺省拿到 0/0，混进 `resourcesBySet[0]` 与真实资源冲突 |
-| P2-1 | 性能/语义 | `Internal/RHICommandListVulKan.h`（`m_inFlightFence`）、`RHICommandListVulKan.cpp::ExecuteCommandLists` | 只有 1 个 fence，3 张后缓冲被串行化 | 实际只有 1 帧在飞，CPU/GPU 无法重叠 |
-| P2-2 | 资源管理 | `RHICommandListVulKan.cpp::ExecuteCommandLists`、`Internal/RHICommandListVulKan.h`（`m_RenderFinishedSemaphores`） | 信号量在 `ExecuteCommandLists` 里按 `SwapChainBackBufferCount` 动态 `resize` 后重建，数量变化时旧句柄被直接覆盖、没有 `vkDestroySemaphore`；构造函数里那段创建代码整段注释留着，成员上还挂着 `// TODO: 实现创建功能` | 改尺寸漏信号量；注释与 TODO 已经和实现对不上，是过期记录 |
 | P2-3 | 语义隐患 | `RHICommandListD3D12.cpp::ExecuteCommandLists` / `::EndFrame` | 提交时写 `m_FrameFenceValues[m_CurrentFrameIndex]`，槽号到 `EndFrame` 才更新 | 记进数组的是上一帧槽位，能跑但语义错 |
 | P2-4 | 性能 | `RHIResourceD3D12.cpp::CreateBuffer`、`RHIResourceVulKan.cpp::CreateBuffer` | 带 `InitialData` 时内部直接 `WaitForGPU` | 加载期完全同步，无异步上传 |
 | P2-5 | 性能/扩展性 | `RHIResourceVulKan.cpp::CreateBufferAndMemory` | 每个 buffer 一次 `vkAllocateMemory` | 无 sub-allocation，受 `memoryTypeCount`/`maxMemoryAllocationCount` 限制 |
 | P2-7 | 健壮性 | `RHICommandListVulKan.cpp::Present`、`RHICommandListD3D12.cpp::Present` | `Resize` 路径两侧都有，但 **Present 返回过期/遮挡时仍不重建**；VK 只打警告，D3D12 只判 `DEVICE_REMOVED/RESET` | Present 持续返回异常时不会自愈 |
-| P2-8 | 性能 | `RHICommandListVulKan.cpp::DeviceVulKan::CreateCommandList`、`Internal/RHICommandListVulKan.h`（析构） | 每次 `vkAllocateCommandBuffers(1)`，析构不释放（靠 pool 连带回收） | 每帧新建 command buffer，长期开销白付 |
+| P2-8 | 性能 | `RHICommandListVulKan.cpp::DeviceVulKan::CreateCommandList`、`Internal/RHICommandListVulKan.h`（析构） | 每次调用都 `vkAllocateCommandBuffers(1)`，析构不释放（靠 pool 连带回收）；命令池已改为按帧 `vkResetCommandPool`，测试也按后缓冲预建复用 | 调用方若按帧新建，分配开销照付 |
 | P2-9 | 资源泄漏 | `DescriptorHeapVulKan.cpp::Free` | 只清本地记录，全程没有 `vkFreeDescriptorSets` / `vkResetDescriptorPool` | 反复分配/释放持续消耗池，最终耗尽 |
 | P2-10 | 生命周期 | `RHIVulKan.cpp::DeviceVulKan::Shutdown` | 先 reset 4 个描述符堆与 3 个队列，之后才 `vkDeviceWaitIdle` | 已提交命令仍引用这些 set 时销毁，违反 Vulkan 生命周期 |
 | P2-11 | 生命周期 | `RHID3D12.cpp::DeviceD3D12::Shutdown`、队列析构 | `Shutdown` 先 reset 4 个堆，队列析构里才 `WaitForGPU` | 堆先于 GPU 完成销毁，同步责任错位 |
@@ -155,14 +153,6 @@ push constant 循环读 `DecorationDescriptorSet` / `DecorationBinding` 并 `res
 
 修法：push constant 走独立类别（`reflection.pushConstants`），只取 `type_id` 的 `declared_struct_size` 和成员偏移，不进 `resourcesBySet`。
 
-### P2-1 / P2-2 Vulkan 帧同步只有 1 个 fence
-
-`BeginFrame` 只等 `m_inFlightFence`，`ExecuteCommandLists` 用同一个 fence 做完成信号。交换链有 3 张图，CPU 侧只有 1 个 fence，第 2、3 帧无法与第 1 帧重叠——三缓冲退化成单缓冲。
-
-信号量的创建现在放在 `ExecuteCommandLists` 里按需做：`m_RenderFinishedSemaphores.size() != SwapChainBackBufferCount` 时先 `resize` 再逐个 `vkCreateSemaphore`。`resize` 变小时不销毁旧句柄，句柄被直接覆盖，来回改尺寸会漏。同一个功能在构造函数里还留着一整段被注释掉的创建代码，成员声明处挂着 `// TODO: 实现创建功能`——三处（实现、注释代码、TODO）互相对不上，属于过期记录，应该直接删掉两处。
-
-修法：`std::vector<VkFence> m_inFlightFences`（大小 = 后备缓冲数），`BeginFrame` 等 `[m_CurrentFrameIndex]`，提交 signal 同一个，`EndFrame` 里 `(m_CurrentFrameIndex+1) % N`（与 D3D12 的 `m_FrameFenceValues[]` 同思路）。信号量 resize 前先 `vkDestroySemaphore` 旧条目。
-
 ### P2-3 D3D12 fence 记账时序错位
 
 `ExecuteCommandLists` 里写 `m_FrameFenceValues[m_CurrentFrameIndex] = m_CurrentFenceValue`，但槽号要到 `EndFrame` 才换成 `imageIndex`。能跑（每帧覆盖写），但 `m_FrameFenceValues[i]` 的语义变成"i 槽上一次提交的值"，与 `BeginFrame` 读的槽错开一帧；以后把 `BeginFrame` 改成更严格的等待策略就会变成偶发 hang。
@@ -191,9 +181,11 @@ push constant 循环读 `DecorationDescriptorSet` / `DecorationBinding` 并 `res
 
 ### P2-8 命令缓冲不复用
 
-`DeviceVulKan::CreateCommandList` 每次 `vkAllocateCommandBuffers(count=1)`。`CommandPoolVulKan` 析构会 `vkDestroyCommandPool` 连带回收，不会真泄漏，但每帧新建的分配开销和 `RESET_COMMAND_BUFFER_BIT` 的代价都白付。
+`DeviceVulKan::CreateCommandList` 每次调用都 `vkAllocateCommandBuffers(count=1)`。`CommandPoolVulKan` 析构会 `vkDestroyCommandPool` 连带回收，不会真泄漏，但调用方按帧新建时分配开销白付。
 
-修法：按 pool 预分配固定数量的 primary buffer 循环使用。
+现状已有改善：命令池改成每帧 `vkResetCommandPool` 整池重置，`ONE_TIME_SUBMIT` 也已移除，测试按后缓冲预建、逐帧重录复用同一批 list。
+
+修法：把"按 pool 预分配固定数量 primary buffer、循环使用"下沉到 Device 层，调用方不必自己维护这批 list。
 
 ### P2-9 descriptor set 只回收槽位
 
@@ -263,7 +255,7 @@ target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 2. **内存安全（不依赖图形链路，可以现在修）**：P1-9（CB 对齐后越界读，两端）、P2-19（两端视图越界）、N9（`CreateBuffer` 形参收回 `const`）。P3-1 也可独立修。
 3. **P1-10 / P1-19**：push-constant 索引与反射分类，都是"绑定看起来成功但值不对"的隐蔽错误，做多参数/多资源场景前必须修。
 4. **P1-13 / P1-14 / P1-17**：D3D12 纹理描述符进对堆、`CopyResource` 类型分派、CB 对齐判断——可以合成一次"小命令与小判断补齐"。
-5. **P2-1 / P2-2 / P2-3 / P2-15 / P2-16**：同步正确性与并发。JobSystem 两条影响 `SubsystemControl` 退出，建议和第 2 步一起处理。
+5. **P2-3 / P2-15 / P2-16**：同步正确性与并发。JobSystem 两条影响 `SubsystemControl` 退出，建议和第 2 步一起处理。
 6. **P2-9 / P2-10 / P2-11 / P2-12 / P2-13**：生命周期与上传写入范围，结合校验层验证。
 7. **P2-4 / P2-5 / P2-7 / P2-8**：性能、交换链 Present 侧自愈与测试收尾。
 
@@ -289,7 +281,7 @@ target_compile_definitions(VulKanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 
 ## 5. 审查范围与假设
 
-**已逐行读过**：`RHI` 公共层（`RHIInterface.h`、`IRHIModule.h`、`RHICommandList.h`、`RHIResource.h`、`RHIRootSignature.h`、`RHIPipelineState.h`、`Common/RHIDefinitions.h`、`Common/RHITypes.h`、`RHILoader.cpp`、`RHIPlatformDetection.cpp`、`RHIShaderCompiler/*`）；`D3D12RHI` 与 `VulKanRHI` 的全部 `Private`/`Internal` 实现（含两端 9 个 `CommandList*_*`）；`Core` 的 `JobSystem.cpp`、`BinaryRW.h`、`Checker.h`；`Tests` 的五个测试目标。
+**已逐行读过**：`RHI` 公共层（`RHIInterface.h`、`IRHIModule.h`、`RHICommandList.h`、`RHIResource.h`、`RHIRootSignature.h`、`RHIPipelineState.h`、`Common/RHIDefinitions.h`、`Common/RHITypes.h`、`RHILoader.cpp`、`RHIPlatformDetection.cpp`、`RHIShaderCompiler/*`）；`D3D12RHI` 与 `VulKanRHI` 的全部 `Private`/`Internal` 实现（含两端 9 个 `CommandList*_*`）；`Core` 的 `JobSystem.cpp`、`BinaryRW.h`、`Checker.h`；`Tests` 的六个测试目标。
 
 **未展开**：`Core` 其余部分（日志捕获、断言宏、`SubsystemControl`）、`SPIRV-Cross` 与 `DirectXShaderCompiler` 第三方、`SingleHeaderInit*`、`ThirdParty` 全部。
 

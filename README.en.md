@@ -79,13 +79,16 @@ Both Debug and Release Vulkan backends require the system `vulkan-1.dll` (the Vu
 
 ## Running the Test Programs
 
-CMake currently defines the following three test executable targets:
+CMake currently defines the following six test executable targets:
 
 | Program | Purpose | Notes |
 | --- | --- | --- |
-| `TestHelloTriangle.exe` | Hello Triangle rendering example | Uses an available RHI backend; requires a supported GPU and driver |
-| `TestSwapChain.exe` | Swap chain and presentation test | Creates a window and runs for about 5 seconds; requires a supported GPU and driver |
+| `TestHelloTriangle.exe` | Hello Triangle rendering example; command lists are recorded once and reused per back buffer | Uses an available RHI backend; requires a supported GPU and driver |
+| `TestSwapChain.exe` | Swap chain and presentation test, including negative cases (`LoadOp::Load`, clears outside a rendering scope, null DSV) | Creates a window and runs for about 5 seconds; requires a supported GPU and driver |
 | `TestShaderCompile.exe` | Shader compilation test | Reads test shaders from `Tests\TestShaderCompile\Shader` |
+| `TestBufferCopy.exe` | Partial buffer copy with source/destination offsets | No window; runs D3D12 then Vulkan |
+| `TestTextureCreate.exe` | Creates a texture and routes it through the graphics queue | No window; runs D3D12 then Vulkan |
+| `FeiCuiLiuJin.exe` | Full-screen triangle driven by the procedural "jade with gilded gold" shader | Creates a window; exits on ESC or window close; prefers D3D12 |
 
 After building, run the Debug versions directly from PowerShell at the repository root:
 
@@ -93,6 +96,9 @@ After building, run the Debug versions directly from PowerShell at the repositor
 .\Binary\Debug\TestHelloTriangle.exe
 .\Binary\Debug\TestSwapChain.exe
 .\Binary\Debug\TestShaderCompile.exe
+.\Binary\Debug\TestBufferCopy.exe
+.\Binary\Debug\TestTextureCreate.exe
+.\Binary\Debug\FeiCuiLiuJin.exe
 ```
 
 To run the Release versions, replace `Debug` in the paths with `Release`. These programs are standalone test executables.

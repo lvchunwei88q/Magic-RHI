@@ -142,6 +142,8 @@ struct TextureViewDesc
 
 保留 `RHIResourceState` 的 D3D12 语义命名（`PRESENT` / `RENDER_TARGET` / `DEPTH_WRITE` / `DEPTH_READ` / `PIXEL_SHADER_RESOURCE` / `COPY_SOURCE` / `COPY_DEST` …）。Vulkan 侧的翻译已经集中到 `Internal/VulkanStateConversion.h`（`ConvertToVkImageLayout` / `ConvertToVkAccessFlags` / `ConvertToVkPipelineStageFlags` / `GetImageAspectMask`），任何新状态只在这一个文件里加映射。
 
+`RHIResourceState::Undefined` 已按这条约定加入（layout→`VK_IMAGE_LAYOUT_UNDEFINED`、access→0、stage→`TOP_OF_PIPE`，D3D12 映射为 `COMMON`），用于"内容可丢弃"的路径。交换链 acquire 之后不再预录 transition 命令缓冲，后缓冲第一次使用时由调用方声明从 `Undefined` 出发。
+
 还要处理的两点：
 
 1. **aspect 从哪来。** barrier 目前不区分 image 的 aspect，靠"资源创建时是深度格式就当深度"的隐式规则。视图引入 `TextureViewDesc` 后，aspect 由视图说清，barrier 侧才能正确填 `VkImageSubresourceRange`；
@@ -172,7 +174,7 @@ struct TextureViewDesc
 | M3 | `TextureViewDesc` + 四类视图真建 + 采样器 | 纹理能被采样、能当 UAV 写，双后端一致 |
 | M4 余项 | Vulkan 表绑定修正 + 根描述符方案定案 | 一个 PSO 带两个表（第二个带偏移）能绑对 |
 | M5 | 子资源 barrier、Map 范围、`InitialState`、`const` 描述 | 上传/回读/子资源语义一致，ASan 无越界 |
-| M6 | 多帧 fence、描述符池回收、关闭顺序、sub-allocation、多交换链 | 敢放进长时间运行的程序 |
+| M6 | 描述符池回收、关闭顺序、sub-allocation、多交换链（多帧 fence 已完成：`MAX_FRAMES_IN_FLIGHT = 2`，信号量与 fence 已按帧/按图拆开） | 敢放进长时间运行的程序 |
 
 M2 的深度链路是当前唯一阻塞项：视图不真建，Clear 写了也没处用；格式不进 `RHIRenderingDesc`，PSO 与附件永远对不上。
 

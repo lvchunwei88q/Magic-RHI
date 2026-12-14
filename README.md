@@ -79,13 +79,16 @@ Debug 和 Release 的 Vulkan 后端运行时都需要系统提供 `vulkan-1.dll`
 
 ## 运行测试程序
 
-目前 CMake 配置了以下三个测试可执行目标：
+目前 CMake 配置了以下六个测试可执行目标：
 
 | 程序 | 用途 | 运行提示 |
 | --- | --- | --- |
-| `TestHelloTriangle.exe` | Hello Triangle 渲染示例 | 会使用可用的 RHI 后端；需要支持的显卡和驱动 |
-| `TestSwapChain.exe` | 交换链和呈现测试 | 会创建窗口并运行约 5 秒；需要支持的显卡和驱动 |
+| `TestHelloTriangle.exe` | Hello Triangle 渲染示例，命令列表只录制一次、逐张后缓冲复用 | 会使用可用的 RHI 后端；需要支持的显卡和驱动 |
+| `TestSwapChain.exe` | 交换链和呈现测试，含 `LoadOp::Load`、未开 scope 清屏、空 DSV 等负例 | 会创建窗口并运行约 5 秒；需要支持的显卡和驱动 |
 | `TestShaderCompile.exe` | 着色器编译测试 | 会读取 `Tests\TestShaderCompile\Shader` 下的测试着色器 |
+| `TestBufferCopy.exe` | 带源/目标偏移的部分缓冲区拷贝校验 | 无窗口，依次跑 D3D12 与 Vulkan |
+| `TestTextureCreate.exe` | 创建纹理并接入图形队列的管线冒烟测试 | 无窗口，依次跑 D3D12 与 Vulkan |
+| `FeiCuiLiuJin.exe` | 全屏三角形 + 程序化「翡翠鎏金」流体着色器样板 | 会创建窗口，按 ESC 或关窗退出；默认优先 D3D12 |
 
 构建完成后，可在仓库根目录通过 PowerShell 直接运行 Debug 版本：
 
@@ -93,6 +96,9 @@ Debug 和 Release 的 Vulkan 后端运行时都需要系统提供 `vulkan-1.dll`
 .\Binary\Debug\TestHelloTriangle.exe
 .\Binary\Debug\TestSwapChain.exe
 .\Binary\Debug\TestShaderCompile.exe
+.\Binary\Debug\TestBufferCopy.exe
+.\Binary\Debug\TestTextureCreate.exe
+.\Binary\Debug\FeiCuiLiuJin.exe
 ```
 
 运行 Release 版本时，将路径中的 `Debug` 替换为 `Release`。这些程序是独立的测试可执行文件。
