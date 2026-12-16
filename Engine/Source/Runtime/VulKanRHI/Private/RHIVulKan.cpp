@@ -841,44 +841,6 @@ namespace RHI
             samplerPoolInfo
         );
 
-        // RTV Pool - Used for render targets (using STORAGE_IMAGE or COMBINED_IMAGE_SAMPLER)
-        VkDescriptorPoolSize rtvPoolSizes[] = {
-            { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, RHI_DESCRIPTOR_HEAP_SIZE_RENDER_TARGET }
-            // Or if you need to render the target as a texture sample, use:
-            // { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, RHI_DESCRIPTOR_HEAP_SIZE_RENDER_TARGET }
-        };
-
-        VkDescriptorPoolCreateInfo rtvPoolInfo = {};
-        rtvPoolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        rtvPoolInfo.poolSizeCount = sizeof(rtvPoolSizes) / sizeof(rtvPoolSizes[0]);
-        rtvPoolInfo.pPoolSizes = rtvPoolSizes;
-        rtvPoolInfo.maxSets = RHI_DESCRIPTOR_HEAP_SIZE_RENDER_TARGET;
-
-        m_pRTVHeap = std::make_unique<DescriptorHeapVulKan>(
-            GetDevice(),
-            RHIDescriptorHeapType::RenderTarget,
-            rtvPoolInfo
-        );
-
-        // DSV Pool - Deep Template Texture (using COMBINED_IMAGE_SAMPLER or STORAGE_IMAGE)
-        VkDescriptorPoolSize dsvPoolSizes[] = {
-            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, RHI_DESCRIPTOR_HEAP_SIZE_DEPTH_STENCIL }
-            // Or if you only need read-only texture access:
-            // { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, RHI_DESCRIPTOR_HEAP_SIZE_DEPTH_STENCIL }
-        };
-
-        VkDescriptorPoolCreateInfo dsvPoolInfo = {};
-        dsvPoolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        dsvPoolInfo.poolSizeCount = sizeof(dsvPoolSizes) / sizeof(dsvPoolSizes[0]);
-        dsvPoolInfo.pPoolSizes = dsvPoolSizes;
-        dsvPoolInfo.maxSets = RHI_DESCRIPTOR_HEAP_SIZE_DEPTH_STENCIL;// Each type can be assigned up to RHI_DESCRIPTOR_HEAP_SIZE_DEPTH_STENCIL.
-
-        m_pDSVHeap = std::make_unique<DescriptorHeapVulKan>(
-            GetDevice(),
-            RHIDescriptorHeapType::DepthStencil,
-            dsvPoolInfo
-        );
-
         return true;
     }
 
@@ -918,8 +880,6 @@ namespace RHI
     void DeviceVulKan::Shutdown()
     {
         m_Initialization = InitialState::Shutdown;
-        m_pDSVHeap.reset();
-        m_pRTVHeap.reset();
         m_pSamplerHeap.reset();
         m_pStandardHeap.reset();
 
@@ -1020,10 +980,6 @@ namespace RHI
             return m_pStandardHeap.get();
         case RHIDescriptorHeapType::Sampler:
             return m_pSamplerHeap.get();
-        case RHIDescriptorHeapType::RenderTarget:
-            return m_pRTVHeap.get();
-        case RHIDescriptorHeapType::DepthStencil:
-            return m_pDSVHeap.get();
         default:
             return nullptr;
         }

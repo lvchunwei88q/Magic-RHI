@@ -106,24 +106,4 @@ namespace RHI
 
         return m_pSamplerHeap->Allocate();
     }
-
-    RHIDescriptorHandle DeviceVulKan::CreateRTVHeapDescriptorView(RHITexture* Texture)
-    {
-        if (!m_pRTVHeap || m_pRTVHeap->IsFull())
-        {
-            return RHIDescriptorHandle();
-        }
-
-        return m_pRTVHeap->Allocate();
-    }
-
-    RHIDescriptorHandle DeviceVulKan::CreateDSVHeapDescriptorView(RHITexture* Texture)
-    {
-        if (!m_pDSVHeap || m_pDSVHeap->IsFull())
-        {
-            return RHIDescriptorHandle();
-        }
-
-        return m_pDSVHeap->Allocate();
-    }
 }

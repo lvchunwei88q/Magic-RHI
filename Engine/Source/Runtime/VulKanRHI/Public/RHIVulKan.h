@@ -78,8 +78,6 @@ namespace RHI
         RHIDescriptorHandle CreateStandardHeapDescriptorView(RHIBuffer* Buffer,DescriptorRangeType Type) override;
         RHIDescriptorHandle CreateStandardHeapDescriptorView(RHITexture* Texture,DescriptorRangeType Type) override;
         RHIDescriptorHandle CreateSamplerHeapDescriptorView(const SamplerStateDesc& desc) override;
-        RHIDescriptorHandle CreateRTVHeapDescriptorView(RHITexture* Texture) override;
-        RHIDescriptorHandle CreateDSVHeapDescriptorView(RHITexture* Texture) override;
 
         [[nodiscard]] std::unique_ptr<RHIVertexShader> CreateVertexShader(const CreateShaderDesc& desc) override;
         [[nodiscard]] std::unique_ptr<RHIPixelShader> CreatePixelShader(const CreateShaderDesc& desc) override;
@@ -161,8 +159,6 @@ namespace RHI
 
         std::unique_ptr<DescriptorHeapVulKan> m_pStandardHeap;
         std::unique_ptr<DescriptorHeapVulKan> m_pSamplerHeap;
-        std::unique_ptr<DescriptorHeapVulKan> m_pRTVHeap;
-        std::unique_ptr<DescriptorHeapVulKan> m_pDSVHeap;
         
         // Dynamic rendering is required; on the Vulkan 1.2 path it is provided by VK_KHR_dynamic_rendering.
         PFN_vkCmdBeginRenderingKHR pfnCmdBeginRenderingKHR = nullptr;

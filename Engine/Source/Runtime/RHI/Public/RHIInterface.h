@@ -154,18 +154,6 @@ namespace RHI
          * @return
          */
         virtual RHIDescriptorHandle CreateSamplerHeapDescriptorView(const SamplerStateDesc& desc) = 0;
-        /**
-         * @brief
-         * @param Texture
-         * @return
-         */
-        virtual RHIDescriptorHandle CreateRTVHeapDescriptorView(RHITexture* Texture) = 0;
-        /**
-         * @brief
-         * @param Texture
-         * @return
-         */
-        virtual RHIDescriptorHandle CreateDSVHeapDescriptorView(RHITexture* Texture) = 0;
 
         /**
          * @brief In our design, all the work of compiling shaders should be fully done in RHIShaderCompiler.

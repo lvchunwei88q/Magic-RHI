@@ -125,8 +125,6 @@ enum class RHIDescriptorHeapType : uint8_t
 {
 	Standard,
 	Sampler,
-	RenderTarget,
-	DepthStencil,
 	Count,
 	Invalid = MAX_uint8_t
 };

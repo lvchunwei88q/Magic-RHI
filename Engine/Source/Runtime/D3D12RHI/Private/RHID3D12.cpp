@@ -275,8 +275,6 @@ namespace RHI
     void DeviceD3D12::Shutdown()
     {
         m_Initialization = InitialState::Shutdown;
-        m_pDSVHeap.reset();
-        m_pRTVHeap.reset();
         m_pSamplerHeap.reset();
         m_pStandardHeap.reset();
 
@@ -434,13 +432,9 @@ namespace RHI
     {
         uint32_t m_StandardDescriptorSize = m_pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         uint32_t m_SamplerDescriptorSize = m_pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
-        uint32_t m_RTVDescriptorSize = m_pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-        uint32_t m_DSVDescriptorSize = m_pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
 
         ComPtr<ID3D12DescriptorHeap> pStandardHeap;
         ComPtr<ID3D12DescriptorHeap> pSamplerHeap;
-        ComPtr<ID3D12DescriptorHeap> pRTVHeap;
-        ComPtr<ID3D12DescriptorHeap> pDSVHeap;
 
         D3D12_DESCRIPTOR_HEAP_DESC standardHeapDesc = {};
         standardHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
@@ -454,22 +448,8 @@ namespace RHI
         samplerHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
         ThrowIfFailed(m_pDevice->CreateDescriptorHeap(&samplerHeapDesc, IID_PPV_ARGS(&pSamplerHeap)));
 
-        D3D12_DESCRIPTOR_HEAP_DESC rtvHeapDesc = {};
-        rtvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
-        rtvHeapDesc.NumDescriptors = RHI_DESCRIPTOR_HEAP_SIZE_RENDER_TARGET;
-        rtvHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-        ThrowIfFailed(m_pDevice->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&pRTVHeap)));
-
-        D3D12_DESCRIPTOR_HEAP_DESC dsvHeapDesc = {};
-        dsvHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
-        dsvHeapDesc.NumDescriptors = RHI_DESCRIPTOR_HEAP_SIZE_DEPTH_STENCIL;
-        dsvHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-        ThrowIfFailed(m_pDevice->CreateDescriptorHeap(&dsvHeapDesc, IID_PPV_ARGS(&pDSVHeap)));
-
         m_pStandardHeap = std::make_unique<DescriptorHeapD3D12>(pStandardHeap.Get(), RHIDescriptorHeapType::Standard, RHI_DESCRIPTOR_HEAP_SIZE_STANDARD, m_StandardDescriptorSize);
         m_pSamplerHeap = std::make_unique<DescriptorHeapD3D12>(pSamplerHeap.Get(), RHIDescriptorHeapType::Sampler, RHI_DESCRIPTOR_HEAP_SIZE_SAMPLER, m_SamplerDescriptorSize);
-        m_pRTVHeap = std::make_unique<DescriptorHeapD3D12>(pRTVHeap.Get(), RHIDescriptorHeapType::RenderTarget, RHI_DESCRIPTOR_HEAP_SIZE_RENDER_TARGET, m_RTVDescriptorSize);
-        m_pDSVHeap = std::make_unique<DescriptorHeapD3D12>(pDSVHeap.Get(), RHIDescriptorHeapType::DepthStencil, RHI_DESCRIPTOR_HEAP_SIZE_DEPTH_STENCIL, m_DSVDescriptorSize);
     }
 
     bool DeviceD3D12::IsValid() const
@@ -506,10 +486,6 @@ namespace RHI
             return m_pStandardHeap.get();
         case RHIDescriptorHeapType::Sampler:
             return m_pSamplerHeap.get();
-        case RHIDescriptorHeapType::RenderTarget:
-            return m_pRTVHeap.get();
-        case RHIDescriptorHeapType::DepthStencil:
-            return m_pDSVHeap.get();
         default:
             return nullptr;
         }
