@@ -34,6 +34,7 @@ target_link_libraries(TestSwapChain PRIVATE PLFW)
 AddRHITest(TestShaderCompile "Tests/TestShaderCompile")
 AddRHITest(TestBufferCopy "Tests/TestBufferCopy")
 AddRHITest(TestTextureCreate "Tests/TestTextureCreate")
+AddRHITest(TestResourceDescriptorRootSig "Tests/TestResourceDescriptorRootSig")
 # add ...
 # FeiCuiLiuJin: Full-Screen Triangles   Procedural Shader
 AddRHITest(FeiCuiLiuJin "Tests/FeiCuiLiuJin")
