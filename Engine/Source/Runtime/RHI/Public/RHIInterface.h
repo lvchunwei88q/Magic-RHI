@@ -135,27 +135,6 @@ namespace RHI
         virtual void DeleteTexture(std::shared_ptr<RHITexture>& texture) = 0;
 
         /**
-         * @brief
-         * @param Buffer
-         * @param Type
-         * @return
-         */
-        virtual RHIDescriptorHandle CreateStandardHeapDescriptorView(RHIBuffer* Buffer,DescriptorRangeType Type) = 0;
-        /**
-         * @brief
-         * @param Texture
-         * @param Type
-         * @return
-         */
-        virtual RHIDescriptorHandle CreateStandardHeapDescriptorView(RHITexture* Texture,DescriptorRangeType Type) = 0;
-        /**
-         * @brief
-         * @param desc
-         * @return
-         */
-        virtual RHIDescriptorHandle CreateSamplerHeapDescriptorView(const SamplerStateDesc& desc) = 0;
-
-        /**
          * @brief In our design, all the work of compiling shaders should be fully done in RHIShaderCompiler.
          * Here, we only deal with creating the shader structures for the corresponding platform,
          * and we need to pass in the shader bytecode, so calling it should be really fast.
