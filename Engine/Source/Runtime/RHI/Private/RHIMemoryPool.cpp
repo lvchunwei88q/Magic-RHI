@@ -2,8 +2,8 @@
 
 namespace RHI
 {
-    RHIMemoryPool::RHIMemoryPool()
-        : RHIResource(RRT_None)
+    RHIMemoryPool::RHIMemoryPool(const RHIPoolDesc& InDesc)
+        : RHIResource(RRT_None), m_Pool(InDesc.MemoryType)
     {
     }
 

@@ -53,7 +53,11 @@ namespace RHI
     class RHI_API RHIMemoryPool : public RHIResource
     {
     public:
-        RHIMemoryPool();
+        RHIMemoryPool(const RHIPoolDesc& InDesc);
         ~RHIMemoryPool() override;
+
+        RHIMemoryHeapType GetMemoryHeapType() const { return m_Pool; }
+    protected:
+        RHIMemoryHeapType m_Pool = RHIMemoryHeapType::Default;
     };
 }
