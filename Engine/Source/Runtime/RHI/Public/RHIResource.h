@@ -7,6 +7,7 @@
 #include <Common/Checker.h>
 #include <string>
 #include <memory>
+#include <vector>
 
 namespace RHI
 {  
@@ -106,45 +107,69 @@ namespace RHI
     };
 
     /**
-     * @brief Descriptor heap capacity and allocation cursor.
+     * @brief Descriptor heap / pool.
      */
     class RHI_API RHIDescriptorHeap : public RHIResource
     {
     public:
+        RHIDescriptorHeap();
+
         /**
-         * @brief
-         * @param InCapacity
+         * @brief Build the pool capacity from a creation descriptor.
+         *        The per-type sizes are copied so the heap owns its quota table.
          */
-        explicit RHIDescriptorHeap(uint32_t InCapacity = 0)
-            : RHIResource(RRT_None)
-            , Capacity(InCapacity)
-            , CurrentIndex(0)
-        {}
-        /**
-         * @brief
-         */
+        explicit RHIDescriptorHeap(const DescriptorPoolCreateInfo& InCreateInfo);
+
         virtual ~RHIDescriptorHeap() = default;
 
-        /**
-         * @brief
-         * @return
-         */
-        uint32_t GetCapacity() const { return Capacity; }
-        /**
-         * @brief
-         * @return
-         */
-        uint32_t GetCurrentIndex() const { return CurrentIndex; }
+        /** Maximum number of descriptor sets allocatable from this pool. */
+        uint32_t GetMaxSets() const { return MaxSets; }
+
+        /** Number of per-type DescriptorPoolSize entries. */
+        uint32_t GetPoolSizeCount() const { return static_cast<uint32_t>(PoolSizes.size()); }
+
+        /** Per-type descriptor quotas. */
+        const std::vector<DescriptorPoolSize>& GetPoolSizes() const { return PoolSizes; }
 
         /**
-         * @brief
-         * @return
+         * @brief Total number of descriptors across all quota types.
+         *        This is the sum of DescriptorPoolSize::DescriptorCount; it is
+         *        independent of MaxSets, which limits descriptor-set count.
          */
-        virtual bool IsFull() const { return CurrentIndex >= Capacity; }
+        uint32_t GetTotalDescriptorCount() const;
+
+        /** Remaining quotas, one entry per type, in the same order as GetPoolSizes(). */
+        const std::vector<DescriptorPoolSize>& GetRemainingPoolSizes() const
+        {
+            return RemainingPoolSizes;
+        }
+
+        /**
+         * @brief Get the remaining capacity of one descriptor type.
+         *        Returns count 0 when the type has no quota in this pool.
+         */
+        DescriptorPoolSize GetRemainingPoolSize(RHIDescriptorQuotaType Type) const;
+
+        /**
+         * @brief Update the remaining capacity of one descriptor type.
+         * @param Type   Descriptor quota type.
+         * @param Delta  Negative consumes descriptors (allocation), positive
+         *               restores them (free). Restoration is clamped to the total
+         *               quota; consumption that would go below zero is rejected
+         *               without changing the state.
+         * @return true if the type exists and the update was applied.
+         */
+        bool UpdateRemainingCapacity(RHIDescriptorQuotaType Type, int64_t Delta);
 
     protected:
-        uint32_t Capacity;
-        uint32_t CurrentIndex;
+        // Maximum number of descriptor sets (VkDescriptorPoolCreateInfo::maxSets).
+        uint32_t MaxSets = 0;
+
+        // Owned per-type quotas (VkDescriptorPoolCreateInfo::pPoolSizes).
+        std::vector<DescriptorPoolSize> PoolSizes;
+
+        // Remaining allocatable descriptors per type, initialized from PoolSizes.
+        std::vector<DescriptorPoolSize> RemainingPoolSizes;
     };
 
     //
