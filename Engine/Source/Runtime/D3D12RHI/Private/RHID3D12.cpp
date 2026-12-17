@@ -280,7 +280,10 @@ namespace RHI
     }
 #endif
         CreateLogicalDevice(dxgiFactoryFlags); // create device
+#if RHI_ENABLE_DEBUG_INFO
+        // Debug message queue / polling is only available with the debug layer.
         RegisterDebugInfoCallback(); // register debug info callback
+#endif
         CreateQueues(); // create queues
 
         // Create the memory allocator once the device and queues are ready.
