@@ -630,31 +630,4 @@ struct CreateShaderDesc
         return std::get<std::vector<uint32_t>>(byteCode);
     }
 };
-
-/**
- * @brief Number of descriptors of one type in a descriptor pool.
- */
-struct DescriptorPoolSize
-{
-    // Descriptor type. Must be set by the caller; Count is only an "uninitialized" sentinel.
-    RHIDescriptorQuotaType Type = RHIDescriptorQuotaType::Count;
-
-    // Number of descriptors of this type the pool can allocate.
-    uint32_t DescriptorCount = 0;
-};
-
-/**
- * @brief Descriptor pool creation info.
- */
-struct DescriptorPoolCreateInfo
-{
-    // Maximum number of descriptor sets that can be allocated.
-    uint32_t MaxSets = 0;
-
-    // Number of elements in the PoolSizes array (VkDescriptorPoolCreateInfo::poolSizeCount).
-    uint32_t PoolSizeCount = 0;
-
-    // Array of per-type capacities (VkDescriptorPoolCreateInfo::pPoolSizes).
-    const DescriptorPoolSize* PoolSizes = nullptr;
-};
 }

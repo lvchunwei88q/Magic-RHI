@@ -119,21 +119,6 @@ enum RHIResourceType : uint8_t
 };
 
 /**
- * @brief Descriptor quota type
- */
-enum class RHIDescriptorQuotaType : uint8_t
-{
-	Sampler = 0,              // Sampler state: how a texture is filtered and addressed (not the texture itself)
-	SampledImage,             // Texture sampled read-only by a shader (texture SRV)
-	StorageImage,             // Texture readable and writable by a shader (texture UAV)
-	UniformTexelBuffer,       // Read-only formatted buffer read with a pixel format (a buffer SRV variant)
-	StorageTexelBuffer,       // Read-write formatted buffer (a buffer UAV variant)
-	UniformBuffer,            // Constant buffer: small read-only data read by shaders, e.g. the MVP matrix (CBV)
-	StorageBuffer,            // Storage buffer: large read-write structured data (buffer SRV/UAV)
-	Count
-};
-
-/**
  * @brief
  */
 enum class SamplerFilter : uint8_t

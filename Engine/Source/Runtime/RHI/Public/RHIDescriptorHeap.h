@@ -2,8 +2,55 @@
 
 #include "RHIResource.h"
 
+#include <cstdint>
+
 namespace RHI
 {
+    /**
+     * @brief Per-descriptor quota category used when creating a descriptor heap/pool.
+     *
+     * The categories follow the Vulkan descriptor-type model; the D3D12 backend
+     * maps them onto its CBV/SRV/UAV and sampler heap split.
+     */
+    enum class RHIDescriptorQuotaType : uint8_t
+    {
+        Sampler = 0,              // Sampler state: how a texture is filtered and addressed (not the texture itself)
+        SampledImage,             // Texture sampled read-only by a shader (texture SRV)
+        StorageImage,             // Texture readable and writable by a shader (texture UAV)
+        UniformTexelBuffer,       // Read-only formatted buffer read with a pixel format (a buffer SRV variant)
+        StorageTexelBuffer,       // Read-write formatted buffer (a buffer UAV variant)
+        UniformBuffer,            // Constant buffer: small read-only data read by shaders, e.g. the MVP matrix (CBV)
+        StorageBuffer,            // Storage buffer: large read-write structured data (buffer SRV/UAV)
+        Count
+    };
+
+    /**
+     * @brief Number of descriptors of one type in a descriptor pool.
+     */
+    struct DescriptorPoolSize
+    {
+        // Descriptor type. Must be set by the caller; Count is only an "uninitialized" sentinel.
+        RHIDescriptorQuotaType Type = RHIDescriptorQuotaType::Count;
+
+        // Number of descriptors of this type the pool can allocate.
+        uint32_t DescriptorCount = 0;
+    };
+
+    /**
+     * @brief Descriptor pool creation info.
+     */
+    struct DescriptorPoolCreateInfo
+    {
+        // Maximum number of descriptor sets that can be allocated.
+        uint32_t MaxSets = 0;
+
+        // Number of elements in the PoolSizes array (VkDescriptorPoolCreateInfo::poolSizeCount).
+        uint32_t PoolSizeCount = 0;
+
+        // Array of per-type capacities (VkDescriptorPoolCreateInfo::pPoolSizes).
+        const DescriptorPoolSize* PoolSizes = nullptr;
+    };
+
     /**
      * @brief Descriptor heap / pool.
      *
