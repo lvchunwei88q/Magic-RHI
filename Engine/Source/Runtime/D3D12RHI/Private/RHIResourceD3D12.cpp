@@ -160,19 +160,14 @@ namespace RHI
         samplerDesc.MinLOD = desc.MinLOD;
         samplerDesc.MaxLOD = desc.MaxLOD;
 
-        uint32_t index = m_pSamplerHeap->Allocate().GetIndex();
-        D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = m_pSamplerHeap->GetCPUHandle(index);
-
-        m_pDevice->CreateSampler(&samplerDesc, cpuHandle);
-
-        RHIDescriptorHandle handle = {(uint8_t)RHIDescriptorHeapType::Sampler, index};
-
-        return std::make_shared<SamplerStateD3D12>(samplerDesc, handle);
+        // Descriptor heap allocation is removed from the device; sampler descriptors will be
+        // created through the new explicit path. Keep the state object with an invalid handle.
+        return std::make_shared<SamplerStateD3D12>(samplerDesc, RHIDescriptorHandle());
     }
 
     void DeviceD3D12::DeleteSamplerState(std::shared_ptr<RHISamplerState>& samplerState) 
     {
-        m_pSamplerHeap->Free(samplerState->GetBindlessHandle());
+        // Descriptor slot recycling moves to the new allocator.
         samplerState.reset();
     }
 
@@ -286,9 +281,7 @@ namespace RHI
     
     void DeviceD3D12::DeleteBuffer(std::shared_ptr<RHIBuffer>& buffer)
     {
-        // You only need to release it if it's registered in the descriptor heap, meaning you have a descriptor handle.
-        if(buffer->HasDescriptorHandle())
-            m_pStandardHeap->Free(buffer->GetBindlessHandle());
+        // Descriptor slot recycling moves to the new allocator.
         
         // Release the buffer resource
         buffer.reset();

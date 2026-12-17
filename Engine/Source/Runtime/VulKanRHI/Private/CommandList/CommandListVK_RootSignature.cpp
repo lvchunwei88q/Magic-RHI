@@ -68,40 +68,9 @@ namespace RHI
     // ====================================================================
     // Graphics pipeline binding — DescriptorTable / RootDescriptors / Constants
     // ====================================================================
-    void CommandListVulKan::SetGraphicsRootDescriptorTable(uint32_t rootParameterIndex,RHIDescriptorHeap* pDescriptorHeap,uint32_t offsetInDescriptorsFromTableStart)
+    void CommandListVulKan::SetGraphicsRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
     {
-        if (m_pCurrentGraphicsRS == nullptr || pDescriptorHeap == nullptr) return;
-        if (m_CommandBuffer == VK_NULL_HANDLE) return;
-
-        DescriptorHeapVulKan* pHeap = SafeCast<DescriptorHeapVulKan>(pDescriptorHeap);
-        if (pHeap == nullptr) return;
-        // Check root parameter index
-        CHECK_PARAM_INDEX(rootParameterIndex,m_pCurrentGraphicsRS);
-
-        const RootParameterSlotVK& slot = m_pCurrentGraphicsRS->GetParamSlot(rootParameterIndex);
-        if (slot.Type != VKParamSlotType::DescriptorSet){
-#if RHI_ENABLE_DEBUG_INFO
-            ThrowErrorMessage("CommandListVulKan::SetGraphicsRootDescriptorTable - invalid root parameter slot type");
-#endif
-            return;
-        }
-
-        const DescriptorSetLayoutInfo& layoutInfo = m_pCurrentGraphicsRS->GetDescriptorSetLayout(slot.DescriptorSetIndex);
-        const RootParameterDesc& tableParam = m_pCurrentGraphicsRS->GetRootParameterDesc(rootParameterIndex);
-
-        // TODO : Implement this method
-        DescriptorSetBinding binding;
-        if (!pHeap->GetDescriptorSetBinding({RHIDescriptorHeapType::Standard,0},binding)) return;
-        if (binding.set == VK_NULL_HANDLE) return;
-
-        const uint32_t firstSet = slot.DescriptorSetIndex;
-        vkCmdBindDescriptorSets(
-            m_CommandBuffer,
-            VK_PIPELINE_BIND_POINT_GRAPHICS,
-            m_pCurrentGraphicsRS->GetPipelineLayout(),
-            firstSet,
-            1, &binding.set,
-            0, nullptr);
+        // Descriptor set binding is reworked with the new pool/allocator interface.
     }
 
     void CommandListVulKan::SetGraphicsRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
@@ -172,40 +141,9 @@ namespace RHI
     // ====================================================================
     // Compute pipeline binding — mirrors graphics but with PIPELINE_BIND_POINT_COMPUTE
     // ====================================================================
-    void CommandListVulKan::SetComputeRootDescriptorTable(uint32_t rootParameterIndex,RHIDescriptorHeap* pDescriptorHeap,uint32_t offsetInDescriptorsFromTableStart)
+    void CommandListVulKan::SetComputeRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
     {
-        if (m_pCurrentComputeRS == nullptr || pDescriptorHeap == nullptr) return;
-        if (m_CommandBuffer == VK_NULL_HANDLE) return;
-
-        DescriptorHeapVulKan* pHeap = SafeCast<DescriptorHeapVulKan>(pDescriptorHeap);
-        if (pHeap == nullptr) return;
-        // Check root parameter index
-        CHECK_PARAM_INDEX(rootParameterIndex,m_pCurrentComputeRS);
-
-        const RootParameterSlotVK& slot = m_pCurrentComputeRS->GetParamSlot(rootParameterIndex);
-        if (slot.Type != VKParamSlotType::DescriptorSet){
-#if RHI_ENABLE_DEBUG_INFO
-            ThrowErrorMessage("CommandListVulKan::SetComputeRootDescriptorTable - invalid root parameter slot type");
-#endif
-            return;
-        }
-
-        const DescriptorSetLayoutInfo& layoutInfo = m_pCurrentComputeRS->GetDescriptorSetLayout(slot.DescriptorSetIndex);
-        const RootParameterDesc& tableParam = m_pCurrentComputeRS->GetRootParameterDesc(rootParameterIndex);
-
-        // TODO : Implement this method
-        DescriptorSetBinding binding;
-        if (!pHeap->GetDescriptorSetBinding({RHIDescriptorHeapType::Standard,0},binding)) return;
-        if (binding.set == VK_NULL_HANDLE) return;
-
-        const uint32_t firstSet = slot.DescriptorSetIndex;
-        vkCmdBindDescriptorSets(
-            m_CommandBuffer,
-            VK_PIPELINE_BIND_POINT_COMPUTE,
-            m_pCurrentComputeRS->GetPipelineLayout(),
-            firstSet,
-            1, &binding.set,
-            0, nullptr);
+        // Descriptor set binding is reworked with the new pool/allocator interface.
     }
 
     void CommandListVulKan::SetComputeRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)

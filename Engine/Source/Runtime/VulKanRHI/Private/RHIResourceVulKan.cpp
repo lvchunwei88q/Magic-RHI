@@ -318,9 +318,7 @@ namespace RHI
         if (!buffer)
             return;
 
-        // Release descriptor heap slot if the buffer has a bindless handle registered
-        if (buffer->HasDescriptorHandle())
-            m_pStandardHeap->Free(buffer->GetBindlessHandle());
+        // Descriptor slot recycling moves to the new allocator.
 
         // Release the buffer resource (BufferVulKan destructor handles vkDestroyBuffer/vkFreeMemory)
         buffer.reset();

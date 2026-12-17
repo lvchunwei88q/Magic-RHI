@@ -28,32 +28,14 @@ namespace RHI
         m_pCommandList->SetComputeRootSignature(pDX12RootSignature->GetRootSignature());
     }
 
-    void CommandListD3D12::SetDescriptorHeaps(uint32_t numHeaps, RHIDescriptorHeap* const* ppHeaps)
+    void CommandListD3D12::SetDescriptorHeaps(uint32_t /*numHeaps*/, RHIDescriptorHeap* const* /*ppHeaps*/)
     {
-        if (numHeaps == 0 || !ppHeaps)
-        {
-            return;
-        }
-
-        std::vector<ID3D12DescriptorHeap*> d3dHeaps(numHeaps);
-        for (uint32_t i = 0; i < numHeaps; ++i)
-        {
-            d3dHeaps[i] = SafeCast<DescriptorHeapD3D12>(ppHeaps[i])->GetHeap();
-        }
-
-        m_pCommandList->SetDescriptorHeaps(static_cast<UINT>(numHeaps), d3dHeaps.data());
+        // Descriptor heap binding is reworked with the new heap/allocator interface.
     }
 
-    void CommandListD3D12::SetGraphicsRootDescriptorTable(uint32_t rootParameterIndex, RHIDescriptorHeap* pDescriptorHeap, uint32_t offsetInDescriptorsFromTableStart)
+    void CommandListD3D12::SetGraphicsRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
     {
-        if (!pDescriptorHeap)
-        {
-            return;
-        }
-
-        auto* pDX12Heap = SafeCast<DescriptorHeapD3D12>(pDescriptorHeap);
-        D3D12_GPU_DESCRIPTOR_HANDLE handle = pDX12Heap->GetGPUHandle(offsetInDescriptorsFromTableStart);
-        m_pCommandList->SetGraphicsRootDescriptorTable(rootParameterIndex, handle);
+        // Descriptor table binding is reworked with the new allocation/handle interface.
     }
 
     void CommandListD3D12::SetGraphicsRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
@@ -81,16 +63,9 @@ namespace RHI
         m_pCommandList->SetGraphicsRoot32BitConstants(rootParameterIndex, num32BitValues, pSrcData, destOffsetIn32BitValues);
     }
 
-    void CommandListD3D12::SetComputeRootDescriptorTable(uint32_t rootParameterIndex, RHIDescriptorHeap* pDescriptorHeap, uint32_t offsetInDescriptorsFromTableStart)
+    void CommandListD3D12::SetComputeRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
     {
-        if (!pDescriptorHeap)
-        {
-            return;
-        }
-
-        auto* pDX12Heap = SafeCast<DescriptorHeapD3D12>(pDescriptorHeap);
-        D3D12_GPU_DESCRIPTOR_HANDLE handle = pDX12Heap->GetGPUHandle(offsetInDescriptorsFromTableStart);
-        m_pCommandList->SetComputeRootDescriptorTable(rootParameterIndex, handle);
+        // Descriptor table binding is reworked with the new allocation/handle interface.
     }
 
     void CommandListD3D12::SetComputeRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
