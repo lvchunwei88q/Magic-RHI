@@ -17,6 +17,29 @@ namespace RHI
     // Local D3D12 Shared Context Definition
     D3D12LoaclSharedContext SharedD3D12ContextLoacl;
 
+    void D3D12LoaclSharedContext::CreateAllocator(ID3D12Device* device, IDXGIAdapter* adapter)
+    {
+        if (Allocator != nullptr)
+        {
+            return;
+        }
+
+        D3D12MA::ALLOCATOR_DESC desc{};
+        desc.pDevice = device;
+        desc.pAdapter = adapter;
+
+        ThrowIfFailed(D3D12MA::CreateAllocator(&desc, &Allocator));
+    }
+
+    void D3D12LoaclSharedContext::DestroyAllocator()
+    {
+        if (Allocator != nullptr)
+        {
+            Allocator->Release();
+            Allocator = nullptr;
+        }
+    }
+
     // Define Feature Level priorities (from high to low)
     constexpr D3D_FEATURE_LEVEL FeatureLevels[] = {
         D3D_FEATURE_LEVEL_12_2,
@@ -260,6 +283,9 @@ namespace RHI
         RegisterDebugInfoCallback(); // register debug info callback
         CreateQueues(); // create queues
 
+        // Create the memory allocator once the device and queues are ready.
+        SharedD3D12ContextLoacl.CreateAllocator(m_pDevice.Get(), m_pAdapter.Get());
+
 #if RHI_ENABLE_DEBUG_INFO
         ComPtr<ID3D12InfoQueue> infoQueue;
         if (SUCCEEDED(m_pDevice.As(&infoQueue)))
@@ -295,6 +321,10 @@ namespace RHI
 
         m_pInfoQueue1.Reset();
         m_pInfoQueue.Reset();
+
+        // Release the allocator before the device it references.
+        SharedD3D12ContextLoacl.DestroyAllocator();
+
         m_pDevice.Reset();
         m_pAdapter.Reset();
         Core::InfoCapture::Capture("[D3D12RHI] Device shutdown complete");

@@ -8,6 +8,8 @@
 
 // DescriptorHeap
 #include "RHIDescriptorHeapD3D12.h"
+// D3D12MemoryAllocator
+#include <D3D12MemAlloc.h>
 
 #include <thread>
 #include <atomic> 
@@ -25,6 +27,13 @@ namespace RHI
     struct D3D12LoaclSharedContext
     {
         D3D_FEATURE_LEVEL FeatureLevel = D3D_FEATURE_LEVEL_1_0_GENERIC;
+
+        // D3D12MA allocator bound to the current ID3D12Device. It is created
+        // after the device is ready and released before the device is destroyed.
+        D3D12MA::Allocator* Allocator = nullptr;
+
+        void CreateAllocator(ID3D12Device* device, IDXGIAdapter* adapter);
+        void DestroyAllocator();
 
         void clear () {
             FeatureLevel = D3D_FEATURE_LEVEL_1_0_GENERIC;

@@ -21,6 +21,8 @@
 #include "RHIFormatVulkan.h"
 // DescriptorHeap
 #include "RHIDescriptorHeapVulKan.h"
+// VulkanMemoryAllocator
+#include <vk_mem_alloc.h>
 
 #include <string>
 #include <vector>
@@ -41,6 +43,14 @@ namespace RHI
         // version
         uint32_t SdkVkApiVersion = VK_API_VERSION_1_0;
         uint32_t PhysicalDeviceApiVersion = VK_API_VERSION_1_0;
+
+        // VMA allocator bound to the current VkDevice. It is created after the
+        // logical device is ready and destroyed before vkDestroyDevice.
+        VmaAllocator Allocator = VK_NULL_HANDLE;
+
+        void CreateAllocator(VkPhysicalDevice physicalDevice, VkDevice device,
+                            VkInstance instance, uint32_t apiVersion);
+        void DestroyAllocator();
 
         void clear () {
 			SdkVkApiVersion = VK_API_VERSION_1_0;

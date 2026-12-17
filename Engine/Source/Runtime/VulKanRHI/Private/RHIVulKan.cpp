@@ -12,6 +12,37 @@ namespace RHI
     // Local Vulkan Shared Context Definition
     VulkanLoaclSharedContext SharedVulkanContextLoacl;
 
+    void VulkanLoaclSharedContext::CreateAllocator(VkPhysicalDevice physicalDevice, VkDevice device,
+                                                   VkInstance instance, uint32_t apiVersion)
+    {
+        if (Allocator != VK_NULL_HANDLE)
+        {
+            return;
+        }
+
+        VmaAllocatorCreateInfo createInfo{};
+        createInfo.physicalDevice = physicalDevice;
+        createInfo.device = device;
+        createInfo.instance = instance;
+        createInfo.vulkanApiVersion = apiVersion;
+
+        const VkResult result = vmaCreateAllocator(&createInfo, &Allocator);
+        if (result != VK_SUCCESS)
+        {
+            Allocator = VK_NULL_HANDLE;
+            ThrowErrorMessage("Failed to create VMA allocator");
+        }
+    }
+
+    void VulkanLoaclSharedContext::DestroyAllocator()
+    {
+        if (Allocator != VK_NULL_HANDLE)
+        {
+            vmaDestroyAllocator(Allocator);
+            Allocator = VK_NULL_HANDLE;
+        }
+    }
+
     // ========== Local Required Features ==========
     struct LocalVkPhysicalDeviceFeatures {
         VkPhysicalDeviceFeatures2 GetPhysicalDeviceFeatures() {
@@ -476,6 +507,10 @@ namespace RHI
 
         CreateQueues();
 
+        // Create the memory allocator once the logical device and queues are ready.
+        SharedVulkanContextLoacl.CreateAllocator(
+            m_PhysicalDevice, m_Device, m_Instance,
+            SharedVulkanContextLoacl.PhysicalDeviceApiVersion);
 
         // Get all extension functions
         GetVkExtensionFunctionPointer();
@@ -854,6 +889,10 @@ namespace RHI
                 Core::ErrorCapture::Capture("[VulkanRHI] vkDeviceWaitIdle failed during device shutdown. VkResult: " + std::to_string(result));
                 shutdownSucceeded = false;
             }
+
+            // The allocator must be destroyed while VkDevice is still alive.
+            SharedVulkanContextLoacl.DestroyAllocator();
+
             vkDestroyDevice(m_Device, nullptr);
             m_Device = VK_NULL_HANDLE;
         }
