@@ -135,7 +135,6 @@ enum class RHIDescriptorHeapType : uint8_t
 enum class RHIDescriptorQuotaType : uint8_t
 {
 	Sampler = 0,              // Sampler state: how a texture is filtered and addressed (not the texture itself)
-	CombinedImageSampler,     // Texture and sampler bound together in one binding
 	SampledImage,             // Texture sampled read-only by a shader (texture SRV)
 	StorageImage,             // Texture readable and writable by a shader (texture UAV)
 	UniformTexelBuffer,       // Read-only formatted buffer read with a pixel format (a buffer SRV variant)
