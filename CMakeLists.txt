@@ -7,6 +7,7 @@ include(${PROJECT_SOURCE_DIR}/Engine/Cmake/macro.cmake)
 # add engine modules
 ThirdPartyCoreModule(SPIRV-Cross)
 ThirdPartyCoreModule(PLFW)
+ThirdPartyCoreModule(D3D12MemoryAllocator)
 
 CoreModule(Core)
 RuntimeModule(VulKanRHI)

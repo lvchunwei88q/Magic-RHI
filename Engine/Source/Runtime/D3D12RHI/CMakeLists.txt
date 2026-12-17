@@ -29,5 +29,7 @@ target_link_libraries(D3D12RHI
         dxguid.lib
 )
 
+target_link_libraries(D3D12RHI PRIVATE D3D12MemoryAllocator)
+
 target_link_libraries(D3D12RHI PRIVATE RHI)
 target_link_libraries(D3D12RHI PRIVATE Core)

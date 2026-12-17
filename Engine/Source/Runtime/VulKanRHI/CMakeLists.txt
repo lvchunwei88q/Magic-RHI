@@ -16,6 +16,7 @@ target_include_directories(VulKanRHI
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/Internal # Other projects cannot access it
         ${VULKAN_INCLUDE_DIRS} # include Vulkan headers
+        ${THIRD_PARTY_DIR}/VulkanMemoryAllocator/include # VMA single-header allocator
 )
 
 target_compile_definitions(VulKanRHI PRIVATE VULKANRHI_EXPORTS)
