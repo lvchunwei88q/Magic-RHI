@@ -7,7 +7,7 @@
 #include "RHIFormatD3D12.h"
 
 // DescriptorHeap
-#include "DescriptorHeapD3D12.h"
+#include "RHIDescriptorHeapD3D12.h"
 
 #include <thread>
 #include <atomic> 

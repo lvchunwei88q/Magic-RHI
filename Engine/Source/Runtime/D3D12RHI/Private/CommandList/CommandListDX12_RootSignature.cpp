@@ -1,5 +1,5 @@
 #include "RHICommandListD3D12.h"
-#include "DescriptorHeapD3D12.h"
+#include "RHIDescriptorHeapD3D12.h"
 #include "RHIRootSignatureD3D12.h"
 
 namespace RHI

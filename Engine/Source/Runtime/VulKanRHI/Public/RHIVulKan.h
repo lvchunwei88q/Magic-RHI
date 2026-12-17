@@ -20,7 +20,7 @@
 
 #include "RHIFormatVulkan.h"
 // DescriptorHeap
-#include "DescriptorHeapVulKan.h"
+#include "RHIDescriptorHeapVulKan.h"
 
 #include <string>
 #include <vector>
