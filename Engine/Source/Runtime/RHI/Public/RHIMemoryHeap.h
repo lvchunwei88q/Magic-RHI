@@ -22,6 +22,30 @@ namespace RHI
     };
 
     /**
+     * @brief Describes how an explicit memory pool/heap allocates its underlying blocks.
+     *
+     * A pool groups allocations that share the same memory type and block growth policy.
+     * The backend translates these values into a VmaPool / D3D12MA pool description.
+     */
+    struct RHIPoolDesc
+    {
+        /// Memory domain and CPU/GPU access of every block in the pool.
+        RHIMemoryHeapType MemoryType = RHIMemoryHeapType::Default;
+
+        /// Size in bytes of a single backing block. A value of 0 lets the backend choose its default.
+        uint64_t BlockSize = 0;
+
+        /// Minimum number of blocks kept allocated for the pool.
+        uint32_t MinBlockCount = 0;
+
+        /// Maximum number of blocks the pool may grow to. 0 means no explicit upper limit.
+        uint32_t MaxBlockCount = 0;
+
+        /// Reserved creation flags. No flag bits are defined yet.
+        uint32_t Flags = 0;
+    };
+
+    /**
      * @brief GPU memory heap for buffers and textures.
      *
      * Backend-neutral base class.
