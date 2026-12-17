@@ -13,8 +13,8 @@ namespace RHI
     class SamplerStateD3D12 : public RHISamplerState
     {
     public:
-        SamplerStateD3D12(D3D12_SAMPLER_DESC desc, RHIDescriptorHandle handle) 
-            : m_SamplerDesc(desc), RHISamplerState(handle) {} // init Handle
+        explicit SamplerStateD3D12(D3D12_SAMPLER_DESC desc)
+            : RHISamplerState(), m_SamplerDesc(desc) {}
 
         ~SamplerStateD3D12() override = default;
 

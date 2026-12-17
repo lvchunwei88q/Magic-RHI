@@ -28,7 +28,6 @@ namespace RHI
     class RHICommandQueue;
     class RHIFrameCommandQueue;
     // forward declarations
-    struct RHIDescriptorHandle;
     class RHIDescriptorHeap;
     struct SamplerStateDesc;
     struct BufferDesc;

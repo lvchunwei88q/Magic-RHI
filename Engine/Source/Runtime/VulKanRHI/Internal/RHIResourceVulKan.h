@@ -11,10 +11,10 @@ namespace RHI
     class SamplerStateVulKan : public RHISamplerState
     {
     public:
-        SamplerStateVulKan(VkSampler sampler, RHIDescriptorHandle handle, const VkDevice* device)
-            : m_Sampler(sampler)
-            , m_Device(device)
-            , RHISamplerState(handle) {}
+        SamplerStateVulKan(VkSampler sampler, const VkDevice* device)
+            : RHISamplerState()
+            , m_Sampler(sampler)
+            , m_Device(device) {}
         ~SamplerStateVulKan() override;
 
         VkSampler GetSampler() const { return m_Sampler; }

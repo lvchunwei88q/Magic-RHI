@@ -162,7 +162,7 @@ namespace RHI
 
         // Descriptor heap allocation is removed from the device; sampler descriptors will be
         // created through the new explicit path. Keep the state object with an invalid handle.
-        return std::make_shared<SamplerStateD3D12>(samplerDesc, RHIDescriptorHandle());
+        return std::make_shared<SamplerStateD3D12>(samplerDesc);
     }
 
     void DeviceD3D12::DeleteSamplerState(std::shared_ptr<RHISamplerState>& samplerState) 

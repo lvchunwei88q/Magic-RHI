@@ -106,63 +106,6 @@ namespace RHI
     };
 
     /**
-     * @brief
-     */
-    struct RHIDescriptorHandle
-    {
-        /**
-         * @brief
-         */
-        RHIDescriptorHandle() = default;
-        /**
-         * @brief
-         * @param InType
-         * @param InIndex
-         */
-        RHIDescriptorHandle(RHIDescriptorHeapType InType, uint32_t InIndex)
-            : Index(InIndex)
-            , Type((uint8_t)InType)
-        {
-        }
-        /**
-         * @brief
-         * @param InType
-         * @param InIndex
-         */
-        RHIDescriptorHandle(uint8_t InType, uint32_t InIndex)
-            : Index(InIndex)
-            , Type(InType)
-        {
-        }
-
-        /**
-         * @brief
-         * @return
-         */
-        inline uint32_t                 GetIndex() const { return Index; }
-        /**
-         * @brief
-         * @return
-         */
-        inline RHIDescriptorHeapType    GetType() const { return (RHIDescriptorHeapType)Type; }
-        /**
-         * @brief
-         * @return
-         */
-        inline uint8_t                  GetRawType() const { return Type; }
-
-        /**
-         * @brief
-         * @return
-         */
-        inline bool IsValid() const { return Index != MAX_uint32_t && Type != (uint8_t)RHIDescriptorHeapType::Invalid; }
-
-    private:
-        uint32_t    Index{ MAX_uint32_t };
-        uint8_t     Type{ (uint8_t)RHIDescriptorHeapType::Invalid };
-    };
-
-    /**
      * @brief 描述符堆类型与容量。
      */
     class RHI_API RHIDescriptorHeap : public RHIResource
@@ -199,23 +142,7 @@ namespace RHI
          * @return
          */
         uint32_t GetCurrentIndex() const { return CurrentIndex; }
-        /**
-         * @brief 获取描述符堆视图，直接返回包装引用的资源对象。
-         * @param handle
-         * @return
-         */
-        virtual RHIResource* GetDescriptorHeapView(RHIDescriptorHandle handle) const = 0;
 
-        /**
-         * @brief
-         * @return
-         */
-        [[nodiscard]] virtual RHIDescriptorHandle Allocate() = 0;
-        /**
-         * @brief
-         * @param handle
-         */
-        virtual void Free(RHIDescriptorHandle handle) = 0;
         /**
          * @brief
          * @return
@@ -252,12 +179,8 @@ namespace RHI
     class RHI_API RHISamplerState : public RHIResource 
     {
     public:
-        /**
-         * @brief
-         * @param InHandle
-         */
-        RHISamplerState(const RHIDescriptorHandle& InHandle) 
-            : RHIResource(RRT_SamplerState), Handle(InHandle) {}
+        RHISamplerState()
+            : RHIResource(RRT_SamplerState) {}
         /**
          * @brief
          */
@@ -268,14 +191,6 @@ namespace RHI
          * @return
          */
         virtual bool IsImmutable() const { return false; }
-        /**
-         * @brief
-         * @return
-         */
-        virtual RHIDescriptorHandle GetBindlessHandle() const { return Handle; }
-
-        protected:
-            RHIDescriptorHandle Handle;
     };
 
     //
@@ -333,22 +248,6 @@ namespace RHI
 
         /**
          * @brief
-         * @param InHandle
-         */
-        virtual void SetBindlessHandle(RHIDescriptorHandle InHandle) { Handle = InHandle; }
-        /**
-         * @brief
-         * @return
-         */
-        virtual RHIDescriptorHandle GetBindlessHandle() const { return Handle; }
-        /**
-         * @brief
-         * @return
-         */
-        virtual bool HasDescriptorHandle() const { return Handle.IsValid(); }
-
-        /**
-         * @brief
          * @return
          */
         virtual void* Map() = 0;
@@ -359,7 +258,6 @@ namespace RHI
 
     protected:
         uint64_t SizeInBytes;
-        RHIDescriptorHandle Handle;
         uint32_t Stride;
         BufferHeapType HeapType;
     };
