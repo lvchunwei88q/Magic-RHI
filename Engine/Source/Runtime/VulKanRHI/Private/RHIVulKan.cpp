@@ -923,19 +923,6 @@ namespace RHI
         }
     }
 
-    RHIDescriptorHeap* DeviceVulKan::GetDescriptorHeap(RHIDescriptorHeapType type) const
-    {
-        switch (type)
-        {
-        case RHIDescriptorHeapType::Standard:
-            return m_pStandardHeap.get();
-        case RHIDescriptorHeapType::Sampler:
-            return m_pSamplerHeap.get();
-        default:
-            return nullptr;
-        }
-    }
-
     void DeviceVulKan::GetVkExtensionFunctionPointer() 
     {
 #define LOAD_EXT_DYNAMIC_STATE_FN(member, vkName)                                          \

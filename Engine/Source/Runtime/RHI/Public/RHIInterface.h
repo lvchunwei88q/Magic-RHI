@@ -28,7 +28,6 @@ namespace RHI
     class RHICommandQueue;
     class RHIFrameCommandQueue;
     // forward declarations
-    class RHIDescriptorHeap;
     struct SamplerStateDesc;
     struct BufferDesc;
     class RHISamplerState;
@@ -231,12 +230,6 @@ namespace RHI
          */
         virtual void DeletePipelineState(std::shared_ptr<RHIPipelineState>& pipelineState) = 0;
 
-        /**
-         * @brief
-         * @param type
-         * @return
-         */
-        [[nodiscard]] virtual RHIDescriptorHeap* GetDescriptorHeap(RHIDescriptorHeapType type) const = 0;
     protected:
         InitialState m_Initialization;
     };

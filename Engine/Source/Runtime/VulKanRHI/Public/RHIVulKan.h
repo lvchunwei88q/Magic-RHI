@@ -96,8 +96,6 @@ namespace RHI
         [[nodiscard]] std::shared_ptr<RHIPipelineState> CreateComputePipelineState(const ComputePipelineStateDesc& desc) override;
         void DeletePipelineState(std::shared_ptr<RHIPipelineState>& pipelineState) override;
 
-        [[nodiscard]] RHIDescriptorHeap* GetDescriptorHeap(RHIDescriptorHeapType type) const override;
-
         [[nodiscard]] const VkDevice* GetDevice()                   const { return &m_Device; }
         [[nodiscard]] const VkPhysicalDevice* GetPhysicalDevice()   const { return &m_PhysicalDevice; }
         [[nodiscard]] const VkInstance* GetInstance()               const { return &m_Instance; }

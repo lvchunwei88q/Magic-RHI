@@ -106,19 +106,17 @@ namespace RHI
     };
 
     /**
-     * @brief 描述符堆类型与容量。
+     * @brief Descriptor heap capacity and allocation cursor.
      */
     class RHI_API RHIDescriptorHeap : public RHIResource
     {
     public:
         /**
          * @brief
-         * @param InType
          * @param InCapacity
          */
-        RHIDescriptorHeap(RHIDescriptorHeapType InType, uint32_t InCapacity)
+        explicit RHIDescriptorHeap(uint32_t InCapacity = 0)
             : RHIResource(RRT_None)
-            , HeapType(InType)
             , Capacity(InCapacity)
             , CurrentIndex(0)
         {}
@@ -127,11 +125,6 @@ namespace RHI
          */
         virtual ~RHIDescriptorHeap() = default;
 
-        /**
-         * @brief
-         * @return
-         */
-        RHIDescriptorHeapType GetHeapType() const { return HeapType; }
         /**
          * @brief
          * @return
@@ -150,7 +143,6 @@ namespace RHI
         virtual bool IsFull() const { return CurrentIndex >= Capacity; }
 
     protected:
-        RHIDescriptorHeapType HeapType;
         uint32_t Capacity;
         uint32_t CurrentIndex;
     };

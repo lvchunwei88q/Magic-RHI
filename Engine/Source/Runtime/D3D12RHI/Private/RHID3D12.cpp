@@ -452,17 +452,4 @@ namespace RHI
             return nullptr;
         }
     }
-
-    RHIDescriptorHeap* DeviceD3D12::GetDescriptorHeap(RHIDescriptorHeapType type) const
-    {
-        switch (type)
-        {
-        case RHIDescriptorHeapType::Standard:
-            return m_pStandardHeap.get();
-        case RHIDescriptorHeapType::Sampler:
-            return m_pSamplerHeap.get();
-        default:
-            return nullptr;
-        }
-    }
 }

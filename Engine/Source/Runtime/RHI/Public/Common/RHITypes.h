@@ -119,17 +119,6 @@ enum RHIResourceType : uint8_t
 };
 
 /**
- * @brief
- */
-enum class RHIDescriptorHeapType : uint8_t
-{
-	Standard,
-	Sampler,
-	Count,
-	Invalid = MAX_uint8_t
-};
-
-/**
  * @brief Descriptor quota type
  */
 enum class RHIDescriptorQuotaType : uint8_t
