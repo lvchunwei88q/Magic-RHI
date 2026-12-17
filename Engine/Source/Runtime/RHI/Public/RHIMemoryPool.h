@@ -46,14 +46,14 @@ namespace RHI
     };
 
     /**
-     * @brief GPU memory heap for buffers and textures.
+     * @brief GPU memory pool for buffers and textures.
      *
      * Backend-neutral base class.
      */
-    class RHI_API RHIMemoryHeap : public RHIResource
+    class RHI_API RHIMemoryPool : public RHIResource
     {
     public:
-        RHIMemoryHeap();
-        ~RHIMemoryHeap() override;
+        RHIMemoryPool();
+        ~RHIMemoryPool() override;
     };
 }
