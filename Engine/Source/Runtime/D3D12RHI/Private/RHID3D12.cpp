@@ -259,7 +259,6 @@ namespace RHI
         CreateLogicalDevice(dxgiFactoryFlags); // create device
         RegisterDebugInfoCallback(); // register debug info callback
         CreateQueues(); // create queues
-        CreateDescriptorHeaps(); // create descriptor heaps
 
 #if RHI_ENABLE_DEBUG_INFO
         ComPtr<ID3D12InfoQueue> infoQueue;
@@ -426,30 +425,6 @@ namespace RHI
             pCopyQueue.Get(),
             m_pDevice.Get()
         );
-    }
-
-    void DeviceD3D12::CreateDescriptorHeaps()
-    {
-        uint32_t m_StandardDescriptorSize = m_pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-        uint32_t m_SamplerDescriptorSize = m_pDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
-
-        ComPtr<ID3D12DescriptorHeap> pStandardHeap;
-        ComPtr<ID3D12DescriptorHeap> pSamplerHeap;
-
-        D3D12_DESCRIPTOR_HEAP_DESC standardHeapDesc = {};
-        standardHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-        standardHeapDesc.NumDescriptors = RHI_DESCRIPTOR_HEAP_SIZE_STANDARD;
-        standardHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-        ThrowIfFailed(m_pDevice->CreateDescriptorHeap(&standardHeapDesc, IID_PPV_ARGS(&pStandardHeap)));
-
-        D3D12_DESCRIPTOR_HEAP_DESC samplerHeapDesc = {};
-        samplerHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER;
-        samplerHeapDesc.NumDescriptors = RHI_DESCRIPTOR_HEAP_SIZE_SAMPLER;
-        samplerHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-        ThrowIfFailed(m_pDevice->CreateDescriptorHeap(&samplerHeapDesc, IID_PPV_ARGS(&pSamplerHeap)));
-
-        m_pStandardHeap = std::make_unique<DescriptorHeapD3D12>(pStandardHeap.Get(), RHIDescriptorHeapType::Standard, RHI_DESCRIPTOR_HEAP_SIZE_STANDARD, m_StandardDescriptorSize);
-        m_pSamplerHeap = std::make_unique<DescriptorHeapD3D12>(pSamplerHeap.Get(), RHIDescriptorHeapType::Sampler, RHI_DESCRIPTOR_HEAP_SIZE_SAMPLER, m_SamplerDescriptorSize);
     }
 
     bool DeviceD3D12::IsValid() const

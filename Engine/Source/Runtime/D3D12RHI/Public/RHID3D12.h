@@ -91,7 +91,6 @@ namespace RHI
     private:
         void CreateLogicalDevice(UINT dxgiFactoryFlags);
         void RegisterDebugInfoCallback();
-        void CreateDescriptorHeaps();
         void CreateQueues();
 
         ComPtr<ID3D12Device> m_pDevice;

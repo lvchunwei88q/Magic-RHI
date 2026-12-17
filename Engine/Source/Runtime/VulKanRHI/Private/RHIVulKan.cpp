@@ -476,11 +476,6 @@ namespace RHI
 
         CreateQueues();
 
-        if (!CreateDescriptorPools())
-        {
-            ThrowErrorMessage("Failed to create descriptor pools");
-            return false;
-        }
 
         // Get all extension functions
         GetVkExtensionFunctionPointer();
@@ -798,50 +793,6 @@ namespace RHI
             GetDevice(),
             GetPhysicalDevice()
         );
-    }
-
-    bool DeviceVulKan::CreateDescriptorPools()
-    {
-        // Standard Pool - Used for most descriptor types
-        VkDescriptorPoolSize standardPoolSizes[] = {
-            { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, RHI_DESCRIPTOR_HEAP_SIZE_STANDARD },
-            { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, RHI_DESCRIPTOR_HEAP_SIZE_STANDARD },
-            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, RHI_DESCRIPTOR_HEAP_SIZE_STANDARD },
-            { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, RHI_DESCRIPTOR_HEAP_SIZE_STANDARD },
-            { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, RHI_DESCRIPTOR_HEAP_SIZE_STANDARD }
-        };
-
-        VkDescriptorPoolCreateInfo standardPoolInfo = {};
-        uint32_t standardPoolSizeCount = sizeof(standardPoolSizes) / sizeof(standardPoolSizes[0]);
-        standardPoolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        standardPoolInfo.poolSizeCount = standardPoolSizeCount;
-        standardPoolInfo.pPoolSizes = standardPoolSizes;
-        standardPoolInfo.maxSets = RHI_DESCRIPTOR_HEAP_SIZE_STANDARD;  // Each type can be assigned up to RHI_DESCRIPTOR_HEAP_SIZE_STANDARD.
-
-        m_pStandardHeap = std::make_unique<DescriptorHeapVulKan>(
-            GetDevice(),
-            RHIDescriptorHeapType::Standard,
-            standardPoolInfo
-        );
-
-        // Sampler Pool - Specifically for samplers
-        VkDescriptorPoolSize samplerPoolSizes[] = {
-            { VK_DESCRIPTOR_TYPE_SAMPLER, RHI_DESCRIPTOR_HEAP_SIZE_SAMPLER }
-        };
-
-        VkDescriptorPoolCreateInfo samplerPoolInfo = {};
-        samplerPoolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        samplerPoolInfo.poolSizeCount = sizeof(samplerPoolSizes) / sizeof(samplerPoolSizes[0]);
-        samplerPoolInfo.pPoolSizes = samplerPoolSizes;
-        samplerPoolInfo.maxSets = RHI_DESCRIPTOR_HEAP_SIZE_SAMPLER;  // Each type can be assigned up to RHI_DESCRIPTOR_HEAP_SIZE_SAMPLER.
-
-        m_pSamplerHeap = std::make_unique<DescriptorHeapVulKan>(
-            GetDevice(),
-            RHIDescriptorHeapType::Sampler,
-            samplerPoolInfo
-        );
-
-        return true;
     }
 
     bool DeviceVulKan::CreateVulkanWindowSurface(NativeWindowHandle windowHandle)

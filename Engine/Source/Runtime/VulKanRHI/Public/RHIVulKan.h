@@ -133,7 +133,6 @@ namespace RHI
         bool PickPhysicalDevice();
         bool CreateLogicalDevice();
         void CreateQueues();
-        bool CreateDescriptorPools();
         void GetVkExtensionFunctionPointer();
 
         VkInstance m_Instance = VK_NULL_HANDLE;
