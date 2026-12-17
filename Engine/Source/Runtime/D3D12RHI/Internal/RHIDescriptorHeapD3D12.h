@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RHIResourceD3D12.h>
+#include <RHIDescriptorHeap.h>
 
 namespace RHI
 {

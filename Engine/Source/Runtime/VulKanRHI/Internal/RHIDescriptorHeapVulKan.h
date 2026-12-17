@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RHIResourceVulKan.h"
+#include <RHIDescriptorHeap.h>
 
 namespace RHI
 {
