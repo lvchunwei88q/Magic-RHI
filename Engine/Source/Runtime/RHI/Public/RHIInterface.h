@@ -7,6 +7,10 @@
 // Platform Check
 #include "RHIPlatformDetection.h"
 
+// Memory pool and descriptor pool descriptions / base classes
+#include "RHIMemoryPool.h"
+#include "RHIDescriptorHeap.h"
+
 // form core minimal
 #include <CoreMinimal.h>
 
@@ -131,6 +135,22 @@ namespace RHI
          * @param texture
          */
         virtual void DeleteTexture(std::shared_ptr<RHITexture>& texture) = 0;
+
+        /**
+         * @brief Create an explicit resource memory pool (VmaPool / D3D12MA pool).
+         *
+         * The returned pool is owned by the caller through the shared pointer; the
+         * device does not keep an exclusive reference to it.
+         * @param desc Pool memory type and block growth settings.
+         */
+        [[nodiscard]] virtual std::shared_ptr<RHIMemoryPool> CreateMemoryPool(const RHIPoolDesc& desc) = 0;
+
+        /**
+         * @brief Create a descriptor heap/pool with per-type quotas
+         *        (D3D12 descriptor heaps / a Vulkan VkDescriptorPool).
+         * @param desc Maximum set count and per-descriptor-type capacities.
+         */
+        [[nodiscard]] virtual std::shared_ptr<RHIDescriptorHeap> CreateDescriptorHeap(const DescriptorPoolCreateInfo& desc) = 0;
 
         /**
          * @brief In our design, all the work of compiling shaders should be fully done in RHIShaderCompiler.

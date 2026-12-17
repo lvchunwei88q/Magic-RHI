@@ -8,6 +8,8 @@
 
 // DescriptorHeap
 #include "RHIDescriptorHeapD3D12.h"
+// MemoryPool
+#include "RHIMemoryPoolD3D12.h"
 // D3D12MemoryAllocator
 #include <D3D12MemAlloc.h>
 
@@ -67,6 +69,9 @@ namespace RHI
 
         [[nodiscard]] std::shared_ptr<RHITexture> CreateTexture(const TextureDesc& desc) override;
         void DeleteTexture(std::shared_ptr<RHI::RHITexture>& texture) override;
+
+        [[nodiscard]] std::shared_ptr<RHIMemoryPool> CreateMemoryPool(const RHIPoolDesc& desc) override;
+        [[nodiscard]] std::shared_ptr<RHIDescriptorHeap> CreateDescriptorHeap(const DescriptorPoolCreateInfo& desc) override;
 
         [[nodiscard]] std::unique_ptr<RHIVertexShader> CreateVertexShader(const CreateShaderDesc& desc) override;
         [[nodiscard]] std::unique_ptr<RHIPixelShader> CreatePixelShader(const CreateShaderDesc& desc) override;

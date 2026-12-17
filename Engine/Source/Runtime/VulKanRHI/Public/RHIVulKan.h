@@ -21,6 +21,8 @@
 #include "RHIFormatVulkan.h"
 // DescriptorHeap
 #include "RHIDescriptorHeapVulKan.h"
+// MemoryPool
+#include "RHIMemoryPoolVulKan.h"
 // VulkanMemoryAllocator
 #include <vk_mem_alloc.h>
 
@@ -84,6 +86,9 @@ namespace RHI
 
         [[nodiscard]] std::shared_ptr<RHITexture> CreateTexture(const TextureDesc& desc) override;
         void DeleteTexture(std::shared_ptr<RHI::RHITexture>& texture) override;
+
+        [[nodiscard]] std::shared_ptr<RHIMemoryPool> CreateMemoryPool(const RHIPoolDesc& desc) override;
+        [[nodiscard]] std::shared_ptr<RHIDescriptorHeap> CreateDescriptorHeap(const DescriptorPoolCreateInfo& desc) override;
 
         [[nodiscard]] std::unique_ptr<RHIVertexShader> CreateVertexShader(const CreateShaderDesc& desc) override;
         [[nodiscard]] std::unique_ptr<RHIPixelShader> CreatePixelShader(const CreateShaderDesc& desc) override;

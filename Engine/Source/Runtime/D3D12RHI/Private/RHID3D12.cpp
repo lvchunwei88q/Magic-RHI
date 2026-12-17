@@ -334,6 +334,16 @@ namespace RHI
         return FromD3DFeatureLevel(m_FeatureLevel);
     }
 
+    std::shared_ptr<RHIMemoryPool> DeviceD3D12::CreateMemoryPool(const RHIPoolDesc& desc)
+    {
+        return std::make_shared<MemoryPoolD3D12>(SharedD3D12ContextLoacl.Allocator, desc);
+    }
+
+    std::shared_ptr<RHIDescriptorHeap> DeviceD3D12::CreateDescriptorHeap(const DescriptorPoolCreateInfo& desc)
+    {
+        return std::make_shared<DescriptorHeapD3D12>(m_pDevice.Get(), desc);
+    }
+
     void DeviceD3D12::CreateLogicalDevice(UINT dxgiFactoryFlags)
     {
         ComPtr<IDXGIFactory4> factory;

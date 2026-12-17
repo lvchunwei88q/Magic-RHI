@@ -520,6 +520,16 @@ namespace RHI
         return true;
     }
 
+    std::shared_ptr<RHIMemoryPool> DeviceVulKan::CreateMemoryPool(const RHIPoolDesc& desc)
+    {
+        return std::make_shared<MemoryPoolVulKan>(SharedVulkanContextLoacl.Allocator, desc);
+    }
+
+    std::shared_ptr<RHIDescriptorHeap> DeviceVulKan::CreateDescriptorHeap(const DescriptorPoolCreateInfo& desc)
+    {
+        return std::make_shared<DescriptorHeapVulKan>(GetDevice(), desc);
+    }
+
     bool DeviceVulKan::CreateInstance()
     {
         m_EnableValidationLayers = false;
