@@ -298,10 +298,8 @@ namespace RHI
             // return buffer
             return buffer;
         }
-#if RHI_ENABLE_DEBUG_INFO
-        else if(desc.HeapType == BufferHeapType::Default && desc.InitialData == nullptr) 
-            ThrowErrorMessage("Creating D3D12_HEAP_TYPE_DEFAULT requires providing heap data");
-#endif
+        else if (desc.HeapType == BufferHeapType::Default && desc.InitialData == nullptr)
+            Core::InfoCapture::Capture("Note that there's no data in your heap right now. If you want to upload data to this buffer, you'll need to use a temporary buffer.");
 
         if(desc.HeapType != BufferHeapType::Default && desc.InitialData != nullptr){
             // initial data to Upload heap

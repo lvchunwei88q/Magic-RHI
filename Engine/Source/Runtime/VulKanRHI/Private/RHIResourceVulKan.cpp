@@ -314,11 +314,8 @@ namespace RHI
             // Upload buffer will be released automatically when it goes out of scope
             return buffer;
         }
-
-#if RHI_ENABLE_DEBUG_INFO
         else if (desc.HeapType == BufferHeapType::Default && desc.InitialData == nullptr)
-            ThrowErrorMessage("Creating Default heap buffer without InitialData");
-#endif
+            Core::InfoCapture::Capture("Note that there's no data in your heap right now. If you want to upload data to this buffer, you'll need to use a temporary buffer.");
 
         // Upload / Readback heap with initial data: map and copy directly
         if (desc.HeapType != BufferHeapType::Default && desc.InitialData != nullptr)
