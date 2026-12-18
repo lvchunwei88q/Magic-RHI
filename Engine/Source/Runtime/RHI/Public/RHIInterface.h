@@ -7,7 +7,8 @@
 // Platform Check
 #include "RHIPlatformDetection.h"
 
-// Memory pool and descriptor pool descriptions / base classes
+// Resource types, memory pool and descriptor pool descriptions / base classes
+#include "RHIResource.h"
 #include "RHIMemoryPool.h"
 #include "RHIDescriptorHeap.h"
 

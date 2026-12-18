@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHIResource.h"
+#include "Common/RHIResourceBase.h"
 
 #include <cstdint>
 

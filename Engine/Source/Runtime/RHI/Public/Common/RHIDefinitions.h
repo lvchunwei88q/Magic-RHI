@@ -1,6 +1,7 @@
 #pragma once
 #include "RHIConfig.h"
 #include "RHITypes.h"
+#include "RHIResourceBase.h"
 #include <memory>
 #include <limits>
 #include <string>

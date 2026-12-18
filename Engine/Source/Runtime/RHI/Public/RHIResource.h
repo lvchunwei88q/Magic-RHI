@@ -4,6 +4,7 @@
 #include "Common/RHIConfig.h"
 #include "Common/RHITypes.h"
 #include "Common/RHIDefinitions.h"
+#include "Common/RHIResourceBase.h"
 #include <Common/Checker.h>
 #include <string>
 #include <memory>
@@ -32,80 +33,6 @@ namespace RHI
     {
         return Value & ~(Alignment - 1);
     }
-
-    /**
-     * @brief GPU VRAM allocation descriptor.
-     */
-    struct GPUVRamAllocation 
-    {
-        /**
-         * @brief
-         */
-        GPUVRamAllocation() = default;
-        /**
-         * @brief
-         * @param InAllocationStart
-         * @param InAllocationSize
-         */
-        GPUVRamAllocation(uint64_t InAllocationStart, uint64_t InAllocationSize)
-            : AllocationStart(InAllocationStart)
-            , AllocationSize(InAllocationSize)
-        {
-        }
-
-        /**
-         * @brief
-         * @return
-         */
-        bool IsValid() const { return AllocationSize > 0; }
-        
-        // in bytes
-        uint64_t AllocationStart{};
-        // in bytes
-        uint64_t AllocationSize{};
-    };
-
-    /**
-     * @brief The base type of RHI resources.
-     * We'll leave the issue of ownership to the actual implementation to decide; we won't enforce an ownership model here.
-     */
-    class RHI_API RHIResource
-    {
-    public:
-        /**
-         * @brief
-         * @param InType
-         */
-        explicit RHIResource(RHIResourceType InType) : Type(InType) {}
-        /**
-         * @brief
-         */
-        virtual ~RHIResource() = default;
-
-        /**
-         * @brief
-         * @param other
-         */
-        RHIResource(const RHIResource& other) = delete;
-        /**
-         * @brief
-         * @param other
-         * @return
-         */
-        RHIResource& operator=(const RHIResource& other) = delete;
-
-        /**
-         * @brief
-         * @return
-         */
-        RHIResourceType GetType() const { return Type; }
-        // We probably shouldn’t provide an interface to access resources here because this class itself is a resource.
-        //virtual void* GetResource() const { return nullptr; } 
-
-    protected:
-        RHIResourceType Type;
-    };
-
 
     //
     // State blocks
