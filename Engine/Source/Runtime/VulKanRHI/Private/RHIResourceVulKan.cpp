@@ -113,25 +113,6 @@ namespace RHI
             }
         }
 
-        // Find a suitable Vulkan memory type index
-        uint32_t FindMemoryType(VkPhysicalDevice physicalDevice, uint32_t typeFilter, VkMemoryPropertyFlags properties)
-        {
-            VkPhysicalDeviceMemoryProperties memProperties;
-            vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memProperties);
-
-            for (uint32_t i = 0; i < memProperties.memoryTypeCount; ++i)
-            {
-                if ((typeFilter & (1u << i)) &&
-                    (memProperties.memoryTypes[i].propertyFlags & properties) == properties)
-                {
-                    return i;
-                }
-            }
-
-            ThrowErrorMessage("BufferVulKan: Failed to find suitable memory type");
-            return UINT32_MAX;
-        }
-
         // Helper: create a VkBuffer backed by a VMA allocation.
         bool CreateVmaBuffer(
             VmaAllocator allocator,
@@ -348,9 +329,6 @@ namespace RHI
 
     std::shared_ptr<RHITexture> DeviceVulKan::CreateTexture(const TextureDesc& desc, RHIMemoryPool* pool)
     {
-        // Pool-aware allocation is wired when texture creation moves to VMA.
-        (void)pool;
-
         // Same contract as the D3D12 backend - any rule only one backend enforced would make the
         // same description work on one platform and fail on the other.
         ThrowIf(desc.Format == RHITextureFormat::Unknown, "TextureDesc.Format is Unknown");
@@ -419,38 +397,27 @@ namespace RHI
         // honoured by the first ResourceBarrier, which starts from UNDEFINED on purpose.
         imageInfo.initialLayout     = VK_IMAGE_LAYOUT_UNDEFINED;
 
-        VkDevice device = *GetDevice();
-        VkPhysicalDevice physicalDevice = *GetPhysicalDevice();
+        VmaAllocator allocator = SharedVulkanContextLoacl.Allocator;
+        ThrowIf(allocator == VK_NULL_HANDLE, "VMA allocator is not initialized");
+
+        // Textures are always device-local. An explicit pool must therefore be a Default pool.
+        VmaAllocationCreateInfo allocationInfo{};
+        if (pool != nullptr)
+        {
+            ThrowIf(pool->GetMemoryHeapType() != RHIMemoryHeapType::Default,
+                "CreateTexture: textures require a device-local (Default) memory pool");
+            allocationInfo.pool = static_cast<MemoryPoolVulKan*>(pool)->GetPool();
+        }
+        else
+        {
+            allocationInfo.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+        }
 
         VkImage image = VK_NULL_HANDLE;
-        if (vkCreateImage(device, &imageInfo, nullptr, &image) != VK_SUCCESS)
+        VmaAllocation allocation = VK_NULL_HANDLE;
+        if (vmaCreateImage(allocator, &imageInfo, &allocationInfo, &image, &allocation, nullptr) != VK_SUCCESS)
         {
-            ThrowErrorMessage("TextureVulKan: Failed to create image");
-            return nullptr;
-        }
-
-        VkMemoryRequirements memRequirements{};
-        vkGetImageMemoryRequirements(device, image, &memRequirements);
-
-        VkMemoryAllocateInfo allocInfo{};
-        allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        allocInfo.allocationSize = memRequirements.size;
-        allocInfo.memoryTypeIndex = FindMemoryType(physicalDevice, memRequirements.memoryTypeBits,
-            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-
-        VkDeviceMemory memory = VK_NULL_HANDLE;
-        if (vkAllocateMemory(device, &allocInfo, nullptr, &memory) != VK_SUCCESS)
-        {
-            ThrowErrorMessage("TextureVulKan: Failed to allocate image memory");
-            vkDestroyImage(device, image, nullptr);
-            return nullptr;
-        }
-
-        if (vkBindImageMemory(device, image, memory, 0) != VK_SUCCESS)
-        {
-            ThrowErrorMessage("TextureVulKan: Failed to bind image memory");
-            vkFreeMemory(device, memory, nullptr);
-            vkDestroyImage(device, image, nullptr);
+            ThrowErrorMessage("TextureVulKan: Failed to create image through VMA");
             return nullptr;
         }
 
@@ -459,9 +426,10 @@ namespace RHI
         // take the declared states at face value and neither backend needs a first-use rule.
         InitializeImageLayoutsNow(*this, {image}, desc.Format, desc.InitialState);
 
-        // Default config: this class owns the image and its memory, so its destructor releases both.
+        // Default config: this class owns the image and its allocation, so its destructor releases both.
         TextureVulKan::VkTextureClassConfig config;
-        return std::make_shared<TextureVulKan>(image, memory, format, desc, config, GetDevice());
+        return std::make_shared<TextureVulKan>(
+            image, allocation, allocator, format, desc, config, GetDevice());
     }
 
     void DeviceVulKan::DeleteTexture(std::shared_ptr<RHITexture>& texture)
@@ -548,23 +516,21 @@ namespace RHI
 
     TextureVulKan::~TextureVulKan()
     {
-        // If the DeconstructingDestructionImages flag is set, we must destroy the VkImage first before freeing the VkDeviceMemory.
-        // This is because Vulkan requires that the image be destroyed before its memory is freed,
-        // otherwise it will trigger a validation error (VUID-vkFreeMemory-memory-00677).
-        if(m_Config.DeconstructingDestructionImages){
-            // Must destroy the image FIRST (breaks its binding to device memory),
-            // then free the underlying VkDeviceMemory. Same VUID-vkFreeMemory-memory-00677.
-            if (m_Image != VK_NULL_HANDLE)
+        // Owned images are released together with their VMA allocation. Externally owned images
+        // (m_Allocation == VK_NULL_HANDLE, e.g. swap-chain images) are only destroyed when the
+        // config explicitly allows it and never free memory VMA does not own.
+        if (m_Config.DeconstructingDestructionImages && m_Image != VK_NULL_HANDLE)
+        {
+            if (m_Allocation != VK_NULL_HANDLE)
+            {
+                vmaDestroyImage(m_Allocator, m_Image, m_Allocation);
+                m_Allocation = VK_NULL_HANDLE;
+            }
+            else
             {
                 vkDestroyImage(GetDevice(), m_Image, nullptr);
-                m_Image = VK_NULL_HANDLE;
             }
-
-            if (m_Memory != VK_NULL_HANDLE)
-            {
-                vkFreeMemory(GetDevice(), m_Memory, nullptr);
-                m_Memory = VK_NULL_HANDLE;
-            }
+            m_Image = VK_NULL_HANDLE;
         }
     }
 

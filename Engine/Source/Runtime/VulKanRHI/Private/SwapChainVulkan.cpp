@@ -363,7 +363,10 @@ namespace RHI
             // Set to false to indicate that the TextureVulKan class should not destroy the VkImage when it is destructed,
             // as the swap chain manages the image memory.
             config.DeconstructingDestructionImages = false; 
-            m_pBackBuffers[i] = std::make_unique<TextureVulKan>(image,VK_NULL_HANDLE,m_SwapChainFormat,desc,config,m_pRHI->GetDevice());
+            // Swap-chain images are not VMA allocations: pass null allocation/allocator and let
+            // the config flag prevent the destructor from destroying the image.
+            m_pBackBuffers[i] = std::make_unique<TextureVulKan>(
+                image, VK_NULL_HANDLE, VK_NULL_HANDLE, m_SwapChainFormat, desc, config, m_pRHI->GetDevice());
         }
 
         // Acquire hands the application an image in PRESENT_SRC_KHR, so that is where every back

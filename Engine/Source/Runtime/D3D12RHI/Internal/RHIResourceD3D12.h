@@ -56,17 +56,24 @@ namespace RHI
     class TextureD3D12 : public RHITexture
     {
     public:
-        TextureD3D12(ID3D12Resource* pResource, const TextureDesc& desc)
-            : m_pResource(pResource)
-            , RHITexture(desc) {}
-        ~TextureD3D12() override = default;
+        TextureD3D12(ID3D12Resource* pResource,
+                     D3D12MA::Allocation* pAllocation,
+                     const TextureDesc& desc)
+            : RHITexture(desc)
+            , m_pResource(pResource)
+            , m_Allocation(pAllocation)
+        {
+        }
+
+        ~TextureD3D12() override;
 
         uint64_t GetSize() const override;
 
         ID3D12Resource* GetResource() const { return m_pResource.Get(); }
 
     private:
-        ComPtr<ID3D12Resource> m_pResource;
+        ComPtr<ID3D12Resource>      m_pResource;
+        ComPtr<D3D12MA::Allocation> m_Allocation;
     };
 
     // ==================================================== View

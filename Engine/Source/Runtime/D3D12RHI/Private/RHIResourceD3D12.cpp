@@ -319,9 +319,6 @@ namespace RHI
 
     std::shared_ptr<RHITexture> DeviceD3D12::CreateTexture(const TextureDesc& desc, RHIMemoryPool* pool)
     {
-        // Pool-aware allocation is wired when texture creation moves to D3D12MA.
-        (void)pool;
-
         // Validation only, never correction: each rule below is a description that D3D12 would
         // reject at creation, or that would be silently mistranslated and then fail on one
         // backend at draw time. Failing here keeps both backends on the same contract.
@@ -400,18 +397,34 @@ namespace RHI
                 static_cast<UINT16>(arrayLayers), static_cast<UINT16>(mipLevels), sampleCount, 0, resourceFlags);
         }
 
-        const D3D12_HEAP_PROPERTIES heapProperties = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
+        D3D12MA::Allocator* allocator = SharedD3D12ContextLoacl.Allocator;
+        ThrowIf(allocator == nullptr, "D3D12MA allocator is not initialized");
 
+        // Textures are always device-local. An explicit pool must therefore be a Default pool.
+        D3D12MA::ALLOCATION_DESC allocationDesc{};
+        allocationDesc.ExtraHeapFlags = D3D12_HEAP_FLAG_NONE;
+        if (pool != nullptr)
+        {
+            ThrowIf(pool->GetMemoryHeapType() != RHIMemoryHeapType::Default,
+                "CreateTexture: textures require a device-local (Default) memory pool");
+            allocationDesc.CustomPool = static_cast<MemoryPoolD3D12*>(pool)->GetPool();
+        }
+        else
+        {
+            allocationDesc.HeapType = D3D12_HEAP_TYPE_DEFAULT;
+        }
+
+        ComPtr<D3D12MA::Allocation> allocation;
         ComPtr<ID3D12Resource> pResource;
-        ThrowIfFailed(m_pDevice->CreateCommittedResource(
-            &heapProperties,
-            D3D12_HEAP_FLAG_NONE,
+        ThrowIfFailed(allocator->CreateResource(
+            &allocationDesc,
             &resourceDesc,
             initialState,
             nullptr,
+            &allocation,
             IID_PPV_ARGS(&pResource)));
 
-        return std::make_shared<TextureD3D12>(pResource.Get(), desc);
+        return std::make_shared<TextureD3D12>(pResource.Get(), allocation.Get(), desc);
     }
 
     void DeviceD3D12::DeleteTexture(std::shared_ptr<RHITexture>& texture)
@@ -422,6 +435,14 @@ namespace RHI
         // RHITexture carries no bindless handle yet, so there is no descriptor slot to release -
         // the view-creation path that will hand one out is still a stub.
         texture.reset();
+    }
+
+    // ==================================================== TextureD3D12
+    TextureD3D12::~TextureD3D12()
+    {
+        // Release the resource before the allocation backing it.
+        m_pResource.Reset();
+        m_Allocation.Reset();
     }
 
     // ==================================================== BufferD3D12

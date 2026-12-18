@@ -75,19 +75,27 @@ namespace RHI
             bool DeconstructingDestructionImages = true;
         };
 
-        TextureVulKan(VkImage image, VkDeviceMemory memory, VkFormat format, const TextureDesc& desc, const VkTextureClassConfig& config, const VkDevice* device)
+        TextureVulKan(VkImage image,
+                      VmaAllocation allocation,
+                      VmaAllocator allocator,
+                      VkFormat format,
+                      const TextureDesc& desc,
+                      const VkTextureClassConfig& config,
+                      const VkDevice* device)
             : RHITexture(desc)
             , m_Format(format)
             , m_Image(image)
-            , m_Memory(memory)
+            , m_Allocation(allocation)
+            , m_Allocator(allocator)
+            , m_Device(device)
             , m_Config(config)
-            , m_Device(device){}
+        {
+        }
         ~TextureVulKan() override;
 
         uint64_t GetSize() const override;
 
         VkImage GetImage() const { return m_Image; }
-        VkDeviceMemory GetMemory() const { return m_Memory; }
         /**
          * @brief The native format. Named differently from RHITexture::GetFormat(), which returns
          * the public RHITextureFormat and cannot be overloaded on return type alone.
@@ -100,7 +108,8 @@ namespace RHI
         VkDescriptorType m_DescriptorType = VK_DESCRIPTOR_TYPE_MAX_ENUM;
         VkFormat m_Format = VK_FORMAT_UNDEFINED;
         VkImage m_Image;
-        VkDeviceMemory m_Memory;
+        VmaAllocation m_Allocation = VK_NULL_HANDLE;
+        VmaAllocator m_Allocator = VK_NULL_HANDLE;
         const VkDevice* m_Device;
         VkTextureClassConfig m_Config;
     };
