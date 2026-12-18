@@ -87,12 +87,16 @@ namespace
         depthBarrier.Transition.StateBefore     = RHI::RHIResourceState::DepthWrite;
         depthBarrier.Transition.StateAfter      = RHI::RHIResourceState::DepthRead;
 
+        queue->BeginFrame();
+
         list->BeginRecording();
         list->ResourceBarrier(1, &colorBarrier);
         list->ResourceBarrier(1, &depthBarrier);
         list->EndRecording();
         queue->ExecuteCommandLists({list});
         queue->WaitForGPU();
+
+        queue->EndFrame();
 
         // ---------------------------------------------------------------- rejected descriptions
         ExpectingToThrow<std::exception>([&] {

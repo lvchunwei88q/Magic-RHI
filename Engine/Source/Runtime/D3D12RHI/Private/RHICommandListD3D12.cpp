@@ -219,6 +219,15 @@ namespace RHI
 
     void GraphicsCommandQueueD3D12::ExecuteCommandLists(const std::vector<std::shared_ptr<RHICommandList>>& cmdLists)
     {
+        if (cmdLists.empty())
+            return;
+
+        if (!m_FrameActive)
+        {
+            ThrowErrorMessage("[D3D12RHI] Graphics ExecuteCommandLists was called outside of an active frame. "
+                              "Call BeginFrame() before submission and EndFrame() after the frame is done.");
+        }
+
         std::vector<ID3D12CommandList*> d3dCmdLists;
         MAKE_D3D12_COMMAND_LISTS(d3dCmdLists,cmdLists);
         m_pCommandQueue->ExecuteCommandLists((UINT)d3dCmdLists.size(), d3dCmdLists.data());
@@ -243,12 +252,16 @@ namespace RHI
             ThrowIfFailed(m_Fence->SetEventOnCompletion(expectedValue, m_fenceEvent));
             WaitForSingleObject(m_fenceEvent, INFINITE);
         }
+
+        m_FrameActive = true;
     }
     
     void GraphicsCommandQueueD3D12::EndFrame()
     {
         // We just use the image index given by the swap chain.
         m_CurrentFrameIndex = m_Requirements.imageIndex;
+
+        m_FrameActive = false;
     }
 
     void GraphicsCommandQueueD3D12::Present() 

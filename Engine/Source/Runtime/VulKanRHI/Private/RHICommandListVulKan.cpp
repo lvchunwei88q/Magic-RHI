@@ -186,7 +186,13 @@ namespace RHI
     {
         if (cmdLists.empty())
             return;
-        
+
+        if (!m_FrameActive)
+        {
+            ThrowErrorMessage("[VulkanRHI] Graphics ExecuteCommandLists was called outside of an active frame. "
+                              "Call BeginFrame() before submission and EndFrame() after the frame is done.");
+        }
+
         // Adjust the number of render-complete semaphores
         uint32_t SwapChainBackBufferCount = m_Requirements.SwapChainBackBufferCount;
         if (m_RenderFinishedSemaphores.size() != SwapChainBackBufferCount)
@@ -256,13 +262,21 @@ namespace RHI
 
         // Reset the render-complete fence from the previous frame
         vkResetFences(GetDevice(), 1, &m_inFlightFences[nextFenceIndex]);
+
+        m_FrameActive = true;
     }
 
     void GraphicsCommandQueueVulKan::EndFrame()
     {
-        // Get the next fence index for the current frame
-        uint32_t* nextFenceIndex = m_Requirements.nextFenceIndex ? m_Requirements.nextFenceIndex : 0;
-        *nextFenceIndex = (*nextFenceIndex + 1) % MAX_FRAMES_IN_FLIGHT;
+        // Advance the next-frame fence index. Off-screen/one-shot submissions have no swap-chain
+        // index storage, so fence index 0 is reused and there is nothing to advance.
+        if (m_Requirements.nextFenceIndex != nullptr)
+        {
+            uint32_t* nextFenceIndex = m_Requirements.nextFenceIndex;
+            *nextFenceIndex = (*nextFenceIndex + 1) % MAX_FRAMES_IN_FLIGHT;
+        }
+
+        m_FrameActive = false;
     }
 
     void GraphicsCommandQueueVulKan::Present()

@@ -423,5 +423,16 @@ namespace RHI
          * @return
          */
         virtual uint64_t GetFrameIndex() const = 0;
+
+        /**
+         * @brief Whether a frame is currently open, i.e. between BeginFrame and EndFrame.
+         * Graphics frame queues reject command submission outside an active frame.
+         */
+        [[nodiscard]] bool IsFrameActive() const { return m_FrameActive; }
+
+    protected:
+        // Maintained by the backend BeginFrame/EndFrame implementations. Only the graphics frame
+        // queue derives from this class, so compute/copy queues are intentionally unaffected.
+        bool m_FrameActive = false;
     };
 } // namespace RHI
