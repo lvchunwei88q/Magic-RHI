@@ -109,9 +109,11 @@ namespace RHI
         /**
          * @brief
          * @param desc
+         * @param pool Optional explicit memory pool to allocate from.
+         *             When nullptr, the backend allocator uses its default behavior.
          * @return
          */
-        [[nodiscard]] virtual std::shared_ptr<RHIBuffer> CreateBuffer(BufferDesc& desc) = 0;
+        [[nodiscard]] virtual std::shared_ptr<RHIBuffer> CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool = nullptr) = 0;
         /**
          * @brief
          * @param buffer

@@ -171,8 +171,11 @@ namespace RHI
         samplerState.reset();
     }
 
-    std::shared_ptr<RHIBuffer> DeviceD3D12::CreateBuffer(BufferDesc& desc)
+    std::shared_ptr<RHIBuffer> DeviceD3D12::CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool)
     {
+        // Pool-aware allocation is wired when buffer creation moves to D3D12MA.
+        (void)pool;
+
         auto isConstantBuffer = [](BufferBindFlag flag) -> bool {
             return flag == BufferBindFlag::ConstantBuffer;
         };

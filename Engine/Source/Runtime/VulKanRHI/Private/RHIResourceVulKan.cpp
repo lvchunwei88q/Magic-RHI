@@ -201,8 +201,11 @@ namespace RHI
     {
     }
 
-    std::shared_ptr<RHIBuffer> DeviceVulKan::CreateBuffer(BufferDesc& desc)
+    std::shared_ptr<RHIBuffer> DeviceVulKan::CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool)
     {
+        // Pool-aware allocation is wired when buffer creation moves to VMA.
+        (void)pool;
+
         // Constant buffers need 256-byte alignment on Vulkan (minUniformBufferOffsetAlignment typically)
         auto isConstantBuffer = [](BufferBindFlag flag) -> bool {
             return EnumHasAnyFlags(flag, BufferBindFlag::ConstantBuffer);
