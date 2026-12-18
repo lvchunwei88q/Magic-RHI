@@ -67,7 +67,7 @@ namespace RHI
         [[nodiscard]] std::shared_ptr<RHIBuffer> CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool) override;
         void DeleteBuffer(std::shared_ptr<RHI::RHIBuffer>& buffer) override;
 
-        [[nodiscard]] std::shared_ptr<RHITexture> CreateTexture(const TextureDesc& desc) override;
+        [[nodiscard]] std::shared_ptr<RHITexture> CreateTexture(const TextureDesc& desc, RHIMemoryPool* pool) override;
         void DeleteTexture(std::shared_ptr<RHI::RHITexture>& texture) override;
 
         [[nodiscard]] std::shared_ptr<RHIMemoryPool> CreateMemoryPool(const RHIPoolDesc& desc) override;

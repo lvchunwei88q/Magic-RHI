@@ -290,8 +290,11 @@ namespace RHI
         buffer.reset();
     }
 
-    std::shared_ptr<RHITexture> DeviceD3D12::CreateTexture(const TextureDesc& desc)
+    std::shared_ptr<RHITexture> DeviceD3D12::CreateTexture(const TextureDesc& desc, RHIMemoryPool* pool)
     {
+        // Pool-aware allocation is wired when texture creation moves to D3D12MA.
+        (void)pool;
+
         // Validation only, never correction: each rule below is a description that D3D12 would
         // reject at creation, or that would be silently mistranslated and then fail on one
         // backend at draw time. Failing here keeps both backends on the same contract.

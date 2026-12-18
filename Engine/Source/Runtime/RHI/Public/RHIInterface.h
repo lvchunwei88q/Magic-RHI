@@ -129,9 +129,11 @@ namespace RHI
          * are never silently corrected.
          *
          * @param desc Texture description
+         * @param pool Optional explicit memory pool to allocate from.
+         *             When nullptr, the backend allocator uses its default behavior.
          * @return The texture, or nullptr if the backend could not create it
          */
-        [[nodiscard]] virtual std::shared_ptr<RHITexture> CreateTexture(const TextureDesc& desc) = 0;
+        [[nodiscard]] virtual std::shared_ptr<RHITexture> CreateTexture(const TextureDesc& desc, RHIMemoryPool* pool = nullptr) = 0;
         /**
          * @brief
          * @param texture

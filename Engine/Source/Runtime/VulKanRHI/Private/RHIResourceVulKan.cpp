@@ -327,8 +327,11 @@ namespace RHI
         buffer.reset();
     }
 
-    std::shared_ptr<RHITexture> DeviceVulKan::CreateTexture(const TextureDesc& desc)
+    std::shared_ptr<RHITexture> DeviceVulKan::CreateTexture(const TextureDesc& desc, RHIMemoryPool* pool)
     {
+        // Pool-aware allocation is wired when texture creation moves to VMA.
+        (void)pool;
+
         // Same contract as the D3D12 backend - any rule only one backend enforced would make the
         // same description work on one platform and fail on the other.
         ThrowIf(desc.Format == RHITextureFormat::Unknown, "TextureDesc.Format is Unknown");
