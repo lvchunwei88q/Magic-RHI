@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vulkan/vulkan.h>
+#include <vk_mem_alloc.h>
 #include <Common/Checker.h>
 #include <RHIResource.h>
 #include <vector>
@@ -30,10 +31,15 @@ namespace RHI
     class BufferVulKan : public RHIBuffer
     {
     public:
-        BufferVulKan(VkBuffer buffer, VkDeviceMemory memory, const BufferDesc& desc, const VkDevice* device)
+        BufferVulKan(VkBuffer buffer,
+                     VmaAllocation allocation,
+                     VmaAllocator allocator,
+                     const BufferDesc& desc,
+                     const VkDevice* device)
             : RHIBuffer(desc, RRT_Buffer)
             , m_Buffer(buffer)
-            , m_Memory(memory)
+            , m_Allocation(allocation)
+            , m_Allocator(allocator)
             , m_Device(device)
         {
         }
@@ -41,7 +47,6 @@ namespace RHI
         ~BufferVulKan() override;
 
         VkBuffer GetBuffer() const { return m_Buffer; }
-        VkDeviceMemory GetMemory() const { return m_Memory; }
 
         void* Map() override;
         void Unmap() override;
@@ -53,7 +58,8 @@ namespace RHI
     private:
         VkDescriptorType m_DescriptorType = VK_DESCRIPTOR_TYPE_MAX_ENUM;
         VkBuffer m_Buffer;
-        VkDeviceMemory m_Memory;
+        VmaAllocation m_Allocation = VK_NULL_HANDLE;
+        VmaAllocator m_Allocator = VK_NULL_HANDLE;
         const VkDevice* m_Device;
         void* m_MappedData = nullptr;
     };

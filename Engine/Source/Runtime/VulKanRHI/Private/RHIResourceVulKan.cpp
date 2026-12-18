@@ -9,20 +9,53 @@ namespace RHI
 {
     namespace
     {
-        // Convert BufferHeapType to Vulkan memory property flags
-        VkMemoryPropertyFlags ToVulkanMemoryPropertyFlags(BufferHeapType type)
+        // Convert the public buffer heap type to the memory-pool heap type.
+        RHIMemoryHeapType ToRhiMemoryHeapType(BufferHeapType type)
         {
             switch (type)
             {
-            case BufferHeapType::Default:
-                return VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-            case BufferHeapType::Upload:
-                return VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-            case BufferHeapType::Readback:
-                return VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
-            default:
-                return VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+            case BufferHeapType::Default:  return RHIMemoryHeapType::Default;
+            case BufferHeapType::Upload:   return RHIMemoryHeapType::Upload;
+            case BufferHeapType::Readback: return RHIMemoryHeapType::Readback;
+            default:                       return RHIMemoryHeapType::Default;
             }
+        }
+
+        // Fill VMA allocation info for a buffer. When a custom pool is supplied, VMA ignores the
+        // usage/required/preferred flags and allocates from that pool; host-access flags still apply.
+        VmaAllocationCreateInfo ToVmaBufferAllocationInfo(BufferHeapType type, RHIMemoryPool* pool)
+        {
+            VmaAllocationCreateInfo allocationInfo{};
+
+            if (pool != nullptr)
+            {
+                ThrowIf(pool->GetMemoryHeapType() != ToRhiMemoryHeapType(type),
+                    "CreateBuffer: pool memory type does not match BufferDesc.HeapType");
+
+                allocationInfo.pool = static_cast<MemoryPoolVulKan*>(pool)->GetPool();
+            }
+            else
+            {
+                switch (type)
+                {
+                case BufferHeapType::Upload:
+                case BufferHeapType::Readback:
+                    allocationInfo.usage = VMA_MEMORY_USAGE_AUTO;
+                    break;
+                case BufferHeapType::Default:
+                default:
+                    allocationInfo.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+                    break;
+                }
+            }
+
+            // Host-access bits are also meaningful for allocations placed in a custom pool.
+            if (type == BufferHeapType::Upload)
+                allocationInfo.flags |= VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
+            else if (type == BufferHeapType::Readback)
+                allocationInfo.flags |= VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT;
+
+            return allocationInfo;
         }
 
         // Convert BufferBindFlag to Vulkan buffer usage flags
@@ -99,15 +132,15 @@ namespace RHI
             return UINT32_MAX;
         }
 
-        // Helper: create a VkBuffer + VkDeviceMemory pair
-        bool CreateBufferAndMemory(
-            VkDevice device,
-            VkPhysicalDevice physicalDevice,
+        // Helper: create a VkBuffer backed by a VMA allocation.
+        bool CreateVmaBuffer(
+            VmaAllocator allocator,
             VkDeviceSize size,
             VkBufferUsageFlags usage,
-            VkMemoryPropertyFlags properties,
+            const VmaAllocationCreateInfo& allocationCreateInfo,
             VkBuffer& outBuffer,
-            VkDeviceMemory& outMemory)
+            VmaAllocation& outAllocation,
+            VmaAllocationInfo* outAllocationInfo = nullptr)
         {
             VkBufferCreateInfo bufferInfo{};
             bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -115,30 +148,17 @@ namespace RHI
             bufferInfo.usage = usage;
             bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-            if (vkCreateBuffer(device, &bufferInfo, nullptr, &outBuffer) != VK_SUCCESS)
+            VkResult result = vmaCreateBuffer(
+                allocator, &bufferInfo, &allocationCreateInfo,
+                &outBuffer, &outAllocation, outAllocationInfo);
+            if (result != VK_SUCCESS)
             {
-                ThrowErrorMessage("BufferVulKan: Failed to create buffer");
-                return false;
-            }
-
-            VkMemoryRequirements memRequirements;
-            vkGetBufferMemoryRequirements(device, outBuffer, &memRequirements);
-
-            VkMemoryAllocateInfo allocInfo{};
-            allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-            allocInfo.allocationSize = memRequirements.size;
-            allocInfo.memoryTypeIndex = FindMemoryType(physicalDevice, memRequirements.memoryTypeBits, properties);
-
-            if (vkAllocateMemory(device, &allocInfo, nullptr, &outMemory) != VK_SUCCESS)
-            {
-                ThrowErrorMessage("BufferVulKan: Failed to allocate buffer memory");
-                vkDestroyBuffer(device, outBuffer, nullptr);
+                ThrowErrorMessage("BufferVulKan: Failed to create buffer through VMA");
                 outBuffer = VK_NULL_HANDLE;
+                outAllocation = VK_NULL_HANDLE;
                 return false;
             }
 
-            // Bind buffer memory Here, we’ll assume that a buffer is first bound to a corresponding memory handle (but for standard Vk, we are allowed to bind one memory handle to multiple buffers at the same time).
-            vkBindBufferMemory(device, outBuffer, outMemory, 0);
             return true;
         }
 
@@ -203,9 +223,6 @@ namespace RHI
 
     std::shared_ptr<RHIBuffer> DeviceVulKan::CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool)
     {
-        // Pool-aware allocation is wired when buffer creation moves to VMA.
-        (void)pool;
-
         // Constant buffers need 256-byte alignment on Vulkan (minUniformBufferOffsetAlignment typically)
         auto isConstantBuffer = [](BufferBindFlag flag) -> bool {
             return EnumHasAnyFlags(flag, BufferBindFlag::ConstantBuffer);
@@ -213,16 +230,17 @@ namespace RHI
 
         desc.SizeInBytes = isConstantBuffer(desc.BindFlags) ? AlignUp(desc.SizeInBytes, 256) : desc.SizeInBytes;
 
-        VkDevice device = *GetDevice();
-        VkPhysicalDevice physicalDevice = *GetPhysicalDevice();
+        VmaAllocator allocator = SharedVulkanContextLoacl.Allocator;
+        ThrowIf(allocator == VK_NULL_HANDLE, "VMA allocator is not initialized");
 
         VkBufferUsageFlags usage = ToVulkanBufferUsageFlags(desc.BindFlags);
-        VkMemoryPropertyFlags memProps = ToVulkanMemoryPropertyFlags(desc.HeapType);
+        VmaAllocationCreateInfo allocationCreateInfo = ToVmaBufferAllocationInfo(desc.HeapType, pool);
 
         VkBuffer bufferHandle = VK_NULL_HANDLE;
-        VkDeviceMemory memoryHandle = VK_NULL_HANDLE;
+        VmaAllocation allocation = VK_NULL_HANDLE;
 
-        if (!CreateBufferAndMemory(device, physicalDevice, desc.SizeInBytes, usage, memProps, bufferHandle, memoryHandle))
+        if (!CreateVmaBuffer(allocator, desc.SizeInBytes, usage, allocationCreateInfo,
+                             bufferHandle, allocation))
         {
             return nullptr;
         }
@@ -235,40 +253,44 @@ namespace RHI
             }
         };
 
-        std::shared_ptr<BufferVulKan> buffer = std::make_shared<BufferVulKan>(bufferHandle, memoryHandle, desc, GetDevice());
+        std::shared_ptr<BufferVulKan> buffer = std::make_shared<BufferVulKan>(
+            bufferHandle, allocation, allocator, desc, GetDevice());
 
         // Default heap with initial data: need to stage through an upload buffer
         if (desc.HeapType == BufferHeapType::Default && desc.InitialData != nullptr)
         {
             VkBuffer uploadBufferHandle = VK_NULL_HANDLE;
-            VkDeviceMemory uploadMemoryHandle = VK_NULL_HANDLE;
+            VmaAllocation uploadAllocation = VK_NULL_HANDLE;
 
-            if (!CreateBufferAndMemory(
-                device, physicalDevice,
+            VmaAllocationCreateInfo uploadAllocInfo{};
+            uploadAllocInfo.usage = VMA_MEMORY_USAGE_AUTO;
+            uploadAllocInfo.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
+
+            if (!CreateVmaBuffer(
+                allocator,
                 desc.SizeInBytes,
                 VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                uploadBufferHandle, uploadMemoryHandle))
+                uploadAllocInfo,
+                uploadBufferHandle, uploadAllocation))
             {
                 return nullptr;
             }
 
             // Map and copy initial data to upload heap
             void* pMapped = nullptr;
-            if (vkMapMemory(device, uploadMemoryHandle, 0, desc.SizeInBytes, 0, &pMapped) != VK_SUCCESS)
+            if (vmaMapMemory(allocator, uploadAllocation, &pMapped) != VK_SUCCESS)
             {
                 ThrowErrorMessage("BufferVulKan: Failed to map upload buffer memory");
-                vkFreeMemory(device, uploadMemoryHandle, nullptr);
-                vkDestroyBuffer(device, uploadBufferHandle, nullptr);
+                vmaDestroyBuffer(allocator, uploadBufferHandle, uploadAllocation);
                 return nullptr;
             }
             InitBufferData(pMapped);
-            vkUnmapMemory(device, uploadMemoryHandle);
+            vmaUnmapMemory(allocator, uploadAllocation);
 
             BufferDesc uploadDesc = desc;
             uploadDesc.HeapType = BufferHeapType::Upload;
             std::shared_ptr<BufferVulKan> uploadBuffer = std::make_shared<BufferVulKan>(
-                uploadBufferHandle, uploadMemoryHandle, uploadDesc, GetDevice());
+                uploadBufferHandle, uploadAllocation, allocator, uploadDesc, GetDevice());
 
             // Use the copy queue to copy from upload to default heap
             auto cmdPool = CreateCommandPool(RHICmdType::Copy);
@@ -302,14 +324,14 @@ namespace RHI
         if (desc.HeapType != BufferHeapType::Default && desc.InitialData != nullptr)
         {
             void* pMapped = nullptr;
-            if (vkMapMemory(device, memoryHandle, 0, desc.SizeInBytes, 0, &pMapped) != VK_SUCCESS)
+            if (vmaMapMemory(allocator, allocation, &pMapped) != VK_SUCCESS)
             {
                 ThrowErrorMessage("BufferVulKan: Failed to map buffer memory for initial data");
             }
             else
             {
                 InitBufferData(pMapped);
-                vkUnmapMemory(device, memoryHandle);
+                vmaUnmapMemory(allocator, allocation);
             }
         }
 
@@ -465,19 +487,12 @@ namespace RHI
             Unmap();
         }
 
-        // Must destroy the buffer FIRST (breaks its binding to device memory),
-        // then free the underlying VkDeviceMemory. Otherwise Vulkan validation
-        // reports VUID-vkFreeMemory-memory-00677 (memory still in use by buffer).
+        // vmaDestroyBuffer destroys the buffer and releases its allocation in one call.
         if (m_Buffer != VK_NULL_HANDLE)
         {
-            vkDestroyBuffer(GetDevice(), m_Buffer, nullptr);
+            vmaDestroyBuffer(m_Allocator, m_Buffer, m_Allocation);
             m_Buffer = VK_NULL_HANDLE;
-        }
-
-        if (m_Memory != VK_NULL_HANDLE)
-        {
-            vkFreeMemory(GetDevice(), m_Memory, nullptr);
-            m_Memory = VK_NULL_HANDLE;
+            m_Allocation = VK_NULL_HANDLE;
         }
     }
 
@@ -485,7 +500,7 @@ namespace RHI
     {
         if (GetHeapType() != BufferHeapType::Default)
         {
-            VkResult result = vkMapMemory(GetDevice(), m_Memory, 0, VK_WHOLE_SIZE, 0, &m_MappedData);
+            VkResult result = vmaMapMemory(m_Allocator, m_Allocation, &m_MappedData);
             if (result != VK_SUCCESS)
             {
                 m_MappedData = nullptr;
@@ -494,11 +509,16 @@ namespace RHI
             }
             if (GetHeapType() == BufferHeapType::Readback)
             {
+                // Sub-allocations may start at a non-zero offset, so take the range from VMA.
+                VmaAllocationInfo allocationInfo{};
+                vmaGetAllocationInfo(m_Allocator, m_Allocation, &allocationInfo);
+
                 VkMappedMemoryRange range{};
                 range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
-                range.memory = m_Memory;
-                range.size = VK_WHOLE_SIZE;
-                
+                range.memory = allocationInfo.deviceMemory;
+                range.offset = allocationInfo.offset;
+                range.size = allocationInfo.size;
+
                 // If the CPU needs to read data written by the GPU, cache coherency must be ensured.
                 // In Vulkan, we must explicitly invalidate the CPU cache so it fetches the latest data from memory.
                 if (vkInvalidateMappedMemoryRanges(GetDevice(), 1, &range) != VK_SUCCESS)
@@ -519,7 +539,7 @@ namespace RHI
     {
         if (m_MappedData && GetHeapType() != BufferHeapType::Default)
         {
-            vkUnmapMemory(GetDevice(), m_Memory);
+            vmaUnmapMemory(m_Allocator, m_Allocation);
             m_MappedData = nullptr;
         }
     }

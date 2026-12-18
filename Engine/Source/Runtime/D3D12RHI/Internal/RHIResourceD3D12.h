@@ -4,6 +4,7 @@
 #include <d3d12.h>
 #include <Common/Checker.h>
 #include <RHIResource.h>
+#include <D3D12MemAlloc.h>
 #include <wrl.h> // ComPtr
 using Microsoft::WRL::ComPtr;
 
@@ -28,22 +29,27 @@ namespace RHI
     class BufferD3D12 : public RHIBuffer
     {
     public:
-        BufferD3D12(ID3D12Resource* pResource, const BufferDesc& InDesc, ID3D12Device* InDevice)
+        BufferD3D12(ID3D12Resource* pResource,
+                    D3D12MA::Allocation* pAllocation,
+                    const BufferDesc& InDesc,
+                    ID3D12Device* InDevice)
             : RHIBuffer(InDesc, RRT_Buffer)
             , m_pResource(pResource)
+            , m_Allocation(pAllocation)
             , m_Device(InDevice)
         {
         }
 
-        ~BufferD3D12() override = default;
+        ~BufferD3D12() override;
 
         ID3D12Resource* GetResource() const { return m_pResource.Get(); }
-        
+
         void* Map() override;
         void Unmap() override;
 
     private:
-        ComPtr<ID3D12Resource> m_pResource;
+        ComPtr<ID3D12Resource>      m_pResource;
+        ComPtr<D3D12MA::Allocation> m_Allocation;
         ID3D12Device* m_Device;
     };
 
