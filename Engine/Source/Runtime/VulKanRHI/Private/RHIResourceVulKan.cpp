@@ -474,19 +474,11 @@ namespace RHI
             }
             if (GetHeapType() == BufferHeapType::Readback)
             {
-                // Sub-allocations may start at a non-zero offset, so take the range from VMA.
-                VmaAllocationInfo allocationInfo{};
-                vmaGetAllocationInfo(m_Allocator, m_Allocation, &allocationInfo);
-
-                VkMappedMemoryRange range{};
-                range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
-                range.memory = allocationInfo.deviceMemory;
-                range.offset = allocationInfo.offset;
-                range.size = allocationInfo.size;
-
-                // If the CPU needs to read data written by the GPU, cache coherency must be ensured.
-                // In Vulkan, we must explicitly invalidate the CPU cache so it fetches the latest data from memory.
-                if (vkInvalidateMappedMemoryRanges(GetDevice(), 1, &range) != VK_SUCCESS)
+                // Let VMA align the range to nonCoherentAtomSize and clamp it to the underlying
+                // memory block; a raw sub-allocation range is neither atom-aligned nor reaches the
+                // end of the VkDeviceMemory, which the validation layers reject.
+                VkResult invalidateResult = vmaInvalidateAllocation(m_Allocator, m_Allocation, 0, VK_WHOLE_SIZE);
+                if (invalidateResult != VK_SUCCESS)
                 {
                     Unmap();
                     ThrowErrorMessage("BufferVulKan: Failed to invalidate readback memory");
