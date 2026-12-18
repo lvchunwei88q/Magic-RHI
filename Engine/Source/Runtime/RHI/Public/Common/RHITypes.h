@@ -190,30 +190,6 @@ enum class RHIStencilOp : uint8_t
 };
 
 /**
- * @brief Buffer heap type, which determines the buffer's memory location and CPU/GPU access permissions.
- */
-enum class BufferHeapType : uint8_t
-{
-	/**
-	 * @brief Default 堆（GPU 本地显存）。
-	 * CPU 访问：不可访问；GPU 访问：读写。
-	 */
-	Default,
-	
-	/**
-	 * @brief Upload 堆（CPU 上传）。
-	 * CPU 访问：可写入；GPU 访问：可读取。
-	 */
-	Upload,
-	
-	/**
-	 * @brief Readback 堆（CPU 回读）。
-	 * CPU 访问：可读写；GPU 访问：只写（或作为拷贝目标）。
-	 */
-	Readback
-};
-
-/**
  * @brief Command Type.
  */
 enum class RHICmdType : uint8_t

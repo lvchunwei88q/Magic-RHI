@@ -184,7 +184,7 @@ namespace RHI
             dxDstBuffer->GetBuffer(),
             1, &copyRegion);
 
-        if (pDstBuffer->GetHeapType() == BufferHeapType::Readback)
+        if (pDstBuffer->GetHeapType() == RHIMemoryHeapType::Readback)
         {
             VkBufferMemoryBarrier barrier{};
             barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;

@@ -5,6 +5,7 @@
 #include "Common/RHITypes.h"
 #include "Common/RHIDefinitions.h"
 #include "Common/RHIResourceBase.h"
+#include "RHIMemoryPool.h" // RHIMemoryHeapType used by BufferDesc/RHIBuffer
 #include <Common/Checker.h>
 #include <string>
 #include <memory>
@@ -85,7 +86,7 @@ namespace RHI
         uint32_t Stride = 0;
         void* InitialData = nullptr;
         // Buffer heap type.
-        BufferHeapType HeapType = BufferHeapType::Default; // CPU 不可访问 默认
+        RHIMemoryHeapType HeapType = RHIMemoryHeapType::Default; // CPU 不可访问 默认
         BufferBindFlag BindFlags = BufferBindFlag::None;
     };
 
@@ -123,7 +124,7 @@ namespace RHI
          * @brief
          * @return
          */
-        virtual BufferHeapType GetHeapType() const { return HeapType; }
+        virtual RHIMemoryHeapType GetHeapType() const { return HeapType; }
 
         /**
          * @brief
@@ -138,7 +139,7 @@ namespace RHI
     protected:
         uint64_t SizeInBytes;
         uint32_t Stride;
-        BufferHeapType HeapType;
+        RHIMemoryHeapType HeapType;
     };
 
     using RHIVertexBuffer = RHIBuffer;

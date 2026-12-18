@@ -140,7 +140,7 @@ void TestFeiCuiLiuJin()
         VertexDesc.SizeInBytes = sizeof(kVertices);
         VertexDesc.Stride      = sizeof(Vertex);
         VertexDesc.InitialData = kVertices;
-        VertexDesc.HeapType    = RHI::BufferHeapType::Default;
+        VertexDesc.HeapType    = RHI::RHIMemoryHeapType::Default;
         VertexDesc.BindFlags   = RHI::BufferBindFlag::VertexBuffer;
         auto VertexBuffer = Device->CreateBuffer(VertexDesc);
         ASSERT_TRUE(VertexBuffer != nullptr, "vertex buffer created");

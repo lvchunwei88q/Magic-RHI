@@ -17,7 +17,7 @@ namespace
 
         RHI::BufferDesc bufferDesc{};
         bufferDesc.SizeInBytes = 64;
-        bufferDesc.HeapType = RHI::BufferHeapType::Readback;
+        bufferDesc.HeapType = RHI::RHIMemoryHeapType::Readback;
 
         auto buffer = device->CreateBuffer(bufferDesc);
         ASSERT_TRUE(buffer, "create readback buffer");
