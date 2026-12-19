@@ -56,8 +56,8 @@ namespace RHI
         RHIMemoryPool(const RHIPoolDesc& InDesc);
         ~RHIMemoryPool() override;
 
-        RHIMemoryHeapType GetMemoryHeapType() const { return m_Pool; }
+        RHIMemoryHeapType GetMemoryHeapType() const { return m_MemoryType; }
     protected:
-        RHIMemoryHeapType m_Pool = RHIMemoryHeapType::Default;
+        RHIMemoryHeapType m_MemoryType = RHIMemoryHeapType::Default;
     };
 }

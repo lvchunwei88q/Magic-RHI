@@ -85,8 +85,8 @@ namespace RHI
         uint64_t SizeInBytes = 0;
         uint32_t Stride = 0;
         void* InitialData = nullptr;
-        // Buffer heap type.
-        RHIMemoryHeapType HeapType = RHIMemoryHeapType::Default; // CPU 不可访问 默认
+        // Buffer memory type.
+        RHIMemoryHeapType MemoryType = RHIMemoryHeapType::Default; // CPU 不可访问 默认
         BufferBindFlag BindFlags = BufferBindFlag::None;
     };
 
@@ -102,7 +102,7 @@ namespace RHI
             : RHIResource(InType)
             , SizeInBytes(InDesc.SizeInBytes)
             , Stride(InDesc.Stride)
-            , HeapType(InDesc.HeapType)
+            , MemoryType(InDesc.MemoryType)
         {
         }
         /**
@@ -124,7 +124,7 @@ namespace RHI
          * @brief
          * @return
          */
-        virtual RHIMemoryHeapType GetHeapType() const { return HeapType; }
+        virtual RHIMemoryHeapType GetMemoryType() const { return MemoryType; }
 
         /**
          * @brief
@@ -139,7 +139,7 @@ namespace RHI
     protected:
         uint64_t SizeInBytes;
         uint32_t Stride;
-        RHIMemoryHeapType HeapType;
+        RHIMemoryHeapType MemoryType;
     };
 
     using RHIVertexBuffer = RHIBuffer;

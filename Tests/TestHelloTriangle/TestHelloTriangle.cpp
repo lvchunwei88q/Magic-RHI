@@ -114,7 +114,7 @@ void RunHelloTriangleTest(RHI::RHIType type)
         vbdesc.SizeInBytes = sizeof(Vertex) * 3;
         vbdesc.Stride = sizeof(Vertex);
         vbdesc.InitialData = tvertices;
-        vbdesc.HeapType = RHI::RHIMemoryHeapType::Default;
+        vbdesc.MemoryType = RHI::RHIMemoryHeapType::Default;
         vbdesc.BindFlags = RHI::BufferBindFlag::VertexBuffer;
         std::shared_ptr<RHI::RHIVertexBuffer> vertexBuffer = device->CreateBuffer(vbdesc);
         
@@ -128,7 +128,7 @@ void RunHelloTriangleTest(RHI::RHIType type)
         ibdesc.SizeInBytes = sizeof(indices);
         ibdesc.Stride = sizeof(uint16_t);
         ibdesc.InitialData = indices;
-        ibdesc.HeapType = RHI::RHIMemoryHeapType::Default;
+        ibdesc.MemoryType = RHI::RHIMemoryHeapType::Default;
         ibdesc.BindFlags = RHI::BufferBindFlag::IndexBuffer;
         std::shared_ptr<RHI::RHIIndexBuffer> indexBuffer = device->CreateBuffer(ibdesc);
 

@@ -32,7 +32,7 @@ namespace
 
         RHI::BufferDesc readbackDesc{};
         readbackDesc.SizeInBytes = destinationOffset + partialSize;
-        readbackDesc.HeapType = RHI::RHIMemoryHeapType::Readback;
+        readbackDesc.MemoryType = RHI::RHIMemoryHeapType::Readback;
         auto readback = device->CreateBuffer(readbackDesc);
         ASSERT_TRUE(readback);
 

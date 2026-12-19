@@ -189,13 +189,13 @@ namespace RHI
         allocationDesc.ExtraHeapFlags = D3D12_HEAP_FLAG_NONE;
         if (pool != nullptr)
         {
-            ThrowIf(pool->GetMemoryHeapType() != desc.HeapType,
-                "CreateBuffer: pool memory type does not match BufferDesc.HeapType");
+            ThrowIf(pool->GetMemoryHeapType() != desc.MemoryType,
+                "CreateBuffer: pool memory type does not match BufferDesc.MemoryType");
             allocationDesc.CustomPool = static_cast<MemoryPoolD3D12*>(pool)->GetPool();
         }
         else
         {
-            allocationDesc.HeapType = ToD3D12HeapType(desc.HeapType);
+            allocationDesc.HeapType = ToD3D12HeapType(desc.MemoryType);
         }
 
         auto InitBufferData = [&](ComPtr<ID3D12Resource>& pResource){
@@ -210,7 +210,7 @@ namespace RHI
         ThrowIfFailed(allocator->CreateResource(
             &allocationDesc,
             &resourceDesc,
-            ToD3D12InitialState(desc.HeapType),
+            ToD3D12InitialState(desc.MemoryType),
             nullptr,
             &allocation,
             IID_PPV_ARGS(&pResource)));
@@ -218,7 +218,7 @@ namespace RHI
         std::shared_ptr<BufferD3D12> buffer = std::make_shared<BufferD3D12>(
             pResource.Get(), allocation.Get(), desc, m_pDevice.Get());
 
-        if(desc.HeapType == RHIMemoryHeapType::Default && desc.InitialData != nullptr){ // Need to copy data to Default heap
+        if(desc.MemoryType == RHIMemoryHeapType::Default && desc.InitialData != nullptr){ // Need to copy data to Default heap
             // Create the temporary upload staging buffer through D3D12MA.
             D3D12_RESOURCE_DESC uploadResourceDesc = CD3DX12_RESOURCE_DESC::Buffer(
                 desc.SizeInBytes, D3D12_RESOURCE_FLAG_NONE);
@@ -240,7 +240,7 @@ namespace RHI
             InitBufferData(pUploadBuffer);
 
             BufferDesc uploadDesc = desc;
-            uploadDesc.HeapType = RHIMemoryHeapType::Upload;
+            uploadDesc.MemoryType = RHIMemoryHeapType::Upload;
             std::shared_ptr<BufferD3D12> uploadBuffer = std::make_shared<BufferD3D12>(
                 pUploadBuffer.Get(), uploadAllocation.Get(), uploadDesc, m_pDevice.Get());
             
@@ -287,10 +287,10 @@ namespace RHI
             // return buffer
             return buffer;
         }
-        else if (desc.HeapType == RHIMemoryHeapType::Default && desc.InitialData == nullptr)
+        else if (desc.MemoryType == RHIMemoryHeapType::Default && desc.InitialData == nullptr)
             Core::InfoCapture::Capture("Note that there's no data in your heap right now. If you want to upload data to this buffer, you'll need to use a temporary buffer.");
 
-        if(desc.HeapType != RHIMemoryHeapType::Default && desc.InitialData != nullptr){
+        if(desc.MemoryType != RHIMemoryHeapType::Default && desc.InitialData != nullptr){
             // initial data to Upload heap
             InitBufferData(pResource);
         }
@@ -444,7 +444,7 @@ namespace RHI
 
     void* BufferD3D12::Map()
     {
-        if (GetHeapType() == RHIMemoryHeapType::Default)
+        if (GetMemoryType() == RHIMemoryHeapType::Default)
         {
 #if RHI_ENABLE_RESOURCE_INFO
             ThrowErrorMessage("Failed to map default buffer");
@@ -457,7 +457,7 @@ namespace RHI
 
         // In DX12, the driver handles cache coherency automatically when you Map the resource.
         // You just need to specify a non-empty readRange (size > 0) to tell the driver which part you intend to read.
-        D3D12_RANGE readRange(0, GetHeapType() == RHIMemoryHeapType::Readback
+        D3D12_RANGE readRange(0, GetMemoryType() == RHIMemoryHeapType::Readback
             ? static_cast<SIZE_T>(GetSize()) : 0);
         HRESULT hr = m_pResource->Map(0, &readRange, &pData);
         if (FAILED(hr))
@@ -469,7 +469,7 @@ namespace RHI
 
     void BufferD3D12::Unmap()
     {
-        if (GetHeapType() == RHIMemoryHeapType::Default)
+        if (GetMemoryType() == RHIMemoryHeapType::Default)
         {
 #if RHI_ENABLE_RESOURCE_INFO
             ThrowErrorMessage("Failed to unmap default buffer");

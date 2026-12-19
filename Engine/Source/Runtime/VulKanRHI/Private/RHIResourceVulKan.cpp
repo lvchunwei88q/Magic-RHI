@@ -18,7 +18,7 @@ namespace RHI
             if (pool != nullptr)
             {
                 ThrowIf(pool->GetMemoryHeapType() != type,
-                    "CreateBuffer: pool memory type does not match BufferDesc.HeapType");
+                    "CreateBuffer: pool memory type does not match BufferDesc.MemoryType");
 
                 allocationInfo.pool = static_cast<MemoryPoolVulKan*>(pool)->GetPool();
             }
@@ -203,7 +203,7 @@ namespace RHI
         ThrowIf(allocator == VK_NULL_HANDLE, "VMA allocator is not initialized");
 
         VkBufferUsageFlags usage = ToVulkanBufferUsageFlags(desc.BindFlags);
-        VmaAllocationCreateInfo allocationCreateInfo = ToVmaBufferAllocationInfo(desc.HeapType, pool);
+        VmaAllocationCreateInfo allocationCreateInfo = ToVmaBufferAllocationInfo(desc.MemoryType, pool);
 
         VkBuffer bufferHandle = VK_NULL_HANDLE;
         VmaAllocation allocation = VK_NULL_HANDLE;
@@ -226,7 +226,7 @@ namespace RHI
             bufferHandle, allocation, allocator, desc, GetDevice());
 
         // Default heap with initial data: need to stage through an upload buffer
-        if (desc.HeapType == RHIMemoryHeapType::Default && desc.InitialData != nullptr)
+        if (desc.MemoryType == RHIMemoryHeapType::Default && desc.InitialData != nullptr)
         {
             VkBuffer uploadBufferHandle = VK_NULL_HANDLE;
             VmaAllocation uploadAllocation = VK_NULL_HANDLE;
@@ -257,7 +257,7 @@ namespace RHI
             vmaUnmapMemory(allocator, uploadAllocation);
 
             BufferDesc uploadDesc = desc;
-            uploadDesc.HeapType = RHIMemoryHeapType::Upload;
+            uploadDesc.MemoryType = RHIMemoryHeapType::Upload;
             std::shared_ptr<BufferVulKan> uploadBuffer = std::make_shared<BufferVulKan>(
                 uploadBufferHandle, uploadAllocation, allocator, uploadDesc, GetDevice());
 
@@ -283,11 +283,11 @@ namespace RHI
             // Upload buffer will be released automatically when it goes out of scope
             return buffer;
         }
-        else if (desc.HeapType == RHIMemoryHeapType::Default && desc.InitialData == nullptr)
+        else if (desc.MemoryType == RHIMemoryHeapType::Default && desc.InitialData == nullptr)
             Core::InfoCapture::Capture("Note that there's no data in your heap right now. If you want to upload data to this buffer, you'll need to use a temporary buffer.");
 
         // Upload / Readback heap with initial data: map and copy directly
-        if (desc.HeapType != RHIMemoryHeapType::Default && desc.InitialData != nullptr)
+        if (desc.MemoryType != RHIMemoryHeapType::Default && desc.InitialData != nullptr)
         {
             void* pMapped = nullptr;
             if (vmaMapMemory(allocator, allocation, &pMapped) != VK_SUCCESS)
@@ -451,7 +451,7 @@ namespace RHI
 
     void* BufferVulKan::Map()
     {
-        if (GetHeapType() != RHIMemoryHeapType::Default)
+        if (GetMemoryType() != RHIMemoryHeapType::Default)
         {
             VkResult result = vmaMapMemory(m_Allocator, m_Allocation, &m_MappedData);
             if (result != VK_SUCCESS)
@@ -460,7 +460,7 @@ namespace RHI
                 ThrowErrorMessage("BufferVulKan: Failed to map buffer memory");
                 return nullptr;
             }
-            if (GetHeapType() == RHIMemoryHeapType::Readback)
+            if (GetMemoryType() == RHIMemoryHeapType::Readback)
             {
                 // Let VMA align the range to nonCoherentAtomSize and clamp it to the underlying
                 // memory block; a raw sub-allocation range is neither atom-aligned nor reaches the
@@ -482,7 +482,7 @@ namespace RHI
 
     void BufferVulKan::Unmap()
     {
-        if (m_MappedData && GetHeapType() != RHIMemoryHeapType::Default)
+        if (m_MappedData && GetMemoryType() != RHIMemoryHeapType::Default)
         {
             vmaUnmapMemory(m_Allocator, m_Allocation);
             m_MappedData = nullptr;
