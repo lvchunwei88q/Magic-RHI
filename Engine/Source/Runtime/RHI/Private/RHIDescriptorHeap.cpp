@@ -16,14 +16,43 @@ namespace RHI
     RHIDescriptorHeap::RHIDescriptorHeap(const DescriptorPoolCreateInfo& InCreateInfo)
         : RHIResource(RRT_None)
     {
+        // Each descriptor type may appear only once in the quota table; duplicates are rejected.
         if (InCreateInfo.PoolSizes != nullptr && InCreateInfo.PoolSizeCount > 0)
         {
-            PoolSizes.assign(
-                InCreateInfo.PoolSizes,
-                InCreateInfo.PoolSizes + InCreateInfo.PoolSizeCount);
+            PoolSizes.reserve(InCreateInfo.PoolSizeCount);
+            for (uint32_t i = 0; i < InCreateInfo.PoolSizeCount; ++i)
+            {
+                const DescriptorPoolSize& Size = InCreateInfo.PoolSizes[i];
+                const uint32_t TypeIndex = static_cast<uint32_t>(Size.Type);
+                if (TypeIndex >= QuotaTypeCount)
+                {
+                    continue;
+                }
+
+                for (const DescriptorPoolSize& Existing : PoolSizes)
+                {
+                    ThrowIf(Existing.Type == Size.Type,
+                            "DescriptorHeap: duplicate descriptor quota type in PoolSizes");
+                }
+
+                PoolSizes.push_back(Size);
+            }
         }
 
         RemainingPoolSizes = PoolSizes;
+
+        // Initialize the free slot list of each type. Indices are pushed in descending
+        // order so popping from the back yields ascending indices on allocation.
+        for (const DescriptorPoolSize& PoolSize : PoolSizes)
+        {
+            const uint32_t TypeIndex = static_cast<uint32_t>(PoolSize.Type);
+            std::vector<uint32_t>& Free = FreeSlots[TypeIndex];
+            Free.reserve(PoolSize.DescriptorCount);
+            for (uint32_t Index = PoolSize.DescriptorCount; Index > 0; --Index)
+            {
+                Free.push_back(Index - 1);
+            }
+        }
     }
 
     uint32_t RHIDescriptorHeap::GetTotalDescriptorCount() const
@@ -77,5 +106,78 @@ namespace RHI
 
         // The type is not part of this pool's quota table.
         return false;
+    }
+
+    RHIDescriptorSlot RHIDescriptorHeap::AllocateSlot(RHIDescriptorQuotaType Type)
+    {
+        const uint32_t TypeIndex = static_cast<uint32_t>(Type);
+        if (TypeIndex >= QuotaTypeCount)
+        {
+            return RHIDescriptorSlot{};
+        }
+
+        std::vector<uint32_t>& Free = FreeSlots[TypeIndex];
+        if (Free.empty())
+        {
+            // The quota of this type is exhausted.
+            return RHIDescriptorSlot{};
+        }
+
+        const uint32_t Index = Free.back();
+        Free.pop_back();
+        UpdateRemainingCapacity(Type, -1);
+
+        RHIDescriptorSlot Slot;
+        Slot.Heap = this;
+        Slot.Type = Type;
+        Slot.Index = Index;
+        return Slot;
+    }
+
+    bool RHIDescriptorHeap::FreeSlot(const RHIDescriptorSlot& Slot)
+    {
+        if (!Slot.IsValid() || Slot.Heap != this)
+        {
+            return false;
+        }
+
+        const uint32_t TypeIndex = static_cast<uint32_t>(Slot.Type);
+        if (TypeIndex >= QuotaTypeCount)
+        {
+            return false;
+        }
+
+        // Look up the quota capacity of this type and validate the index range.
+        uint32_t Capacity = 0;
+        bool bFound = false;
+        for (const DescriptorPoolSize& PoolSize : PoolSizes)
+        {
+            if (PoolSize.Type == Slot.Type)
+            {
+                Capacity = PoolSize.DescriptorCount;
+                bFound = true;
+                break;
+            }
+        }
+
+        if (!bFound || Slot.Index >= Capacity)
+        {
+            return false;
+        }
+
+        std::vector<uint32_t>& Free = FreeSlots[TypeIndex];
+
+        // Reject double free of the same slot.
+        for (uint32_t FreeIndex : Free)
+        {
+            if (FreeIndex == Slot.Index)
+            {
+                return false;
+            }
+        }
+
+        Free.push_back(Slot.Index);
+        UpdateRemainingCapacity(Slot.Type, 1);
+        return true;
     }
 }

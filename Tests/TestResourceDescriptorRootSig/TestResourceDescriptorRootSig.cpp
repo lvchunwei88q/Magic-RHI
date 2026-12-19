@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <vector>
 
 #include <CoreMinimal.h>
 #include <RHI.hpp>
@@ -73,6 +74,68 @@ namespace
                     "descriptor pool size entry count matches");
         ASSERT_TRUE(descriptorPool->GetTotalDescriptorCount() == kExpectedTotalDescriptors,
                     "descriptor pool total descriptor count matches the sum of quotas");
+
+        // Slot allocation: indices are handed out within the quota of one type,
+        // exhaustion returns an invalid slot, and freed slots can be reused.
+        const RHI::RHIDescriptorQuotaType samplerType = RHI::RHIDescriptorQuotaType::Sampler;
+        const uint32_t samplerCapacity = descriptorPool->GetRemainingPoolSize(samplerType).DescriptorCount;
+
+        std::vector<RHI::RHIDescriptorSlot> samplerSlots;
+        for (uint32_t i = 0; i < samplerCapacity; ++i)
+        {
+            RHI::RHIDescriptorSlot slot = descriptorPool->AllocateSlot(samplerType);
+            ASSERT_TRUE(slot.IsValid(), "allocate sampler slot");
+            ASSERT_TRUE(slot.Heap == descriptorPool.get(), "slot belongs to its heap");
+            ASSERT_TRUE(slot.Type == samplerType, "slot keeps the requested type");
+            ASSERT_TRUE(slot.Index < samplerCapacity, "slot index is within the quota");
+            samplerSlots.push_back(slot);
+        }
+
+        ASSERT_TRUE(descriptorPool->GetRemainingPoolSize(samplerType).DescriptorCount == 0,
+                    "remaining count reaches zero after exhausting the quota");
+        ASSERT_TRUE(!descriptorPool->AllocateSlot(samplerType).IsValid(),
+                    "allocation fails when the quota is exhausted");
+
+        // Free the last slot: double free must be rejected and reallocation must return the same index.
+        const RHI::RHIDescriptorSlot freedSlot = samplerSlots.back();
+        ASSERT_TRUE(descriptorPool->FreeSlot(freedSlot), "free an allocated sampler slot");
+        ASSERT_TRUE(!descriptorPool->FreeSlot(freedSlot), "double free is rejected");
+        ASSERT_TRUE(descriptorPool->GetRemainingPoolSize(samplerType).DescriptorCount == 1,
+                    "remaining count is restored after freeing a slot");
+        const RHI::RHIDescriptorSlot reusedSlot = descriptorPool->AllocateSlot(samplerType);
+        ASSERT_TRUE(reusedSlot.IsValid() && reusedSlot.Index == freedSlot.Index,
+                    "freed slot index is reused");
+        ASSERT_TRUE(descriptorPool->GetRemainingPoolSize(samplerType).DescriptorCount == 0,
+                    "remaining count is consumed again after reuse");
+
+        // A type without a quota in this heap cannot be allocated.
+        ASSERT_TRUE(!descriptorPool->AllocateSlot(RHI::RHIDescriptorQuotaType::StorageImage).IsValid(),
+                    "allocation fails for a type without quota");
+
+        // A slot that does not belong to this heap cannot be freed.
+        RHI::RHIDescriptorSlot foreignSlot = reusedSlot;
+        foreignSlot.Heap = nullptr;
+        ASSERT_TRUE(!descriptorPool->FreeSlot(foreignSlot), "free rejects a slot without heap");
+
+        // Duplicate descriptor quota types must be rejected.
+        const RHI::DescriptorPoolSize duplicatePoolSizes[] = {
+            {RHI::RHIDescriptorQuotaType::UniformBuffer, 4},
+            {RHI::RHIDescriptorQuotaType::UniformBuffer, 4},
+        };
+        RHI::DescriptorPoolCreateInfo duplicateInfo{};
+        duplicateInfo.PoolSizeCount = static_cast<uint32_t>(sizeof(duplicatePoolSizes) / sizeof(duplicatePoolSizes[0]));
+        duplicateInfo.PoolSizes = duplicatePoolSizes;
+
+        bool bDuplicateRejected = false;
+        try
+        {
+            auto invalidPool = device->CreateDescriptorHeap(duplicateInfo);
+        }
+        catch (const std::exception&)
+        {
+            bDuplicateRejected = true;
+        }
+        ASSERT_TRUE(bDuplicateRejected, "duplicate descriptor quota type is rejected");
     }
 
     // -------------------------------------------------------------------------

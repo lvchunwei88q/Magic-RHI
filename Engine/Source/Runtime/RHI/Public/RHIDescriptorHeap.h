@@ -2,7 +2,9 @@
 
 #include "RHIResource.h"
 
+#include <array>
 #include <cstdint>
+#include <vector>
 
 namespace RHI
 {
@@ -130,11 +132,34 @@ namespace RHI
          */
         bool UpdateRemainingCapacity(RHIDescriptorQuotaType Type, int64_t Delta);
 
+        /**
+         * @brief Allocate a descriptor slot of the given type.
+         *        The returned Index is the index within the array of this type.
+         *        Returns an invalid slot when the type has no quota or the quota is exhausted.
+         */
+        RHIDescriptorSlot AllocateSlot(RHIDescriptorQuotaType Type);
+
+        /**
+         * @brief Free a descriptor slot.
+         *        Validates that the slot belongs to this heap, the type has a quota
+         *        in this heap, and the index is in range; a freed index can be
+         *        reused by later allocations.
+         * @return true if the slot was freed; false when the slot belongs to another
+         *         heap, the index is invalid, or the slot was already freed.
+         */
+        bool FreeSlot(const RHIDescriptorSlot& Slot);
+
     protected:
+        // Total number of descriptor quota types.
+        static constexpr size_t QuotaTypeCount = static_cast<size_t>(RHIDescriptorQuotaType::Count);
+
         // Owned per-type quotas (VkDescriptorPoolCreateInfo::pPoolSizes).
         std::vector<DescriptorPoolSize> PoolSizes;
 
         // Remaining allocatable descriptors per type, initialized from PoolSizes.
         std::vector<DescriptorPoolSize> RemainingPoolSizes;
+
+        // Free slot indices per type (indices range from 0 to capacity - 1).
+        std::array<std::vector<uint32_t>, QuotaTypeCount> FreeSlots;
     };
 }
