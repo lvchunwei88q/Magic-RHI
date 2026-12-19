@@ -3,14 +3,17 @@
 #include "RHIResourceVulKan.h"
 #include <RHIDescriptorHeap.h>
 
+#include <array>
+
 namespace RHI
 {
     /**
-     * @brief Vulkan descriptor pool.
+     * @brief Vulkan descriptor pool, layout and global descriptor set.
      *
-     * One RHI quota pool maps to a single VkDescriptorPool that may mix
-     * descriptor types. Descriptor sets are allocated from it later;
-     * VkSampler objects themselves do not consume pool memory.
+     * One RHI quota pool maps to a single VkDescriptorPool, a single
+     * VkDescriptorSetLayout whose bindings follow the quota table (one binding
+     * per present descriptor type, one array of descriptors per binding), and
+     * one global VkDescriptorSet allocated from the pool.
      */
     class DescriptorHeapVulKan : public RHIDescriptorHeap
     {
@@ -19,9 +22,27 @@ namespace RHI
         ~DescriptorHeapVulKan() override;
 
         VkDescriptorPool GetPool() const { return m_Pool; }
+        VkDescriptorSetLayout GetSetLayout() const { return m_SetLayout; }
+        VkDescriptorSet GetDescriptorSet() const { return m_DescriptorSet; }
+
+        /** Binding number assigned to a quota type; UINT32_MAX when the type is absent. */
+        uint32_t GetBinding(RHIDescriptorQuotaType Type) const
+        {
+            const uint32_t TypeIndex = static_cast<uint32_t>(Type);
+            if (TypeIndex >= m_BindingByType.size())
+            {
+                return UINT32_MAX;
+            }
+            return m_BindingByType[TypeIndex];
+        }
 
     private:
         const VkDevice* m_Device = nullptr;
         VkDescriptorPool m_Pool = VK_NULL_HANDLE;
+        VkDescriptorSetLayout m_SetLayout = VK_NULL_HANDLE;
+        VkDescriptorSet m_DescriptorSet = VK_NULL_HANDLE;
+
+        // Maps RHIDescriptorQuotaType ordinal -> binding number in m_SetLayout.
+        std::array<uint32_t, static_cast<size_t>(RHIDescriptorQuotaType::Count)> m_BindingByType{};
     };
 }
