@@ -6,6 +6,9 @@ namespace RHI
 {
     namespace
     {
+        // The global bindless descriptor allocator currently uses one descriptor set.
+        constexpr uint32_t kMaxDescriptorSets = 1;
+
         VkDescriptorType ToVulkanDescriptorType(RHIDescriptorQuotaType InType)
         {
             switch (InType)
@@ -28,11 +31,6 @@ namespace RHI
     {
         ThrowIf(m_Device == nullptr || *m_Device == VK_NULL_HANDLE,
                 "DescriptorHeapVulKan requires a valid VkDevice");
-
-        // A pool with zero sets cannot hand out any descriptor sets; treat it
-        // as invalid arguments to match the D3D12 empty-pool validation.
-        ThrowIf(GetMaxSets() == 0,
-                "DescriptorHeapVulKan: MaxSets must be greater than 0");
 
         constexpr uint32_t QuotaCount = static_cast<uint32_t>(RHIDescriptorQuotaType::Count);
 
@@ -79,7 +77,7 @@ namespace RHI
         // Allow individual descriptor sets to be freed, matching the
         // per-type capacity bookkeeping in RHIDescriptorHeap.
         PoolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
-        PoolInfo.maxSets = GetMaxSets();
+        PoolInfo.maxSets = kMaxDescriptorSets;
         PoolInfo.poolSizeCount = static_cast<uint32_t>(VkPoolSizes.size());
         PoolInfo.pPoolSizes = VkPoolSizes.data();
 

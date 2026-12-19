@@ -61,18 +61,14 @@ namespace
             {RHI::RHIDescriptorQuotaType::UniformBuffer, 16},
             {RHI::RHIDescriptorQuotaType::StorageBuffer,  8},
         };
-        constexpr uint32_t kMaxSets = 32;
         constexpr uint32_t kExpectedTotalDescriptors = 4 + 16 + 16 + 8;
 
         RHI::DescriptorPoolCreateInfo createInfo{};
-        createInfo.MaxSets = kMaxSets;
         createInfo.PoolSizeCount = static_cast<uint32_t>(sizeof(poolSizes) / sizeof(poolSizes[0]));
         createInfo.PoolSizes = poolSizes;
 
         auto descriptorPool = device->CreateDescriptorHeap(createInfo);
         ASSERT_TRUE(descriptorPool, "create descriptor pool");
-        ASSERT_TRUE(descriptorPool->GetMaxSets() == kMaxSets,
-                    "descriptor pool max sets matches the requested value");
         ASSERT_TRUE(descriptorPool->GetPoolSizeCount() == createInfo.PoolSizeCount,
                     "descriptor pool size entry count matches");
         ASSERT_TRUE(descriptorPool->GetTotalDescriptorCount() == kExpectedTotalDescriptors,

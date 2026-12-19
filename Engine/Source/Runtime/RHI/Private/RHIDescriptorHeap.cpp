@@ -15,7 +15,6 @@ namespace RHI
 
     RHIDescriptorHeap::RHIDescriptorHeap(const DescriptorPoolCreateInfo& InCreateInfo)
         : RHIResource(RRT_None)
-        , MaxSets(InCreateInfo.MaxSets)
     {
         if (InCreateInfo.PoolSizes != nullptr && InCreateInfo.PoolSizeCount > 0)
         {

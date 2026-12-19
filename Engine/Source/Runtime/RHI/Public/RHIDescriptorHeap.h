@@ -41,9 +41,6 @@ namespace RHI
      */
     struct DescriptorPoolCreateInfo
     {
-        // Maximum number of descriptor sets that can be allocated.
-        uint32_t MaxSets = 0;
-
         // Number of elements in the PoolSizes array (VkDescriptorPoolCreateInfo::poolSizeCount).
         uint32_t PoolSizeCount = 0;
 
@@ -71,9 +68,6 @@ namespace RHI
 
         virtual ~RHIDescriptorHeap() = default;
 
-        /** Maximum number of descriptor sets allocatable from this pool. */
-        uint32_t GetMaxSets() const { return MaxSets; }
-
         /** Number of per-type DescriptorPoolSize entries. */
         uint32_t GetPoolSizeCount() const { return static_cast<uint32_t>(PoolSizes.size()); }
 
@@ -82,8 +76,7 @@ namespace RHI
 
         /**
          * @brief Total number of descriptors across all quota types.
-         *        This is the sum of DescriptorPoolSize::DescriptorCount; it is
-         *        independent of MaxSets, which limits descriptor-set count.
+         *        This is the sum of DescriptorPoolSize::DescriptorCount.
          */
         uint32_t GetTotalDescriptorCount() const;
 
@@ -111,9 +104,6 @@ namespace RHI
         bool UpdateRemainingCapacity(RHIDescriptorQuotaType Type, int64_t Delta);
 
     protected:
-        // Maximum number of descriptor sets (VkDescriptorPoolCreateInfo::maxSets).
-        uint32_t MaxSets = 0;
-
         // Owned per-type quotas (VkDescriptorPoolCreateInfo::pPoolSizes).
         std::vector<DescriptorPoolSize> PoolSizes;
 
