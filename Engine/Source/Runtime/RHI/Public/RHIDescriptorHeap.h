@@ -48,6 +48,33 @@ namespace RHI
         const DescriptorPoolSize* PoolSizes = nullptr;
     };
 
+    class RHIDescriptorHeap;
+
+    /**
+     * @brief Descriptor slot: a concrete position within one descriptor type array of a descriptor heap.
+     *
+     * The common layer consistently interprets Index as the index within its type:
+     * - Vulkan: Type maps to a binding, Index maps to the array element dstArrayElement;
+     * - D3D12: Type selects the resource heap or sampler heap, and the backend adds the
+     *   type's region offset to Index to compute the handle.
+     */
+    struct RHIDescriptorSlot
+    {
+        // Descriptor heap that owns this slot.
+        RHIDescriptorHeap* Heap = nullptr;
+
+        // Descriptor type of this slot.
+        RHIDescriptorQuotaType Type = RHIDescriptorQuotaType::Count;
+
+        // Index within the array of this type
+        uint32_t Index = 0;
+
+        bool IsValid() const
+        {
+            return Heap != nullptr && Type != RHIDescriptorQuotaType::Count;
+        }
+    };
+
     /**
      * @brief Descriptor heap / pool.
      *
