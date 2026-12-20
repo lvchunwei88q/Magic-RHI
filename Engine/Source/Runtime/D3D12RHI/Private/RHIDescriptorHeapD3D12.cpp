@@ -20,20 +20,40 @@ namespace RHI
     {
         ThrowIf(InDevice == nullptr, "DescriptorHeapD3D12 requires a valid ID3D12Device");
 
-        UINT ResourceCount = 0;
-        UINT SamplerCount = 0;
+        constexpr uint32_t QuotaCount = static_cast<uint32_t>(RHIDescriptorQuotaType::Count);
 
+        // Count the quota of each type (the base class guarantees each type appears only once).
+        std::array<uint32_t, QuotaCount> Counts{};
         for (const DescriptorPoolSize& Size : GetPoolSizes())
         {
-            if (Size.Type == RHIDescriptorQuotaType::Sampler)
+            const uint32_t TypeIndex = static_cast<uint32_t>(Size.Type);
+            if (TypeIndex < QuotaCount)
             {
-                SamplerCount += Size.DescriptorCount;
+                Counts[TypeIndex] += Size.DescriptorCount;
             }
-            else if (Size.Type != RHIDescriptorQuotaType::Count)
+        }
+
+        // Lay out regions in quota type order: Sampler goes to the sampler heap, all other types go to the resource heap in turn.
+        UINT ResourceCount = 0;
+        UINT SamplerCount = 0;
+        for (uint32_t TypeIndex = 0; TypeIndex < QuotaCount; ++TypeIndex)
+        {
+            if (Counts[TypeIndex] == 0)
+            {
+                continue;
+            }
+
+            if (static_cast<RHIDescriptorQuotaType>(TypeIndex) == RHIDescriptorQuotaType::Sampler)
+            {
+                m_Regions[TypeIndex] = {DescriptorHeapTypeD3D12::SamplerHeap, SamplerCount, Counts[TypeIndex]};
+                SamplerCount += Counts[TypeIndex];
+            }
+            else
             {
                 // Sampled/storage images, texel buffers and uniform/storage
                 // buffers all map to CBV/SRV/UAV descriptors in one heap.
-                ResourceCount += Size.DescriptorCount;
+                m_Regions[TypeIndex] = {DescriptorHeapTypeD3D12::ResourceHeap, ResourceCount, Counts[TypeIndex]};
+                ResourceCount += Counts[TypeIndex];
             }
         }
 
@@ -72,4 +92,84 @@ namespace RHI
     }
 
     DescriptorHeapD3D12::~DescriptorHeapD3D12() = default;
+
+    DescriptorRegionD3D12 DescriptorHeapD3D12::GetRegion(RHIDescriptorQuotaType Type) const
+    {
+        const uint32_t TypeIndex = static_cast<uint32_t>(Type);
+        if (TypeIndex >= static_cast<uint32_t>(RHIDescriptorQuotaType::Count))
+        {
+            return DescriptorRegionD3D12{};
+        }
+        return m_Regions[TypeIndex];
+    }
+
+    D3D12_CPU_DESCRIPTOR_HANDLE DescriptorHeapD3D12::GetCPUHandle(const RHIDescriptorSlot& Slot) const
+    {
+        ID3D12DescriptorHeap* Heap = nullptr;
+        uint32_t HeapIndex = 0;
+        UINT DescriptorSize = 0;
+        if (!ResolveSlot(Slot, Heap, HeapIndex, DescriptorSize))
+        {
+            return D3D12_CPU_DESCRIPTOR_HANDLE{};
+        }
+
+        D3D12_CPU_DESCRIPTOR_HANDLE Handle = Heap->GetCPUDescriptorHandleForHeapStart();
+        Handle.ptr += static_cast<SIZE_T>(HeapIndex) * DescriptorSize;
+        return Handle;
+    }
+
+    D3D12_GPU_DESCRIPTOR_HANDLE DescriptorHeapD3D12::GetGPUHandle(const RHIDescriptorSlot& Slot) const
+    {
+        ID3D12DescriptorHeap* Heap = nullptr;
+        uint32_t HeapIndex = 0;
+        UINT DescriptorSize = 0;
+        if (!ResolveSlot(Slot, Heap, HeapIndex, DescriptorSize))
+        {
+            return D3D12_GPU_DESCRIPTOR_HANDLE{};
+        }
+
+        D3D12_GPU_DESCRIPTOR_HANDLE Handle = Heap->GetGPUDescriptorHandleForHeapStart();
+        Handle.ptr += static_cast<UINT64>(HeapIndex) * DescriptorSize;
+        return Handle;
+    }
+
+    bool DescriptorHeapD3D12::ResolveSlot(const RHIDescriptorSlot& Slot,
+                                          ID3D12DescriptorHeap*& OutHeap,
+                                          uint32_t& OutHeapIndex,
+                                          UINT& OutDescriptorSize) const
+    {
+        OutHeap = nullptr;
+        OutHeapIndex = 0;
+        OutDescriptorSize = 0;
+
+        if (!Slot.IsValid() || Slot.Heap != static_cast<const RHIDescriptorHeap*>(this))
+        {
+            return false;
+        }
+
+        const DescriptorRegionD3D12 Region = GetRegion(Slot.Type);
+        if (!Region.IsValid() || Slot.Index >= Region.Count)
+        {
+            return false;
+        }
+
+        if (Region.HeapType == DescriptorHeapTypeD3D12::SamplerHeap)
+        {
+            OutHeap = m_SamplerHeap.Get();
+            OutDescriptorSize = m_SamplerDescriptorSize;
+        }
+        else if (Region.HeapType == DescriptorHeapTypeD3D12::ResourceHeap)
+        {
+            OutHeap = m_ResourceHeap.Get();
+            OutDescriptorSize = m_ResourceDescriptorSize;
+        }
+
+        if (OutHeap == nullptr)
+        {
+            return false;
+        }
+
+        OutHeapIndex = Region.Offset + Slot.Index;
+        return true;
+    }
 }
