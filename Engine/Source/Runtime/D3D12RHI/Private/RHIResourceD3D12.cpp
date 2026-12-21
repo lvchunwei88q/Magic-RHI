@@ -461,6 +461,11 @@ namespace RHI
         m_Allocation.Reset();
     }
 
+    uint64_t TextureD3D12::GetSize() const
+    {
+        return GetTextureSizeInBytes(GetDesc());
+    }
+
     // ==================================================== BufferD3D12
     BufferD3D12::~BufferD3D12()
     {
@@ -507,11 +512,5 @@ namespace RHI
 
         D3D12_RANGE writeRange(0, 0);
         m_pResource->Unmap(0, &writeRange);
-    }
-
-    // ==================================================== TextureD3D12
-    uint64_t TextureD3D12::GetSize() const
-    {
-        return GetTextureSizeInBytes(GetDesc());
     }
 }
