@@ -36,44 +36,6 @@ namespace RHI
     }
 
     //
-    // State blocks
-    //
-
-    /**
-     * @brief Sampler state descriptor.
-     */
-    struct SamplerStateDesc
-    {
-        SamplerFilter Filter = SamplerFilter::Bilinear;
-        SamplerAddressMode AddressU = SamplerAddressMode::Wrap;
-        SamplerAddressMode AddressV = SamplerAddressMode::Wrap;
-        SamplerAddressMode AddressW = SamplerAddressMode::Wrap;
-        float MipLODBias = 0.0f;
-        uint32_t MaxAnisotropy = 1;
-        RHICompareFunc ComparisonFunc = RHICompareFunc::Never;
-        float BorderColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-        float MinLOD = 0.0f;
-        float MaxLOD = 3.402823466e+38f;
-    };
-
-    class RHI_API RHISamplerState : public RHIResource 
-    {
-    public:
-        RHISamplerState()
-            : RHIResource(RRT_SamplerState) {}
-        /**
-         * @brief
-         */
-        virtual ~RHISamplerState() = default;
-        
-        /**
-         * @brief
-         * @return
-         */
-        virtual bool IsImmutable() const { return false; }
-    };
-
-    //
     // Buffers
     //
 

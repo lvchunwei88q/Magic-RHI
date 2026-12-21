@@ -13,7 +13,6 @@ namespace RHI
     {
         RRT_None,
 
-        RRT_SamplerState,
         RRT_RasterizerState,
         RRT_DepthStencilState,
         RRT_BlendState,

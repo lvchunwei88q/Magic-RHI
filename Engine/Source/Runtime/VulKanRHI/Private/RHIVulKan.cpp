@@ -258,6 +258,7 @@ namespace RHI
             features.features2.features.shaderStorageImageMultisample = VK_TRUE;
             features.features2.features.shaderStorageImageReadWithoutFormat = VK_TRUE;
             features.features2.features.shaderStorageImageWriteWithoutFormat = VK_TRUE;
+            features.features2.features.samplerAnisotropy = VK_TRUE;
             
             // Extension features ...
             features.float16Int8Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES;

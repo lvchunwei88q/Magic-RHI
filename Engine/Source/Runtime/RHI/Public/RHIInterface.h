@@ -33,9 +33,7 @@ namespace RHI
     class RHICommandQueue;
     class RHIFrameCommandQueue;
     // forward declarations
-    struct SamplerStateDesc;
     struct BufferDesc;
-    class RHISamplerState;
     class RHIBuffer;
     class RHITexture;
     class RHIRenderTargetView;
@@ -94,18 +92,6 @@ namespace RHI
          * @return
          */
         virtual FeatureLevel GetFeatureLevel() const = 0;
-
-        /**
-         * @brief
-         * @param desc
-         * @return
-         */
-        [[nodiscard]] virtual std::shared_ptr<RHISamplerState> CreateSamplerState(const SamplerStateDesc& desc) = 0;
-        /**
-         * @brief
-         * @param samplerState
-         */
-        virtual void DeleteSamplerState(std::shared_ptr<RHISamplerState>& samplerState) = 0;
 
         /**
          * @brief

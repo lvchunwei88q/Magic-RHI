@@ -181,15 +181,6 @@ namespace RHI
 
     // =====================================================================
     // device methods
-    std::shared_ptr<RHISamplerState> DeviceVulKan::CreateSamplerState(const SamplerStateDesc& desc)
-    {
-        return nullptr;
-    }
-
-    void DeviceVulKan::DeleteSamplerState(std::shared_ptr<RHISamplerState>& samplerState)
-    {
-    }
-
     std::shared_ptr<RHIBuffer> DeviceVulKan::CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool)
     {
         // Constant buffers need 256-byte alignment on Vulkan (minUniformBufferOffsetAlignment typically)
@@ -545,10 +536,5 @@ namespace RHI
     DepthStencilViewVulKan::~DepthStencilViewVulKan()
     {
         vkDestroyImageView(GetDevice(), m_ImageView, nullptr);
-    }
-
-    SamplerStateVulKan::~SamplerStateVulKan()
-    {
-        vkDestroySampler(GetDevice(), m_Sampler, nullptr);
     }
 }

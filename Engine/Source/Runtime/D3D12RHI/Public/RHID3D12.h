@@ -61,9 +61,6 @@ namespace RHI
         const std::wstring& GetAdapterName() const override { return m_AdapterName; }
         FeatureLevel GetFeatureLevel() const override;
         
-        [[nodiscard]] std::shared_ptr<RHISamplerState> CreateSamplerState(const SamplerStateDesc& desc) override;
-        void DeleteSamplerState(std::shared_ptr<RHI::RHISamplerState>& samplerState) override;
-
         [[nodiscard]] std::shared_ptr<RHIBuffer> CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool) override;
         void DeleteBuffer(std::shared_ptr<RHI::RHIBuffer>& buffer) override;
 

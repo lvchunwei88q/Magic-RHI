@@ -8,25 +8,6 @@
 
 namespace RHI
 {
-    // ==================================================== State
-    class SamplerStateVulKan : public RHISamplerState
-    {
-    public:
-        SamplerStateVulKan(VkSampler sampler, const VkDevice* device)
-            : RHISamplerState()
-            , m_Sampler(sampler)
-            , m_Device(device) {}
-        ~SamplerStateVulKan() override;
-
-        VkSampler GetSampler() const { return m_Sampler; }
-        VkDevice GetDevice() const { return *m_Device; }
-
-    private:
-        VkDescriptorType m_DescriptorType = VK_DESCRIPTOR_TYPE_MAX_ENUM;
-        VkSampler m_Sampler;
-        const VkDevice* m_Device;
-    };
-
     // ==================================================== Buffer
     class BufferVulKan : public RHIBuffer
     {

@@ -10,21 +10,6 @@ using Microsoft::WRL::ComPtr;
 
 namespace RHI
 {
-    // ==================================================== State
-    class SamplerStateD3D12 : public RHISamplerState
-    {
-    public:
-        explicit SamplerStateD3D12(D3D12_SAMPLER_DESC desc)
-            : RHISamplerState(), m_SamplerDesc(desc) {}
-
-        ~SamplerStateD3D12() override = default;
-
-        const D3D12_SAMPLER_DESC& GetSamplerDesc() const { return m_SamplerDesc; }
-
-    private:
-        D3D12_SAMPLER_DESC m_SamplerDesc;
-    };
-
     // ==================================================== Buffer
     class BufferD3D12 : public RHIBuffer
     {
