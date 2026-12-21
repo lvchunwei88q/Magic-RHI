@@ -36,6 +36,10 @@ namespace RHI
             return m_BindingByType[TypeIndex];
         }
 
+        bool CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc) override;
+        bool CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc) override;
+        bool CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc) override;
+
     private:
         const VkDevice* m_Device = nullptr;
         VkDescriptorPool m_Pool = VK_NULL_HANDLE;

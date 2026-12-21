@@ -152,4 +152,25 @@ namespace RHI
             }
         }
     }
+
+    bool DescriptorHeapVulKan::CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc)
+    {
+        (void)Slot;
+        (void)Desc;
+        return false;
+    }
+
+    bool DescriptorHeapVulKan::CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc)
+    {
+        (void)Slot;
+        (void)Desc;
+        return false;
+    }
+
+    bool DescriptorHeapVulKan::CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc)
+    {
+        (void)Slot;
+        (void)Desc;
+        return false;
+    }
 }

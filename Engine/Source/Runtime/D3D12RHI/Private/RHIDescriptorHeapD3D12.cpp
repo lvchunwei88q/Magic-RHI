@@ -172,4 +172,25 @@ namespace RHI
         OutHeapIndex = Region.Offset + Slot.Index;
         return true;
     }
+
+    bool DescriptorHeapD3D12::CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc)
+    {
+        (void)Slot;
+        (void)Desc;
+        return false;
+    }
+
+    bool DescriptorHeapD3D12::CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc)
+    {
+        (void)Slot;
+        (void)Desc;
+        return false;
+    }
+
+    bool DescriptorHeapD3D12::CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc)
+    {
+        (void)Slot;
+        (void)Desc;
+        return false;
+    }
 }

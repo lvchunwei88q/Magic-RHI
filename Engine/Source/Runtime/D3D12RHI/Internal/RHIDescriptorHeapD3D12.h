@@ -81,6 +81,10 @@ namespace RHI
          */
         D3D12_GPU_DESCRIPTOR_HANDLE GetGPUHandle(const RHIDescriptorSlot& Slot) const;
 
+        bool CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc) override;
+        bool CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc) override;
+        bool CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc) override;
+
     private:
         // Resolve a slot into its native heap, heap index and descriptor stride; returns false for an invalid slot.
         bool ResolveSlot(const RHIDescriptorSlot& Slot,
