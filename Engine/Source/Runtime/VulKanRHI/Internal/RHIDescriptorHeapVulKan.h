@@ -19,7 +19,9 @@ namespace RHI
     class DescriptorHeapVulKan : public RHIDescriptorHeap
     {
     public:
-        DescriptorHeapVulKan(const VkDevice* InDevice, const DescriptorPoolCreateInfo& InCreateInfo);
+        DescriptorHeapVulKan(const VkDevice* InDevice,
+                             const VkPhysicalDevice* InPhysicalDevice,
+                             const DescriptorPoolCreateInfo& InCreateInfo);
         ~DescriptorHeapVulKan() override;
 
         VkDescriptorPool GetPool() const { return m_Pool; }
@@ -43,6 +45,20 @@ namespace RHI
         bool CreateSampler(const RHIDescriptorSlot& Slot, const SamplerStateDesc& Desc) override;
 
     private:
+        // Validate that the slot belongs to this heap and has the expected descriptor type and quota.
+        bool ValidateSlot(const RHIDescriptorSlot& Slot, RHIDescriptorQuotaType ExpectedType, const char* FunctionName) const;
+
+        // Validate the byte range and alignment, then write one uniform / storage buffer descriptor.
+        bool WriteBufferDescriptor(const char* FunctionName, const RHIDescriptorSlot& Slot,
+                                   const BufferVulKan* Buffer, uint64_t Offset, uint64_t SizeInBytes);
+
+        // Create a VkImageView covering all mips and layers of a texture; storage views cover mip 0 only.
+        bool CreateTextureImageView(const char* FunctionName, const TextureVulKan* Texture,
+                                    bool bStorageView, VkImageView& OutImageView) const;
+
+        // Store a new VkImageView in the slot array, destroying the previous view.
+        void ReplaceImageView(std::vector<VkImageView>& ImageViews, uint32_t Index, VkImageView NewImageView);
+
         const VkDevice* m_Device = nullptr;
         VkDescriptorPool m_Pool = VK_NULL_HANDLE;
         VkDescriptorSetLayout m_SetLayout = VK_NULL_HANDLE;
@@ -51,7 +67,18 @@ namespace RHI
         // VkSampler created for each sampler slot; all are destroyed when the heap is destroyed.
         std::vector<VkSampler> m_Samplers;
 
+        // VkImageView created for each sampled-image / storage-image slot; released on overwrite or heap destruction.
+        std::vector<VkImageView> m_SampledImageViews;
+        std::vector<VkImageView> m_StorageImageViews;
+
+        // Quota per descriptor type, used to bounds-check slots that own no native object array.
+        std::array<uint32_t, static_cast<size_t>(RHIDescriptorQuotaType::Count)> m_CountByType{};
+
         // Maps RHIDescriptorQuotaType ordinal -> binding number in m_SetLayout.
         std::array<uint32_t, static_cast<size_t>(RHIDescriptorQuotaType::Count)> m_BindingByType{};
+
+        // Buffer offset alignments read from VkPhysicalDeviceLimits.
+        uint32_t m_UniformBufferOffsetAlignment = 0;
+        uint32_t m_StorageBufferOffsetAlignment = 0;
     };
 }

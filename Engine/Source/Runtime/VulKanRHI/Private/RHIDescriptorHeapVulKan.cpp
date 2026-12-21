@@ -1,6 +1,7 @@
 #include "RHIDescriptorHeapVulKan.h"
 
 #include "CoreMinimal.h"
+#include "VulkanStateConversion.h"
 
 #include <array>
 #include <string>
@@ -50,41 +51,79 @@ namespace RHI
             const bool bWhite = InColor[0] == 1.0f && InColor[1] == 1.0f && InColor[2] == 1.0f;
             return bWhite ? VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE : VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK;
         }
+
+        // Resolve the byte range of a buffer view; SizeInBytes == 0 means the remaining size.
+        bool ResolveBufferViewRange(const char* FunctionName,
+                                    const RHIBuffer* Buffer,
+                                    uint64_t Offset,
+                                    uint64_t SizeInBytes,
+                                    uint64_t& OutSizeInBytes)
+        {
+            if (Buffer == nullptr)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": buffer is null");
+                return false;
+            }
+
+            const uint64_t BufferSize = Buffer->GetSize();
+            if (Offset >= BufferSize)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": offset " + std::to_string(Offset) +
+                    " is outside the buffer of " + std::to_string(BufferSize) + " bytes");
+                return false;
+            }
+
+            const uint64_t Remaining = BufferSize - Offset;
+            const uint64_t ResolvedSize = SizeInBytes == 0 ? Remaining : SizeInBytes;
+            if (ResolvedSize == 0 || ResolvedSize > Remaining)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": view range [" + std::to_string(Offset) +
+                    ", " + std::to_string(Offset + ResolvedSize) + ") exceeds the buffer size " +
+                    std::to_string(BufferSize) + " bytes");
+                return false;
+            }
+
+            OutSizeInBytes = ResolvedSize;
+            return true;
+        }
     }
 
-    DescriptorHeapVulKan::DescriptorHeapVulKan(const VkDevice* InDevice, const DescriptorPoolCreateInfo& InCreateInfo)
+    DescriptorHeapVulKan::DescriptorHeapVulKan(const VkDevice* InDevice,
+                                               const VkPhysicalDevice* InPhysicalDevice,
+                                               const DescriptorPoolCreateInfo& InCreateInfo)
         : RHIDescriptorHeap(InCreateInfo)
         , m_Device(InDevice)
     {
         ThrowIf(m_Device == nullptr || *m_Device == VK_NULL_HANDLE,
                 "DescriptorHeapVulKan requires a valid VkDevice");
+        ThrowIf(InPhysicalDevice == nullptr || *InPhysicalDevice == VK_NULL_HANDLE,
+                "DescriptorHeapVulKan requires a valid VkPhysicalDevice");
+
+        VkPhysicalDeviceProperties Properties{};
+        vkGetPhysicalDeviceProperties(*InPhysicalDevice, &Properties);
+        m_UniformBufferOffsetAlignment = Properties.limits.minUniformBufferOffsetAlignment;
+        m_StorageBufferOffsetAlignment = Properties.limits.minStorageBufferOffsetAlignment;
 
         m_BindingByType.fill(UINT32_MAX);
-
-        // Initialize the slot-to-VkSampler mapping from the sampler quota.
-        uint32_t SamplerQuota = 0;
-        for (const DescriptorPoolSize& Size : GetPoolSizes())
-        {
-            if (Size.Type == RHIDescriptorQuotaType::Sampler)
-            {
-                SamplerQuota += Size.DescriptorCount;
-            }
-        }
-        m_Samplers.assign(SamplerQuota, VK_NULL_HANDLE);
+        m_CountByType.fill(0);
 
         constexpr uint32_t QuotaCount = static_cast<uint32_t>(RHIDescriptorQuotaType::Count);
 
         // Merge repeated quota entries so each VkDescriptorType appears at
         // most once in VkDescriptorPoolCreateInfo::pPoolSizes.
-        std::array<uint32_t, QuotaCount> Counts{};
         for (const DescriptorPoolSize& Size : GetPoolSizes())
         {
             const uint32_t TypeIndex = static_cast<uint32_t>(Size.Type);
             if (TypeIndex < QuotaCount)
             {
-                Counts[TypeIndex] += Size.DescriptorCount;
+                m_CountByType[TypeIndex] += Size.DescriptorCount;
             }
         }
+
+        // Initialize per-slot native object arrays from each type's quota.
+        m_Samplers.assign(m_CountByType[static_cast<size_t>(RHIDescriptorQuotaType::Sampler)], VK_NULL_HANDLE);
+        m_SampledImageViews.assign(m_CountByType[static_cast<size_t>(RHIDescriptorQuotaType::SampledImage)], VK_NULL_HANDLE);
+        m_StorageImageViews.assign(m_CountByType[static_cast<size_t>(RHIDescriptorQuotaType::StorageImage)], VK_NULL_HANDLE);
 
         std::vector<VkDescriptorPoolSize> VkPoolSizes;
         VkPoolSizes.reserve(QuotaCount);
@@ -94,7 +133,7 @@ namespace RHI
 
         for (uint32_t i = 0; i < QuotaCount; ++i)
         {
-            if (Counts[i] == 0)
+            if (m_CountByType[i] == 0)
             {
                 continue;
             }
@@ -108,7 +147,7 @@ namespace RHI
 
             VkDescriptorPoolSize VkSize{};
             VkSize.type = VkType;
-            VkSize.descriptorCount = Counts[i];
+            VkSize.descriptorCount = m_CountByType[i];
             VkPoolSizes.push_back(VkSize);
 
             // One binding per present descriptor type; the binding number is
@@ -117,7 +156,7 @@ namespace RHI
             VkDescriptorSetLayoutBinding VkBinding{};
             VkBinding.binding = Binding;
             VkBinding.descriptorType = VkType;
-            VkBinding.descriptorCount = Counts[i];
+            VkBinding.descriptorCount = m_CountByType[i];
             VkBinding.stageFlags = VK_SHADER_STAGE_ALL;
             VkBinding.pImmutableSamplers = nullptr;
             VkLayoutBindings.push_back(VkBinding);
@@ -184,6 +223,20 @@ namespace RHI
                 }
             }
 
+            const auto DestroyImageViews = [this](std::vector<VkImageView>& ImageViews)
+            {
+                for (VkImageView& ImageView : ImageViews)
+                {
+                    if (ImageView != VK_NULL_HANDLE)
+                    {
+                        vkDestroyImageView(*m_Device, ImageView, nullptr);
+                        ImageView = VK_NULL_HANDLE;
+                    }
+                }
+            };
+            DestroyImageViews(m_SampledImageViews);
+            DestroyImageViews(m_StorageImageViews);
+
             if (m_Pool != VK_NULL_HANDLE)
             {
                 // Destroying the pool frees the descriptor set allocated from it.
@@ -200,25 +253,338 @@ namespace RHI
         }
     }
 
+    bool DescriptorHeapVulKan::ValidateSlot(const RHIDescriptorSlot& Slot,
+                                            RHIDescriptorQuotaType ExpectedType,
+                                            const char* FunctionName) const
+    {
+        if (!Slot.IsValid() || Slot.Heap != this || Slot.Type != ExpectedType)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                ": slot does not belong to this heap or has an unexpected descriptor type");
+            return false;
+        }
+        if (GetBinding(ExpectedType) == UINT32_MAX ||
+            Slot.Index >= m_CountByType[static_cast<size_t>(ExpectedType)])
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                ": descriptor heap has no quota for the required descriptor type or the slot index is out of range");
+            return false;
+        }
+        return true;
+    }
+
+    bool DescriptorHeapVulKan::WriteBufferDescriptor(const char* FunctionName,
+                                                     const RHIDescriptorSlot& Slot,
+                                                     const BufferVulKan* Buffer,
+                                                     uint64_t Offset,
+                                                     uint64_t SizeInBytes)
+    {
+        if (Buffer == nullptr || Buffer->GetBuffer() == VK_NULL_HANDLE)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) + ": buffer is null or not a Vulkan buffer");
+            return false;
+        }
+
+        uint64_t ResolvedSize = 0;
+        if (!ResolveBufferViewRange(FunctionName, Buffer, Offset, SizeInBytes, ResolvedSize))
+        {
+            return false;
+        }
+
+        const uint32_t Stride = Buffer->GetStride();
+        if (Slot.Type == RHIDescriptorQuotaType::UniformBuffer)
+        {
+            // Match D3D12 constant buffer view rules: offsets and sizes must be multiples of 256 bytes.
+            const uint64_t RequiredAlignment =
+                m_UniformBufferOffsetAlignment > 256 ? m_UniformBufferOffsetAlignment : 256;
+            if ((Offset % RequiredAlignment) != 0 || (ResolvedSize % 256) != 0)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) +
+                    ": constant buffer view offset and size must be multiples of 256 bytes and satisfy the device offset alignment");
+                return false;
+            }
+            if (ResolvedSize > UINT32_MAX)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) +
+                    ": constant buffer view size exceeds the 4 GiB descriptor limit");
+                return false;
+            }
+        }
+        else
+        {
+            const uint64_t RequiredAlignment = m_StorageBufferOffsetAlignment > 0 ? m_StorageBufferOffsetAlignment : 1;
+            if ((Offset % RequiredAlignment) != 0)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) +
+                    ": storage buffer view offset must be a multiple of the device storage buffer offset alignment");
+                return false;
+            }
+
+            if (Stride == 0)
+            {
+                if ((Offset % 4) != 0 || (ResolvedSize % 4) != 0)
+                {
+                    Core::ErrorCapture::Capture(std::string(FunctionName) +
+                        ": raw buffer view offset and size must be multiples of 4 bytes");
+                    return false;
+                }
+                if (ResolvedSize > UINT32_MAX)
+                {
+                    Core::ErrorCapture::Capture(std::string(FunctionName) +
+                        ": raw buffer view size exceeds the 4 GiB descriptor limit");
+                    return false;
+                }
+            }
+            else
+            {
+                if ((Stride % 4) != 0 || (Offset % Stride) != 0 || (ResolvedSize % Stride) != 0)
+                {
+                    Core::ErrorCapture::Capture(std::string(FunctionName) +
+                        ": structured buffer view requires a 4-byte-multiple stride and stride-aligned offset and size");
+                    return false;
+                }
+                if ((Offset / Stride) > UINT32_MAX || (ResolvedSize / Stride) > UINT32_MAX)
+                {
+                    Core::ErrorCapture::Capture(std::string(FunctionName) +
+                        ": structured buffer view element index or count exceeds the 4 GiB descriptor limit");
+                    return false;
+                }
+            }
+        }
+
+        VkDescriptorBufferInfo BufferInfo{};
+        BufferInfo.buffer = Buffer->GetBuffer();
+        BufferInfo.offset = Offset;
+        BufferInfo.range = ResolvedSize;
+
+        VkWriteDescriptorSet Write{};
+        Write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        Write.dstSet = m_DescriptorSet;
+        Write.dstBinding = GetBinding(Slot.Type);
+        Write.dstArrayElement = Slot.Index;
+        Write.descriptorCount = 1;
+        Write.descriptorType = ToVulkanDescriptorType(Slot.Type);
+        Write.pBufferInfo = &BufferInfo;
+
+        vkUpdateDescriptorSets(*m_Device, 1, &Write, 0, nullptr);
+        return true;
+    }
+
+    bool DescriptorHeapVulKan::CreateTextureImageView(const char* FunctionName,
+                                                      const TextureVulKan* Texture,
+                                                      bool bStorageView,
+                                                      VkImageView& OutImageView) const
+    {
+        if (Texture == nullptr || Texture->GetImage() == VK_NULL_HANDLE)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) + ": texture is null or not a Vulkan texture");
+            return false;
+        }
+
+        const TextureDesc Desc = Texture->GetDesc();
+        const TextureUsage RequiredUsage = bStorageView ? TextureUsage::UnorderedAccess : TextureUsage::ShaderResource;
+        if (!EnumHasAnyFlags(Desc.Usage, RequiredUsage))
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                (bStorageView
+                    ? ": texture was not created with TextureUsage::UnorderedAccess"
+                    : ": texture was not created with TextureUsage::ShaderResource"));
+            return false;
+        }
+
+        const uint32_t depth = Desc.Depth == 0 ? 1 : Desc.Depth;
+        const uint32_t arrayLayers = Desc.ArrayLayers == 0 ? 1 : Desc.ArrayLayers;
+
+        VkImageViewCreateInfo ViewInfo{};
+        ViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        ViewInfo.image = Texture->GetImage();
+        if (depth > 1)
+        {
+            ViewInfo.viewType = VK_IMAGE_VIEW_TYPE_3D;
+        }
+        else if (arrayLayers > 1)
+        {
+            ViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+        }
+        else
+        {
+            ViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        }
+        ViewInfo.format = Texture->GetVkFormat();
+        ViewInfo.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+        ViewInfo.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+        ViewInfo.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+        ViewInfo.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+        ViewInfo.subresourceRange.aspectMask = GetImageAspectMask(Desc.Format);
+        ViewInfo.subresourceRange.baseMipLevel = 0;
+        // Sampled views cover all mips; storage views address mip 0 only, like D3D12 UAVs.
+        ViewInfo.subresourceRange.levelCount = bStorageView ? 1 : VK_REMAINING_MIP_LEVELS;
+        ViewInfo.subresourceRange.baseArrayLayer = 0;
+        ViewInfo.subresourceRange.layerCount = depth > 1 ? 1 : VK_REMAINING_ARRAY_LAYERS;
+
+        VkImageView ImageView = VK_NULL_HANDLE;
+        const VkResult Result = vkCreateImageView(*m_Device, &ViewInfo, nullptr, &ImageView);
+        if (Result != VK_SUCCESS)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                ": vkCreateImageView failed (VkResult=" + std::to_string(Result) + ")");
+            return false;
+        }
+
+        OutImageView = ImageView;
+        return true;
+    }
+
+    void DescriptorHeapVulKan::ReplaceImageView(std::vector<VkImageView>& ImageViews, uint32_t Index, VkImageView NewImageView)
+    {
+        if (Index >= ImageViews.size())
+        {
+            // Slots are bounds-checked before the view is created; release defensively in case that ever changes.
+            if (NewImageView != VK_NULL_HANDLE)
+            {
+                vkDestroyImageView(*m_Device, NewImageView, nullptr);
+            }
+            return;
+        }
+
+        if (ImageViews[Index] != VK_NULL_HANDLE)
+        {
+            vkDestroyImageView(*m_Device, ImageViews[Index], nullptr);
+        }
+        ImageViews[Index] = NewImageView;
+    }
+
     bool DescriptorHeapVulKan::CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc)
     {
-        (void)Slot;
-        (void)Desc;
-        return false;
+        constexpr const char* FunctionName = "CreateConstantBufferView";
+        if (m_Device == nullptr || *m_Device == VK_NULL_HANDLE ||
+            !ValidateSlot(Slot, RHIDescriptorQuotaType::UniformBuffer, FunctionName))
+        {
+            return false;
+        }
+
+        const BufferVulKan* VkBuffer = SafeCast<BufferVulKan>(Desc.Buffer);
+        return WriteBufferDescriptor(FunctionName, Slot, VkBuffer, Desc.Offset, Desc.SizeInBytes);
     }
 
     bool DescriptorHeapVulKan::CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc)
     {
-        (void)Slot;
-        (void)Desc;
-        return false;
+        constexpr const char* FunctionName = "CreateShaderResourceView";
+        if (m_Device == nullptr || *m_Device == VK_NULL_HANDLE)
+        {
+            return false;
+        }
+
+        const bool bHasBuffer = Desc.Buffer != nullptr;
+        const bool bHasTexture = Desc.Texture != nullptr;
+        if (bHasBuffer == bHasTexture)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                ": ShaderResourceViewDesc must set exactly one of Buffer or Texture");
+            return false;
+        }
+
+        if (bHasBuffer)
+        {
+            if (!ValidateSlot(Slot, RHIDescriptorQuotaType::StorageBuffer, FunctionName))
+            {
+                return false;
+            }
+            const BufferVulKan* VkBuffer = SafeCast<BufferVulKan>(Desc.Buffer);
+            return WriteBufferDescriptor(FunctionName, Slot, VkBuffer, Desc.Offset, Desc.SizeInBytes);
+        }
+
+        if (!ValidateSlot(Slot, RHIDescriptorQuotaType::SampledImage, FunctionName))
+        {
+            return false;
+        }
+
+        const TextureVulKan* VkTexture = SafeCast<TextureVulKan>(Desc.Texture);
+        VkImageView ImageView = VK_NULL_HANDLE;
+        if (!CreateTextureImageView(FunctionName, VkTexture, false, ImageView))
+        {
+            return false;
+        }
+
+        VkDescriptorImageInfo ImageInfo{};
+        ImageInfo.sampler = VK_NULL_HANDLE;
+        ImageInfo.imageView = ImageView;
+        ImageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+        VkWriteDescriptorSet Write{};
+        Write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        Write.dstSet = m_DescriptorSet;
+        Write.dstBinding = GetBinding(RHIDescriptorQuotaType::SampledImage);
+        Write.dstArrayElement = Slot.Index;
+        Write.descriptorCount = 1;
+        Write.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+        Write.pImageInfo = &ImageInfo;
+
+        vkUpdateDescriptorSets(*m_Device, 1, &Write, 0, nullptr);
+
+        // Release the previous image view when the same slot is written again.
+        ReplaceImageView(m_SampledImageViews, Slot.Index, ImageView);
+        return true;
     }
 
     bool DescriptorHeapVulKan::CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc)
     {
-        (void)Slot;
-        (void)Desc;
-        return false;
+        constexpr const char* FunctionName = "CreateUnorderedAccessView";
+        if (m_Device == nullptr || *m_Device == VK_NULL_HANDLE)
+        {
+            return false;
+        }
+
+        const bool bHasBuffer = Desc.Buffer != nullptr;
+        const bool bHasTexture = Desc.Texture != nullptr;
+        if (bHasBuffer == bHasTexture)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                ": UnorderedAccessViewDesc must set exactly one of Buffer or Texture");
+            return false;
+        }
+
+        if (bHasBuffer)
+        {
+            if (!ValidateSlot(Slot, RHIDescriptorQuotaType::StorageBuffer, FunctionName))
+            {
+                return false;
+            }
+            const BufferVulKan* VkBuffer = SafeCast<BufferVulKan>(Desc.Buffer);
+            return WriteBufferDescriptor(FunctionName, Slot, VkBuffer, Desc.Offset, Desc.SizeInBytes);
+        }
+
+        if (!ValidateSlot(Slot, RHIDescriptorQuotaType::StorageImage, FunctionName))
+        {
+            return false;
+        }
+
+        const TextureVulKan* VkTexture = SafeCast<TextureVulKan>(Desc.Texture);
+        VkImageView ImageView = VK_NULL_HANDLE;
+        if (!CreateTextureImageView(FunctionName, VkTexture, true, ImageView))
+        {
+            return false;
+        }
+
+        VkDescriptorImageInfo ImageInfo{};
+        ImageInfo.sampler = VK_NULL_HANDLE;
+        ImageInfo.imageView = ImageView;
+        ImageInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+
+        VkWriteDescriptorSet Write{};
+        Write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        Write.dstSet = m_DescriptorSet;
+        Write.dstBinding = GetBinding(RHIDescriptorQuotaType::StorageImage);
+        Write.dstArrayElement = Slot.Index;
+        Write.descriptorCount = 1;
+        Write.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+        Write.pImageInfo = &ImageInfo;
+
+        vkUpdateDescriptorSets(*m_Device, 1, &Write, 0, nullptr);
+
+        // Release the previous image view when the same slot is written again.
+        ReplaceImageView(m_StorageImageViews, Slot.Index, ImageView);
+        return true;
     }
 
     bool DescriptorHeapVulKan::CreateSampler(const RHIDescriptorSlot& Slot, const SamplerStateDesc& Desc)

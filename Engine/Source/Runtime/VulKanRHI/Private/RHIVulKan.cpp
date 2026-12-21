@@ -528,7 +528,7 @@ namespace RHI
 
     std::shared_ptr<RHIDescriptorHeap> DeviceVulKan::CreateDescriptorHeap(const DescriptorPoolCreateInfo& desc)
     {
-        return std::make_shared<DescriptorHeapVulKan>(GetDevice(), desc);
+        return std::make_shared<DescriptorHeapVulKan>(GetDevice(), GetPhysicalDevice(), desc);
     }
 
     bool DeviceVulKan::CreateInstance()

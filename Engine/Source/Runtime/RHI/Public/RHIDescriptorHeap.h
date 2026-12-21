@@ -152,25 +152,25 @@ namespace RHI
 
         /**
          * @brief Create a constant buffer view at the given slot.
-         * @param Slot Target slot; it must belong to this descriptor heap.
+         * @param Slot Target slot; must belong to this descriptor heap and have type UniformBuffer.
          * @param Desc View description (buffer, offset and size).
-         * @return true when the descriptor is written; false when the backend does not implement it yet.
+         * @return true when the descriptor is written; false when the slot or description is invalid.
          */
         virtual bool CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc) = 0;
 
         /**
          * @brief Create a shader resource view at the given slot.
-         * @param Slot Target slot; it must belong to this descriptor heap.
-         * @param Desc View description (buffer or texture).
-         * @return true when the descriptor is written; false when the backend does not implement it yet.
+         * @param Slot Target slot; a buffer view requires StorageBuffer, a texture view requires SampledImage.
+         * @param Desc View description (exactly one of Buffer or Texture).
+         * @return true when the descriptor is written; false when the slot or description is invalid.
          */
         virtual bool CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc) = 0;
 
         /**
          * @brief Create an unordered access view at the given slot.
-         * @param Slot Target slot; it must belong to this descriptor heap.
-         * @param Desc View description (buffer or texture).
-         * @return true when the descriptor is written; false when the backend does not implement it yet.
+         * @param Slot Target slot; a buffer view requires StorageBuffer, a texture view requires StorageImage.
+         * @param Desc View description (exactly one of Buffer or Texture).
+         * @return true when the descriptor is written; false when the slot or description is invalid.
          */
         virtual bool CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc) = 0;
 

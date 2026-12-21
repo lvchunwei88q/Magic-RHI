@@ -1,9 +1,233 @@
 #include "RHIDescriptorHeapD3D12.h"
 
+#include <CoreMinimal.h>
+#include "RHIFormatD3D12.h"
+
+#include <string>
+
 namespace RHI
 {
     namespace
     {
+        // Records whether a buffer view is raw (Stride 0) or structured, plus its D3D12 element fields.
+        struct BufferViewLayout
+        {
+            uint64_t FirstElement = 0;
+            uint64_t NumElements = 0;
+            uint32_t Stride = 0;
+            bool bRaw = true;
+        };
+
+        // Validate that the slot belongs to this heap and has the quota type the view needs.
+        bool ValidateResourceSlot(const RHIDescriptorHeap* Heap,
+                                  const RHIDescriptorSlot& Slot,
+                                  RHIDescriptorQuotaType ExpectedType,
+                                  const char* FunctionName)
+        {
+            if (!Slot.IsValid() || Slot.Heap != Heap || Slot.Type != ExpectedType)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) +
+                    ": slot does not belong to this heap or has an unexpected descriptor type");
+                return false;
+            }
+            return true;
+        }
+
+        // Resolve the byte range of a buffer view; SizeInBytes == 0 means the remaining size.
+        bool ResolveBufferViewRange(const char* FunctionName,
+                                    const RHIBuffer* Buffer,
+                                    uint64_t Offset,
+                                    uint64_t SizeInBytes,
+                                    uint64_t& OutSizeInBytes)
+        {
+            if (Buffer == nullptr)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": buffer is null");
+                return false;
+            }
+
+            const uint64_t BufferSize = Buffer->GetSize();
+            if (Offset >= BufferSize)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": offset " + std::to_string(Offset) +
+                    " is outside the buffer of " + std::to_string(BufferSize) + " bytes");
+                return false;
+            }
+
+            const uint64_t Remaining = BufferSize - Offset;
+            const uint64_t ResolvedSize = SizeInBytes == 0 ? Remaining : SizeInBytes;
+            if (ResolvedSize == 0 || ResolvedSize > Remaining)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": view range [" + std::to_string(Offset) +
+                    ", " + std::to_string(Offset + ResolvedSize) + ") exceeds the buffer size " +
+                    std::to_string(BufferSize) + " bytes");
+                return false;
+            }
+
+            OutSizeInBytes = ResolvedSize;
+            return true;
+        }
+
+        // Validate a buffer view's byte range and convert it to D3D12 FirstElement / NumElements.
+        bool ResolveBufferViewLayout(const char* FunctionName,
+                                     const RHIBuffer* Buffer,
+                                     uint64_t Offset,
+                                     uint64_t SizeInBytes,
+                                     BufferViewLayout& OutLayout)
+        {
+            uint64_t ResolvedSize = 0;
+            if (!ResolveBufferViewRange(FunctionName, Buffer, Offset, SizeInBytes, ResolvedSize))
+            {
+                return false;
+            }
+
+            const uint32_t Stride = Buffer->GetStride();
+            if (Stride == 0)
+            {
+                if ((Offset % 4) != 0 || (ResolvedSize % 4) != 0)
+                {
+                    Core::ErrorCapture::Capture(std::string(FunctionName) +
+                        ": raw buffer view offset and size must be multiples of 4 bytes");
+                    return false;
+                }
+                if (Offset > UINT32_MAX || ResolvedSize > UINT32_MAX)
+                {
+                    Core::ErrorCapture::Capture(std::string(FunctionName) +
+                        ": raw buffer view offset or size exceeds the D3D12 descriptor limit of 4 GiB");
+                    return false;
+                }
+                OutLayout = {Offset, ResolvedSize, 0, true};
+                return true;
+            }
+
+            if ((Stride % 4) != 0)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) +
+                    ": structured buffer stride must be a multiple of 4 bytes");
+                return false;
+            }
+            if ((Offset % Stride) != 0 || (ResolvedSize % Stride) != 0)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) +
+                    ": structured buffer view offset and size must be multiples of the structure stride");
+                return false;
+            }
+
+            const uint64_t FirstElement = Offset / Stride;
+            const uint64_t NumElements = ResolvedSize / Stride;
+            if (FirstElement > UINT32_MAX || NumElements > UINT32_MAX)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) +
+                    ": structured buffer view element index or count exceeds the D3D12 descriptor limit");
+                return false;
+            }
+            OutLayout = {FirstElement, NumElements, Stride, false};
+            return true;
+        }
+
+        // Validate the Usage flag required by a texture view and translate its format.
+        bool ValidateTextureView(const char* FunctionName,
+                                 const RHITexture* Texture,
+                                 TextureUsage RequiredUsage,
+                                 DXGI_FORMAT& OutFormat)
+        {
+            if (Texture == nullptr)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": texture is null");
+                return false;
+            }
+            if (!EnumHasAnyFlags(Texture->GetDesc().Usage, RequiredUsage))
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) +
+                    ": texture was not created with the usage flag required by this view");
+                return false;
+            }
+            OutFormat = ToDXGIFormat(Texture->GetFormat());
+            if (OutFormat == DXGI_FORMAT_UNKNOWN)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": texture format has no DXGI equivalent");
+                return false;
+            }
+            return true;
+        }
+
+        // Fill a texture SRV covering all mips and array layers (the public desc has no mip/array selection yet).
+        void FillTextureSRVDesc(const TextureDesc& Desc, DXGI_FORMAT Format, D3D12_SHADER_RESOURCE_VIEW_DESC& OutDesc)
+        {
+            const uint32_t depth = Desc.Depth == 0 ? 1 : Desc.Depth;
+            const uint32_t arrayLayers = Desc.ArrayLayers == 0 ? 1 : Desc.ArrayLayers;
+            const uint32_t mipLevels = Desc.MipLevels == 0 ? 1 : Desc.MipLevels;
+            const uint32_t sampleCount = Desc.SampleCount == 0 ? 1 : Desc.SampleCount;
+
+            OutDesc = {};
+            OutDesc.Format = Format;
+            OutDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+
+            if (depth > 1)
+            {
+                OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
+                OutDesc.Texture3D.MostDetailedMip = 0;
+                OutDesc.Texture3D.MipLevels = mipLevels;
+            }
+            else if (sampleCount > 1)
+            {
+                if (arrayLayers > 1)
+                {
+                    OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMSARRAY;
+                    OutDesc.Texture2DMSArray.FirstArraySlice = 0;
+                    OutDesc.Texture2DMSArray.ArraySize = arrayLayers;
+                }
+                else
+                {
+                    OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
+                }
+            }
+            else if (arrayLayers > 1)
+            {
+                OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+                OutDesc.Texture2DArray.MostDetailedMip = 0;
+                OutDesc.Texture2DArray.MipLevels = mipLevels;
+                OutDesc.Texture2DArray.FirstArraySlice = 0;
+                OutDesc.Texture2DArray.ArraySize = arrayLayers;
+            }
+            else
+            {
+                OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+                OutDesc.Texture2D.MostDetailedMip = 0;
+                OutDesc.Texture2D.MipLevels = mipLevels;
+            }
+        }
+
+        // Fill a texture UAV; a D3D12 UAV view addresses one mip slice, so mip 0 is used for now.
+        void FillTextureUAVDesc(const TextureDesc& Desc, DXGI_FORMAT Format, D3D12_UNORDERED_ACCESS_VIEW_DESC& OutDesc)
+        {
+            const uint32_t depth = Desc.Depth == 0 ? 1 : Desc.Depth;
+            const uint32_t arrayLayers = Desc.ArrayLayers == 0 ? 1 : Desc.ArrayLayers;
+
+            OutDesc = {};
+            OutDesc.Format = Format;
+
+            if (depth > 1)
+            {
+                OutDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
+                OutDesc.Texture3D.MipSlice = 0;
+                OutDesc.Texture3D.FirstWSlice = 0;
+                OutDesc.Texture3D.WSize = depth;
+            }
+            else if (arrayLayers > 1)
+            {
+                OutDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
+                OutDesc.Texture2DArray.MipSlice = 0;
+                OutDesc.Texture2DArray.FirstArraySlice = 0;
+                OutDesc.Texture2DArray.ArraySize = arrayLayers;
+            }
+            else
+            {
+                OutDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+                OutDesc.Texture2D.MipSlice = 0;
+            }
+        }
+
         D3D12_DESCRIPTOR_HEAP_DESC MakeShaderVisibleHeapDesc(D3D12_DESCRIPTOR_HEAP_TYPE InType, UINT InCount)
         {
             D3D12_DESCRIPTOR_HEAP_DESC Desc{};
@@ -237,23 +461,200 @@ namespace RHI
 
     bool DescriptorHeapD3D12::CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc)
     {
-        (void)Slot;
-        (void)Desc;
-        return false;
+        constexpr const char* FunctionName = "CreateConstantBufferView";
+        if (m_Device == nullptr ||
+            !ValidateResourceSlot(this, Slot, RHIDescriptorQuotaType::UniformBuffer, FunctionName))
+        {
+            return false;
+        }
+
+        const BufferD3D12* DxBuffer = SafeCast<BufferD3D12>(Desc.Buffer);
+        if (DxBuffer == nullptr || DxBuffer->GetResource() == nullptr)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) + ": buffer is null or not a D3D12 buffer");
+            return false;
+        }
+
+        uint64_t ResolvedSize = 0;
+        if (!ResolveBufferViewRange(FunctionName, DxBuffer, Desc.Offset, Desc.SizeInBytes, ResolvedSize))
+        {
+            return false;
+        }
+        if ((Desc.Offset % 256) != 0 || (ResolvedSize % 256) != 0)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                ": constant buffer view offset and size must be multiples of 256 bytes");
+            return false;
+        }
+        if (ResolvedSize > UINT32_MAX)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                ": constant buffer view size exceeds the D3D12 descriptor limit of 4 GiB");
+            return false;
+        }
+
+        const D3D12_CPU_DESCRIPTOR_HANDLE Handle = GetCPUHandle(Slot);
+        if (Handle.ptr == 0)
+        {
+            return false;
+        }
+
+        D3D12_CONSTANT_BUFFER_VIEW_DESC ViewDesc{};
+        ViewDesc.BufferLocation = DxBuffer->GetResource()->GetGPUVirtualAddress() + Desc.Offset;
+        ViewDesc.SizeInBytes = static_cast<UINT>(ResolvedSize);
+        m_Device->CreateConstantBufferView(&ViewDesc, Handle);
+        return true;
     }
 
     bool DescriptorHeapD3D12::CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc)
     {
-        (void)Slot;
-        (void)Desc;
-        return false;
+        constexpr const char* FunctionName = "CreateShaderResourceView";
+        if (m_Device == nullptr)
+        {
+            return false;
+        }
+
+        const bool bHasBuffer = Desc.Buffer != nullptr;
+        const bool bHasTexture = Desc.Texture != nullptr;
+        if (bHasBuffer == bHasTexture)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                ": ShaderResourceViewDesc must set exactly one of Buffer or Texture");
+            return false;
+        }
+
+        const RHIDescriptorQuotaType ExpectedType =
+            bHasBuffer ? RHIDescriptorQuotaType::StorageBuffer : RHIDescriptorQuotaType::SampledImage;
+        if (!ValidateResourceSlot(this, Slot, ExpectedType, FunctionName))
+        {
+            return false;
+        }
+
+        const D3D12_CPU_DESCRIPTOR_HANDLE Handle = GetCPUHandle(Slot);
+        if (Handle.ptr == 0)
+        {
+            return false;
+        }
+
+        if (bHasBuffer)
+        {
+            const BufferD3D12* DxBuffer = SafeCast<BufferD3D12>(Desc.Buffer);
+            if (DxBuffer == nullptr || DxBuffer->GetResource() == nullptr)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": buffer is not a D3D12 buffer");
+                return false;
+            }
+
+            BufferViewLayout Layout{};
+            if (!ResolveBufferViewLayout(FunctionName, DxBuffer, Desc.Offset, Desc.SizeInBytes, Layout))
+            {
+                return false;
+            }
+
+            D3D12_SHADER_RESOURCE_VIEW_DESC ViewDesc{};
+            ViewDesc.Format = DXGI_FORMAT_UNKNOWN;
+            ViewDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+            ViewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+            ViewDesc.Buffer.FirstElement = static_cast<UINT>(Layout.FirstElement);
+            ViewDesc.Buffer.NumElements = static_cast<UINT>(Layout.NumElements);
+            ViewDesc.Buffer.StructureByteStride = Layout.Stride;
+            ViewDesc.Buffer.Flags = Layout.bRaw ? D3D12_BUFFER_SRV_FLAG_RAW : D3D12_BUFFER_SRV_FLAG_NONE;
+            m_Device->CreateShaderResourceView(DxBuffer->GetResource(), &ViewDesc, Handle);
+            return true;
+        }
+
+        const TextureD3D12* DxTexture = SafeCast<TextureD3D12>(Desc.Texture);
+        if (DxTexture == nullptr || DxTexture->GetResource() == nullptr)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) + ": texture is not a D3D12 texture");
+            return false;
+        }
+
+        DXGI_FORMAT Format = DXGI_FORMAT_UNKNOWN;
+        if (!ValidateTextureView(FunctionName, DxTexture, TextureUsage::ShaderResource, Format))
+        {
+            return false;
+        }
+
+        D3D12_SHADER_RESOURCE_VIEW_DESC ViewDesc{};
+        FillTextureSRVDesc(DxTexture->GetDesc(), Format, ViewDesc);
+        m_Device->CreateShaderResourceView(DxTexture->GetResource(), &ViewDesc, Handle);
+        return true;
     }
 
     bool DescriptorHeapD3D12::CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc)
     {
-        (void)Slot;
-        (void)Desc;
-        return false;
+        constexpr const char* FunctionName = "CreateUnorderedAccessView";
+        if (m_Device == nullptr)
+        {
+            return false;
+        }
+
+        const bool bHasBuffer = Desc.Buffer != nullptr;
+        const bool bHasTexture = Desc.Texture != nullptr;
+        if (bHasBuffer == bHasTexture)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                ": UnorderedAccessViewDesc must set exactly one of Buffer or Texture");
+            return false;
+        }
+
+        const RHIDescriptorQuotaType ExpectedType =
+            bHasBuffer ? RHIDescriptorQuotaType::StorageBuffer : RHIDescriptorQuotaType::StorageImage;
+        if (!ValidateResourceSlot(this, Slot, ExpectedType, FunctionName))
+        {
+            return false;
+        }
+
+        const D3D12_CPU_DESCRIPTOR_HANDLE Handle = GetCPUHandle(Slot);
+        if (Handle.ptr == 0)
+        {
+            return false;
+        }
+
+        if (bHasBuffer)
+        {
+            const BufferD3D12* DxBuffer = SafeCast<BufferD3D12>(Desc.Buffer);
+            if (DxBuffer == nullptr || DxBuffer->GetResource() == nullptr)
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": buffer is not a D3D12 buffer");
+                return false;
+            }
+
+            BufferViewLayout Layout{};
+            if (!ResolveBufferViewLayout(FunctionName, DxBuffer, Desc.Offset, Desc.SizeInBytes, Layout))
+            {
+                return false;
+            }
+
+            D3D12_UNORDERED_ACCESS_VIEW_DESC ViewDesc{};
+            ViewDesc.Format = DXGI_FORMAT_UNKNOWN;
+            ViewDesc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+            ViewDesc.Buffer.FirstElement = static_cast<UINT>(Layout.FirstElement);
+            ViewDesc.Buffer.NumElements = static_cast<UINT>(Layout.NumElements);
+            ViewDesc.Buffer.StructureByteStride = Layout.Stride;
+            ViewDesc.Buffer.Flags = Layout.bRaw ? D3D12_BUFFER_UAV_FLAG_RAW : D3D12_BUFFER_UAV_FLAG_NONE;
+            m_Device->CreateUnorderedAccessView(DxBuffer->GetResource(), nullptr, &ViewDesc, Handle);
+            return true;
+        }
+
+        const TextureD3D12* DxTexture = SafeCast<TextureD3D12>(Desc.Texture);
+        if (DxTexture == nullptr || DxTexture->GetResource() == nullptr)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) + ": texture is not a D3D12 texture");
+            return false;
+        }
+
+        DXGI_FORMAT Format = DXGI_FORMAT_UNKNOWN;
+        if (!ValidateTextureView(FunctionName, DxTexture, TextureUsage::UnorderedAccess, Format))
+        {
+            return false;
+        }
+
+        D3D12_UNORDERED_ACCESS_VIEW_DESC ViewDesc{};
+        FillTextureUAVDesc(DxTexture->GetDesc(), Format, ViewDesc);
+        m_Device->CreateUnorderedAccessView(DxTexture->GetResource(), nullptr, &ViewDesc, Handle);
+        return true;
     }
 
     bool DescriptorHeapD3D12::CreateSampler(const RHIDescriptorSlot& Slot, const SamplerStateDesc& Desc)
