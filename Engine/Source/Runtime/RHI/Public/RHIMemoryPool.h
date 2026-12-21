@@ -57,7 +57,16 @@ namespace RHI
         ~RHIMemoryPool() override;
 
         RHIMemoryHeapType GetMemoryHeapType() const { return m_MemoryType; }
+
+        /**
+         * @brief Get the size of a single block in the pool; 0 means the backend chooses its default.
+         */
+        uint64_t GetBlockSize() const { return m_BlockSize; }
+
     protected:
         RHIMemoryHeapType m_MemoryType = RHIMemoryHeapType::Default;
+
+        // Size of a single memory block (RHIPoolDesc::BlockSize).
+        uint64_t m_BlockSize = 0;
     };
 }

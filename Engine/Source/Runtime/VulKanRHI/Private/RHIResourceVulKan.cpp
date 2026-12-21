@@ -122,7 +122,7 @@ namespace RHI
                 &outBuffer, &outAllocation, outAllocationInfo);
             if (result != VK_SUCCESS)
             {
-                ThrowErrorMessage("BufferVulKan: Failed to create buffer through VMA");
+                Core::ErrorCapture::Capture("CreateBuffer: vmaCreateBuffer failed (VkResult=" + std::to_string(result) + ")");
                 outBuffer = VK_NULL_HANDLE;
                 outAllocation = VK_NULL_HANDLE;
                 return false;
@@ -204,6 +204,14 @@ namespace RHI
 
         VkBufferUsageFlags usage = ToVulkanBufferUsageFlags(desc.BindFlags);
         VmaAllocationCreateInfo allocationCreateInfo = ToVmaBufferAllocationInfo(desc.MemoryType, pool);
+
+        // Reject a buffer larger than the pool block size up front instead of waiting for backend allocation to fail.
+        if (pool != nullptr && pool->GetBlockSize() > 0 && desc.SizeInBytes > pool->GetBlockSize())
+        {
+            Core::ErrorCapture::Capture("CreateBuffer: requested size " + std::to_string(desc.SizeInBytes) +
+                " bytes exceeds pool block size " + std::to_string(pool->GetBlockSize()) + " bytes");
+            return nullptr;
+        }
 
         VkBuffer bufferHandle = VK_NULL_HANDLE;
         VmaAllocation allocation = VK_NULL_HANDLE;
@@ -395,6 +403,15 @@ namespace RHI
             ThrowIf(pool->GetMemoryHeapType() != RHIMemoryHeapType::Default,
                 "CreateTexture: textures require a device-local (Default) memory pool");
             allocationInfo.pool = static_cast<MemoryPoolVulKan*>(pool)->GetPool();
+
+            // Reject a texture larger than the pool block size up front instead of waiting for backend allocation to fail.
+            const uint64_t requiredSize = GetTextureSizeInBytes(desc);
+            if (pool->GetBlockSize() > 0 && requiredSize > pool->GetBlockSize())
+            {
+                Core::ErrorCapture::Capture("CreateTexture: required size " + std::to_string(requiredSize) +
+                    " bytes exceeds pool block size " + std::to_string(pool->GetBlockSize()) + " bytes");
+                return nullptr;
+            }
         }
         else
         {
@@ -403,9 +420,10 @@ namespace RHI
 
         VkImage image = VK_NULL_HANDLE;
         VmaAllocation allocation = VK_NULL_HANDLE;
-        if (vmaCreateImage(allocator, &imageInfo, &allocationInfo, &image, &allocation, nullptr) != VK_SUCCESS)
+        const VkResult result = vmaCreateImage(allocator, &imageInfo, &allocationInfo, &image, &allocation, nullptr);
+        if (result != VK_SUCCESS)
         {
-            ThrowErrorMessage("TextureVulKan: Failed to create image through VMA");
+            Core::ErrorCapture::Capture("CreateTexture: vmaCreateImage failed (VkResult=" + std::to_string(result) + ")");
             return nullptr;
         }
 

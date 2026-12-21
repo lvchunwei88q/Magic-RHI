@@ -192,6 +192,14 @@ namespace RHI
             ThrowIf(pool->GetMemoryHeapType() != desc.MemoryType,
                 "CreateBuffer: pool memory type does not match BufferDesc.MemoryType");
             allocationDesc.CustomPool = static_cast<MemoryPoolD3D12*>(pool)->GetPool();
+
+            // Reject a buffer larger than the pool block size up front instead of waiting for backend allocation to fail.
+            if (pool->GetBlockSize() > 0 && desc.SizeInBytes > pool->GetBlockSize())
+            {
+                Core::ErrorCapture::Capture("CreateBuffer: requested size " + std::to_string(desc.SizeInBytes) +
+                    " bytes exceeds pool block size " + std::to_string(pool->GetBlockSize()) + " bytes");
+                return nullptr;
+            }
         }
         else
         {
@@ -207,13 +215,18 @@ namespace RHI
 
         ComPtr<D3D12MA::Allocation> allocation;
         ComPtr<ID3D12Resource> pResource;
-        ThrowIfFailed(allocator->CreateResource(
+        const HRESULT result = allocator->CreateResource(
             &allocationDesc,
             &resourceDesc,
             ToD3D12InitialState(desc.MemoryType),
             nullptr,
             &allocation,
-            IID_PPV_ARGS(&pResource)));
+            IID_PPV_ARGS(&pResource));
+        if (FAILED(result))
+        {
+            Core::ErrorCapture::Capture("CreateBuffer: D3D12MA CreateResource failed (" + HrToString(result) + ")");
+            return nullptr;
+        }
 
         std::shared_ptr<BufferD3D12> buffer = std::make_shared<BufferD3D12>(
             pResource.Get(), allocation.Get(), desc, m_pDevice.Get());
@@ -397,6 +410,15 @@ namespace RHI
             ThrowIf(pool->GetMemoryHeapType() != RHIMemoryHeapType::Default,
                 "CreateTexture: textures require a device-local (Default) memory pool");
             allocationDesc.CustomPool = static_cast<MemoryPoolD3D12*>(pool)->GetPool();
+
+            // Reject a texture larger than the pool block size up front instead of waiting for backend allocation to fail.
+            const uint64_t requiredSize = GetTextureSizeInBytes(desc);
+            if (pool->GetBlockSize() > 0 && requiredSize > pool->GetBlockSize())
+            {
+                Core::ErrorCapture::Capture("CreateTexture: required size " + std::to_string(requiredSize) +
+                    " bytes exceeds pool block size " + std::to_string(pool->GetBlockSize()) + " bytes");
+                return nullptr;
+            }
         }
         else
         {
@@ -405,13 +427,18 @@ namespace RHI
 
         ComPtr<D3D12MA::Allocation> allocation;
         ComPtr<ID3D12Resource> pResource;
-        ThrowIfFailed(allocator->CreateResource(
+        const HRESULT result = allocator->CreateResource(
             &allocationDesc,
             &resourceDesc,
             initialState,
             nullptr,
             &allocation,
-            IID_PPV_ARGS(&pResource)));
+            IID_PPV_ARGS(&pResource));
+        if (FAILED(result))
+        {
+            Core::ErrorCapture::Capture("CreateTexture: D3D12MA CreateResource failed (" + HrToString(result) + ")");
+            return nullptr;
+        }
 
         return std::make_shared<TextureD3D12>(pResource.Get(), allocation.Get(), desc);
     }
