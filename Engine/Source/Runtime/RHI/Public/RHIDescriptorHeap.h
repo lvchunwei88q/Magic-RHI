@@ -174,6 +174,14 @@ namespace RHI
          */
         virtual bool CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc) = 0;
 
+        /**
+         * @brief Create a sampler descriptor at the given slot.
+         * @param Slot Target slot; it must belong to this descriptor heap and have type Sampler.
+         * @param Desc Sampler state description.
+         * @return true when the descriptor is written; false on failure.
+         */
+        virtual bool CreateSampler(const RHIDescriptorSlot& Slot, const SamplerStateDesc& Desc) = 0;
+
     protected:
         // Total number of descriptor quota types.
         static constexpr size_t QuotaTypeCount = static_cast<size_t>(RHIDescriptorQuotaType::Count);

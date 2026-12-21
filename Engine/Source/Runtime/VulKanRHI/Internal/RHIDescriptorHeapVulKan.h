@@ -4,6 +4,7 @@
 #include <RHIDescriptorHeap.h>
 
 #include <array>
+#include <vector>
 
 namespace RHI
 {
@@ -39,12 +40,16 @@ namespace RHI
         bool CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc) override;
         bool CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc) override;
         bool CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc) override;
+        bool CreateSampler(const RHIDescriptorSlot& Slot, const SamplerStateDesc& Desc) override;
 
     private:
         const VkDevice* m_Device = nullptr;
         VkDescriptorPool m_Pool = VK_NULL_HANDLE;
         VkDescriptorSetLayout m_SetLayout = VK_NULL_HANDLE;
         VkDescriptorSet m_DescriptorSet = VK_NULL_HANDLE;
+
+        // VkSampler created for each sampler slot; all are destroyed when the heap is destroyed.
+        std::vector<VkSampler> m_Samplers;
 
         // Maps RHIDescriptorQuotaType ordinal -> binding number in m_SetLayout.
         std::array<uint32_t, static_cast<size_t>(RHIDescriptorQuotaType::Count)> m_BindingByType{};

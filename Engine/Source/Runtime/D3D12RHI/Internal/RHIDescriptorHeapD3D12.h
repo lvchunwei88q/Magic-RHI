@@ -84,6 +84,7 @@ namespace RHI
         bool CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc) override;
         bool CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc) override;
         bool CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc) override;
+        bool CreateSampler(const RHIDescriptorSlot& Slot, const SamplerStateDesc& Desc) override;
 
     private:
         // Resolve a slot into its native heap, heap index and descriptor stride; returns false for an invalid slot.
@@ -91,6 +92,9 @@ namespace RHI
                          ID3D12DescriptorHeap*& OutHeap,
                          uint32_t& OutHeapIndex,
                          UINT& OutDescriptorStride) const;
+
+        // Device pointer needed to create sampler descriptors.
+        ID3D12Device* m_Device = nullptr;
 
         ComPtr<ID3D12DescriptorHeap> m_ResourceHeap;
         ComPtr<ID3D12DescriptorHeap> m_SamplerHeap;

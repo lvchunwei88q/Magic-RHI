@@ -13,10 +13,72 @@ namespace RHI
             Desc.NodeMask = 0;
             return Desc;
         }
+
+        D3D12_FILTER ConvertFilter(SamplerFilter filter)
+        {
+            switch (filter)
+            {
+            case SamplerFilter::Point:
+                return D3D12_FILTER_MIN_MAG_MIP_POINT;
+            case SamplerFilter::Bilinear:
+                return D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+            case SamplerFilter::Trilinear:
+                return D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+            case SamplerFilter::Anisotropic:
+                return D3D12_FILTER_ANISOTROPIC;
+            default:
+                return D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+            }
+        }
+
+        D3D12_TEXTURE_ADDRESS_MODE ConvertAddressMode(SamplerAddressMode mode)
+        {
+            switch (mode)
+            {
+            case SamplerAddressMode::Wrap:
+                return D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+            case SamplerAddressMode::Mirror:
+                return D3D12_TEXTURE_ADDRESS_MODE_MIRROR;
+            case SamplerAddressMode::Clamp:
+                return D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+            case SamplerAddressMode::Border:
+                return D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+            case SamplerAddressMode::MirrorOnce:
+                return D3D12_TEXTURE_ADDRESS_MODE_MIRROR_ONCE;
+            default:
+                return D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+            }
+        }
+
+        D3D12_COMPARISON_FUNC ConvertComparisonFunc(RHICompareFunc func)
+        {
+            switch (func)
+            {
+            case RHICompareFunc::Never:
+                return D3D12_COMPARISON_FUNC_NEVER;
+            case RHICompareFunc::Less:
+                return D3D12_COMPARISON_FUNC_LESS;
+            case RHICompareFunc::Equal:
+                return D3D12_COMPARISON_FUNC_EQUAL;
+            case RHICompareFunc::LessEqual:
+                return D3D12_COMPARISON_FUNC_LESS_EQUAL;
+            case RHICompareFunc::Greater:
+                return D3D12_COMPARISON_FUNC_GREATER;
+            case RHICompareFunc::NotEqual:
+                return D3D12_COMPARISON_FUNC_NOT_EQUAL;
+            case RHICompareFunc::GreaterEqual:
+                return D3D12_COMPARISON_FUNC_GREATER_EQUAL;
+            case RHICompareFunc::Always:
+                return D3D12_COMPARISON_FUNC_ALWAYS;
+            default:
+                return D3D12_COMPARISON_FUNC_NEVER;
+            }
+        }
     }
 
     DescriptorHeapD3D12::DescriptorHeapD3D12(ID3D12Device* InDevice, const DescriptorPoolCreateInfo& InCreateInfo)
         : RHIDescriptorHeap(InCreateInfo)
+        , m_Device(InDevice)
     {
         ThrowIf(InDevice == nullptr, "DescriptorHeapD3D12 requires a valid ID3D12Device");
 
@@ -192,5 +254,42 @@ namespace RHI
         (void)Slot;
         (void)Desc;
         return false;
+    }
+
+    bool DescriptorHeapD3D12::CreateSampler(const RHIDescriptorSlot& Slot, const SamplerStateDesc& Desc)
+    {
+        if (m_Device == nullptr || !Slot.IsValid() || Slot.Heap != this || Slot.Type != RHIDescriptorQuotaType::Sampler)
+        {
+            return false;
+        }
+
+        const D3D12_CPU_DESCRIPTOR_HANDLE Handle = GetCPUHandle(Slot);
+        if (Handle.ptr == 0)
+        {
+            return false;
+        }
+
+        ThrowIf(Desc.MaxAnisotropy < 1 || Desc.MaxAnisotropy > 16,
+            "CreateSampler: MaxAnisotropy must be in [1, 16]");
+        ThrowIf(Desc.MinLOD > Desc.MaxLOD,
+            "CreateSampler: MinLOD must not exceed MaxLOD");
+
+        D3D12_SAMPLER_DESC SamplerDesc{};
+        SamplerDesc.Filter = ConvertFilter(Desc.Filter);
+        SamplerDesc.AddressU = ConvertAddressMode(Desc.AddressU);
+        SamplerDesc.AddressV = ConvertAddressMode(Desc.AddressV);
+        SamplerDesc.AddressW = ConvertAddressMode(Desc.AddressW);
+        SamplerDesc.MipLODBias = Desc.MipLODBias;
+        SamplerDesc.MaxAnisotropy = Desc.MaxAnisotropy;
+        SamplerDesc.ComparisonFunc = ConvertComparisonFunc(Desc.ComparisonFunc);
+        SamplerDesc.BorderColor[0] = Desc.BorderColor[0];
+        SamplerDesc.BorderColor[1] = Desc.BorderColor[1];
+        SamplerDesc.BorderColor[2] = Desc.BorderColor[2];
+        SamplerDesc.BorderColor[3] = Desc.BorderColor[3];
+        SamplerDesc.MinLOD = Desc.MinLOD;
+        SamplerDesc.MaxLOD = Desc.MaxLOD;
+
+        m_Device->CreateSampler(&SamplerDesc, Handle);
+        return true;
     }
 }

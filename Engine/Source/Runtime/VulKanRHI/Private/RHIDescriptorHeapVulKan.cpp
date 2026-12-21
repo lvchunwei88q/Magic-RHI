@@ -1,6 +1,9 @@
 #include "RHIDescriptorHeapVulKan.h"
 
+#include "CoreMinimal.h"
+
 #include <array>
+#include <string>
 
 namespace RHI
 {
@@ -23,6 +26,30 @@ namespace RHI
             default:                                          return VK_DESCRIPTOR_TYPE_MAX_ENUM;
             }
         }
+
+        VkSamplerAddressMode ToVkAddressMode(SamplerAddressMode InMode)
+        {
+            switch (InMode)
+            {
+            case SamplerAddressMode::Wrap:       return VK_SAMPLER_ADDRESS_MODE_REPEAT;
+            case SamplerAddressMode::Mirror:     return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
+            case SamplerAddressMode::Clamp:      return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+            case SamplerAddressMode::Border:     return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+            case SamplerAddressMode::MirrorOnce: return VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE;
+            default:                             return VK_SAMPLER_ADDRESS_MODE_REPEAT;
+            }
+        }
+
+        // Vulkan core only provides transparent black and opaque black/white; other colors need VK_EXT_custom_border_color.
+        VkBorderColor ToVkBorderColor(const float InColor[4])
+        {
+            if (InColor[3] == 0.0f)
+            {
+                return VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
+            }
+            const bool bWhite = InColor[0] == 1.0f && InColor[1] == 1.0f && InColor[2] == 1.0f;
+            return bWhite ? VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE : VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK;
+        }
     }
 
     DescriptorHeapVulKan::DescriptorHeapVulKan(const VkDevice* InDevice, const DescriptorPoolCreateInfo& InCreateInfo)
@@ -33,6 +60,17 @@ namespace RHI
                 "DescriptorHeapVulKan requires a valid VkDevice");
 
         m_BindingByType.fill(UINT32_MAX);
+
+        // Initialize the slot-to-VkSampler mapping from the sampler quota.
+        uint32_t SamplerQuota = 0;
+        for (const DescriptorPoolSize& Size : GetPoolSizes())
+        {
+            if (Size.Type == RHIDescriptorQuotaType::Sampler)
+            {
+                SamplerQuota += Size.DescriptorCount;
+            }
+        }
+        m_Samplers.assign(SamplerQuota, VK_NULL_HANDLE);
 
         constexpr uint32_t QuotaCount = static_cast<uint32_t>(RHIDescriptorQuotaType::Count);
 
@@ -137,6 +175,15 @@ namespace RHI
     {
         if (m_Device != nullptr && *m_Device != VK_NULL_HANDLE)
         {
+            for (VkSampler& Sampler : m_Samplers)
+            {
+                if (Sampler != VK_NULL_HANDLE)
+                {
+                    vkDestroySampler(*m_Device, Sampler, nullptr);
+                    Sampler = VK_NULL_HANDLE;
+                }
+            }
+
             if (m_Pool != VK_NULL_HANDLE)
             {
                 // Destroying the pool frees the descriptor set allocated from it.
@@ -172,5 +219,98 @@ namespace RHI
         (void)Slot;
         (void)Desc;
         return false;
+    }
+
+    bool DescriptorHeapVulKan::CreateSampler(const RHIDescriptorSlot& Slot, const SamplerStateDesc& Desc)
+    {
+        if (m_Device == nullptr || !Slot.IsValid() || Slot.Heap != this || Slot.Type != RHIDescriptorQuotaType::Sampler)
+        {
+            return false;
+        }
+
+        const uint32_t Binding = GetBinding(RHIDescriptorQuotaType::Sampler);
+        if (Binding == UINT32_MAX || Slot.Index >= m_Samplers.size())
+        {
+            return false;
+        }
+
+        ThrowIf(Desc.MaxAnisotropy < 1 || Desc.MaxAnisotropy > 16,
+            "CreateSampler: MaxAnisotropy must be in [1, 16]");
+        ThrowIf(Desc.MinLOD > Desc.MaxLOD,
+            "CreateSampler: MinLOD must not exceed MaxLOD");
+
+        VkFilter MinFilter = VK_FILTER_LINEAR;
+        VkFilter MagFilter = VK_FILTER_LINEAR;
+        VkSamplerMipmapMode MipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+        VkBool32 AnisotropyEnable = VK_FALSE;
+        switch (Desc.Filter)
+        {
+        case SamplerFilter::Point:
+            MinFilter = VK_FILTER_NEAREST;
+            MagFilter = VK_FILTER_NEAREST;
+            MipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+            break;
+        case SamplerFilter::Bilinear:
+            MipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+            break;
+        case SamplerFilter::Trilinear:
+            break;
+        case SamplerFilter::Anisotropic:
+            AnisotropyEnable = VK_TRUE;
+            break;
+        default:
+            break;
+        }
+
+        VkSamplerCreateInfo SamplerInfo{};
+        SamplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+        SamplerInfo.magFilter = MagFilter;
+        SamplerInfo.minFilter = MinFilter;
+        SamplerInfo.mipmapMode = MipmapMode;
+        SamplerInfo.addressModeU = ToVkAddressMode(Desc.AddressU);
+        SamplerInfo.addressModeV = ToVkAddressMode(Desc.AddressV);
+        SamplerInfo.addressModeW = ToVkAddressMode(Desc.AddressW);
+        SamplerInfo.mipLodBias = Desc.MipLODBias;
+        SamplerInfo.anisotropyEnable = AnisotropyEnable;
+        SamplerInfo.maxAnisotropy = AnisotropyEnable == VK_TRUE ? static_cast<float>(Desc.MaxAnisotropy) : 1.0f;
+        // Match the D3D12 path: only regular samplers are created for now, comparison sampling is disabled.
+        SamplerInfo.compareEnable = VK_FALSE;
+        SamplerInfo.compareOp = static_cast<VkCompareOp>(Desc.ComparisonFunc);
+        SamplerInfo.minLod = Desc.MinLOD;
+        SamplerInfo.maxLod = Desc.MaxLOD;
+        SamplerInfo.borderColor = ToVkBorderColor(Desc.BorderColor);
+        SamplerInfo.unnormalizedCoordinates = VK_FALSE;
+
+        VkSampler Sampler = VK_NULL_HANDLE;
+        const VkResult Result = vkCreateSampler(*m_Device, &SamplerInfo, nullptr, &Sampler);
+        if (Result != VK_SUCCESS)
+        {
+            Core::ErrorCapture::Capture("CreateSampler: vkCreateSampler failed (VkResult=" + std::to_string(Result) + ")");
+            return false;
+        }
+
+        // Release the previous sampler when the same slot is written again.
+        if (m_Samplers[Slot.Index] != VK_NULL_HANDLE)
+        {
+            vkDestroySampler(*m_Device, m_Samplers[Slot.Index], nullptr);
+        }
+        m_Samplers[Slot.Index] = Sampler;
+
+        VkDescriptorImageInfo ImageInfo{};
+        ImageInfo.sampler = Sampler;
+        ImageInfo.imageView = VK_NULL_HANDLE;
+        ImageInfo.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+        VkWriteDescriptorSet Write{};
+        Write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        Write.dstSet = m_DescriptorSet;
+        Write.dstBinding = Binding;
+        Write.dstArrayElement = Slot.Index;
+        Write.descriptorCount = 1;
+        Write.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
+        Write.pImageInfo = &ImageInfo;
+
+        vkUpdateDescriptorSets(*m_Device, 1, &Write, 0, nullptr);
+        return true;
     }
 }
