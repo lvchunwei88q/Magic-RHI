@@ -10,6 +10,7 @@ namespace RHI
     namespace
     {
         // Records whether a buffer view is raw (Stride 0) or structured, plus its D3D12 element fields.
+        // Raw views count 32-bit elements (bytes / 4); structured views count structure elements.
         struct BufferViewLayout
         {
             uint64_t FirstElement = 0;
@@ -90,13 +91,15 @@ namespace RHI
                         ": raw buffer view offset and size must be multiples of 4 bytes");
                     return false;
                 }
-                if (Offset > UINT32_MAX || ResolvedSize > UINT32_MAX)
+                const uint64_t FirstElement = Offset / 4;
+                const uint64_t NumElements = ResolvedSize / 4;
+                if (FirstElement > UINT32_MAX || NumElements > UINT32_MAX)
                 {
                     Core::ErrorCapture::Capture(std::string(FunctionName) +
-                        ": raw buffer view offset or size exceeds the D3D12 descriptor limit of 4 GiB");
+                        ": raw buffer view element index or count exceeds the D3D12 descriptor limit");
                     return false;
                 }
-                OutLayout = {Offset, ResolvedSize, 0, true};
+                OutLayout = {FirstElement, NumElements, 0, true};
                 return true;
             }
 
@@ -552,10 +555,11 @@ namespace RHI
             }
 
             D3D12_SHADER_RESOURCE_VIEW_DESC ViewDesc{};
-            ViewDesc.Format = DXGI_FORMAT_UNKNOWN;
+            // D3D12 requires R32_TYPELESS as the format of raw buffer views.
+            ViewDesc.Format = Layout.bRaw ? DXGI_FORMAT_R32_TYPELESS : DXGI_FORMAT_UNKNOWN;
             ViewDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
             ViewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-            ViewDesc.Buffer.FirstElement = static_cast<UINT>(Layout.FirstElement);
+            ViewDesc.Buffer.FirstElement = Layout.FirstElement;
             ViewDesc.Buffer.NumElements = static_cast<UINT>(Layout.NumElements);
             ViewDesc.Buffer.StructureByteStride = Layout.Stride;
             ViewDesc.Buffer.Flags = Layout.bRaw ? D3D12_BUFFER_SRV_FLAG_RAW : D3D12_BUFFER_SRV_FLAG_NONE;
@@ -628,9 +632,10 @@ namespace RHI
             }
 
             D3D12_UNORDERED_ACCESS_VIEW_DESC ViewDesc{};
-            ViewDesc.Format = DXGI_FORMAT_UNKNOWN;
+            // D3D12 requires R32_TYPELESS as the format of raw buffer views.
+            ViewDesc.Format = Layout.bRaw ? DXGI_FORMAT_R32_TYPELESS : DXGI_FORMAT_UNKNOWN;
             ViewDesc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
-            ViewDesc.Buffer.FirstElement = static_cast<UINT>(Layout.FirstElement);
+            ViewDesc.Buffer.FirstElement = Layout.FirstElement;
             ViewDesc.Buffer.NumElements = static_cast<UINT>(Layout.NumElements);
             ViewDesc.Buffer.StructureByteStride = Layout.Stride;
             ViewDesc.Buffer.Flags = Layout.bRaw ? D3D12_BUFFER_UAV_FLAG_RAW : D3D12_BUFFER_UAV_FLAG_NONE;
