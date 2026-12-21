@@ -9,6 +9,36 @@
 
 namespace
 {
+    void CaptureErrorAsFailure(const std::string& message)
+    {
+        std::cerr << message << '\n';
+        ++GetFailedCount();
+    }
+
+    int& GetExpectedCaptureCount()
+    {
+        static int count = 0;
+        return count;
+    }
+
+    void CaptureExpectedError(const std::string& message)
+    {
+        (void)message;
+        ++GetExpectedCaptureCount();
+    }
+
+    // Negative cases should capture exactly one error message and return false.
+    template <typename Callable>
+    void ExpectRejected(Callable&& callable, std::string_view message)
+    {
+        const int before = GetExpectedCaptureCount();
+        Core::ErrorCapture::RegisterCaptureFunction(CaptureExpectedError);
+        const bool bResult = callable();
+        Core::ErrorCapture::RegisterCaptureFunction(CaptureErrorAsFailure);
+        EXPECT_FALSE(bResult, message);
+        EXPECT_EQ(GetExpectedCaptureCount(), before + 1, "rejected descriptor reports one error");
+    }
+
     // -------------------------------------------------------------------------
     // Resource creation: buffers / textures, optionally placed in a memory pool.
     // -------------------------------------------------------------------------
@@ -139,6 +169,244 @@ namespace
     }
 
     // -------------------------------------------------------------------------
+    // Descriptor view creation: CBV / SRV / UAV / Sampler factory functions.
+    // -------------------------------------------------------------------------
+    void TestDescriptorViewCreation(RHI::Device* device, RHI::RHIType backend)
+    {
+        (void)backend;
+
+        // ---------------------------------------------------------------- Source resources
+        RHI::BufferDesc constantDesc{};
+        constantDesc.SizeInBytes = 1024;
+        constantDesc.BindFlags = RHI::BufferBindFlag::ConstantBuffer;
+        auto constantBuffer = device->CreateBuffer(constantDesc);
+        ASSERT_TRUE(constantBuffer, "create constant buffer");
+
+        RHI::BufferDesc rawDesc{};
+        rawDesc.SizeInBytes = 1024;
+        rawDesc.Stride = 0;
+        rawDesc.BindFlags = RHI::BufferBindFlag::ShaderResource | RHI::BufferBindFlag::UnorderedAccess;
+        auto rawBuffer = device->CreateBuffer(rawDesc);
+        ASSERT_TRUE(rawBuffer, "create raw storage buffer");
+
+        RHI::BufferDesc structuredDesc{};
+        structuredDesc.SizeInBytes = 1024;
+        structuredDesc.Stride = 16;
+        structuredDesc.BindFlags = RHI::BufferBindFlag::ShaderResource | RHI::BufferBindFlag::UnorderedAccess;
+        auto structuredBuffer = device->CreateBuffer(structuredDesc);
+        ASSERT_TRUE(structuredBuffer, "create structured storage buffer");
+
+        RHI::TextureDesc color2DDesc{};
+        color2DDesc.Format = RHI::RHITextureFormat::R8G8B8A8_UNORM;
+        color2DDesc.Width = 64;
+        color2DDesc.Height = 64;
+        color2DDesc.Depth = 1;
+        color2DDesc.MipLevels = 1;
+        color2DDesc.ArrayLayers = 1;
+        color2DDesc.SampleCount = 1;
+        color2DDesc.Usage = RHI::TextureUsage::ShaderResource | RHI::TextureUsage::UnorderedAccess;
+        auto color2D = device->CreateTexture(color2DDesc);
+        ASSERT_TRUE(color2D, "create 2D sampled/storage texture");
+
+        RHI::TextureDesc colorArrayDesc = color2DDesc;
+        colorArrayDesc.ArrayLayers = 2;
+        auto colorArray = device->CreateTexture(colorArrayDesc);
+        ASSERT_TRUE(colorArray, "create 2D array sampled/storage texture");
+
+        RHI::TextureDesc color3DDesc = color2DDesc;
+        color3DDesc.Width = 16;
+        color3DDesc.Height = 16;
+        color3DDesc.Depth = 4;
+        auto color3D = device->CreateTexture(color3DDesc);
+        ASSERT_TRUE(color3D, "create 3D sampled/storage texture");
+
+        // ---------------------------------------------------------------- Descriptor heap
+        const RHI::DescriptorPoolSize poolSizes[] = {
+            {RHI::RHIDescriptorQuotaType::UniformBuffer,     4},
+            {RHI::RHIDescriptorQuotaType::StorageBuffer,     8},
+            {RHI::RHIDescriptorQuotaType::SampledImage,      8},
+            {RHI::RHIDescriptorQuotaType::StorageImage,      8},
+            {RHI::RHIDescriptorQuotaType::UniformTexelBuffer, 1},
+            {RHI::RHIDescriptorQuotaType::Sampler,           2},
+        };
+        RHI::DescriptorPoolCreateInfo createInfo{};
+        createInfo.PoolSizeCount = static_cast<uint32_t>(sizeof(poolSizes) / sizeof(poolSizes[0]));
+        createInfo.PoolSizes = poolSizes;
+
+        auto descriptorHeap = device->CreateDescriptorHeap(createInfo);
+        ASSERT_TRUE(descriptorHeap, "create descriptor heap for views");
+
+        const RHI::RHIDescriptorSlot cbvSlot       = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::UniformBuffer);
+        const RHI::RHIDescriptorSlot samplerSlot   = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::Sampler);
+        const RHI::RHIDescriptorSlot rawSrvSlot    = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::StorageBuffer);
+        const RHI::RHIDescriptorSlot structSrvSlot = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::StorageBuffer);
+        const RHI::RHIDescriptorSlot rawUavSlot    = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::StorageBuffer);
+        const RHI::RHIDescriptorSlot structUavSlot = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::StorageBuffer);
+        const RHI::RHIDescriptorSlot srv2DSlot     = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::SampledImage);
+        const RHI::RHIDescriptorSlot srvArraySlot  = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::SampledImage);
+        const RHI::RHIDescriptorSlot srv3DSlot     = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::SampledImage);
+        const RHI::RHIDescriptorSlot uav2DSlot     = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::StorageImage);
+        const RHI::RHIDescriptorSlot uavArraySlot  = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::StorageImage);
+        const RHI::RHIDescriptorSlot uav3DSlot     = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::StorageImage);
+        const RHI::RHIDescriptorSlot texelSlot     = descriptorHeap->AllocateSlot(RHI::RHIDescriptorQuotaType::UniformTexelBuffer);
+
+        ASSERT_TRUE(cbvSlot.IsValid() && samplerSlot.IsValid(), "allocate CBV and sampler slots");
+        ASSERT_TRUE(rawSrvSlot.IsValid() && structSrvSlot.IsValid() && rawUavSlot.IsValid() && structUavSlot.IsValid(),
+                    "allocate storage buffer slots");
+        ASSERT_TRUE(srv2DSlot.IsValid() && srvArraySlot.IsValid() && srv3DSlot.IsValid(),
+                    "allocate sampled image slots");
+        ASSERT_TRUE(uav2DSlot.IsValid() && uavArraySlot.IsValid() && uav3DSlot.IsValid(),
+                    "allocate storage image slots");
+        ASSERT_TRUE(texelSlot.IsValid(), "allocate texel buffer slot");
+
+        // ---------------------------------------------------------------- Constant buffer view
+        RHI::ConstantBufferViewDesc cbvDesc{};
+        cbvDesc.Buffer = constantBuffer.get();
+        cbvDesc.Offset = 0;
+        cbvDesc.SizeInBytes = 0; // Use the remaining buffer size.
+        EXPECT_TRUE(descriptorHeap->CreateConstantBufferView(cbvSlot, cbvDesc),
+                    "create CBV covering the remaining buffer size");
+
+        cbvDesc.Offset = 256;
+        cbvDesc.SizeInBytes = 256;
+        EXPECT_TRUE(descriptorHeap->CreateConstantBufferView(cbvSlot, cbvDesc),
+                    "create CBV with an explicit subrange");
+
+        // ---------------------------------------------------------------- Shader resource view
+        RHI::ShaderResourceViewDesc srvDesc{};
+        srvDesc.Buffer = rawBuffer.get();
+        srvDesc.Offset = 256;
+        srvDesc.SizeInBytes = 256;
+        EXPECT_TRUE(descriptorHeap->CreateShaderResourceView(rawSrvSlot, srvDesc),
+                    "create raw buffer SRV");
+
+        srvDesc.Buffer = structuredBuffer.get();
+        EXPECT_TRUE(descriptorHeap->CreateShaderResourceView(structSrvSlot, srvDesc),
+                    "create structured buffer SRV");
+
+        RHI::ShaderResourceViewDesc textureSrvDesc{};
+        textureSrvDesc.Texture = color2D.get();
+        EXPECT_TRUE(descriptorHeap->CreateShaderResourceView(srv2DSlot, textureSrvDesc),
+                    "create 2D texture SRV");
+        textureSrvDesc.Texture = colorArray.get();
+        EXPECT_TRUE(descriptorHeap->CreateShaderResourceView(srvArraySlot, textureSrvDesc),
+                    "create 2D array texture SRV");
+        textureSrvDesc.Texture = color3D.get();
+        EXPECT_TRUE(descriptorHeap->CreateShaderResourceView(srv3DSlot, textureSrvDesc),
+                    "create 3D texture SRV");
+
+        // Overwriting the same slot requires Vulkan to destroy the old image view.
+        textureSrvDesc.Texture = color2D.get();
+        EXPECT_TRUE(descriptorHeap->CreateShaderResourceView(srv2DSlot, textureSrvDesc),
+                    "overwrite an existing texture SRV slot");
+
+        // ---------------------------------------------------------------- Unordered access view
+        RHI::UnorderedAccessViewDesc uavDesc{};
+        uavDesc.Buffer = rawBuffer.get();
+        uavDesc.Offset = 256;
+        uavDesc.SizeInBytes = 256;
+        EXPECT_TRUE(descriptorHeap->CreateUnorderedAccessView(rawUavSlot, uavDesc),
+                    "create raw buffer UAV");
+
+        uavDesc.Buffer = structuredBuffer.get();
+        EXPECT_TRUE(descriptorHeap->CreateUnorderedAccessView(structUavSlot, uavDesc),
+                    "create structured buffer UAV");
+
+        RHI::UnorderedAccessViewDesc textureUavDesc{};
+        textureUavDesc.Texture = color2D.get();
+        EXPECT_TRUE(descriptorHeap->CreateUnorderedAccessView(uav2DSlot, textureUavDesc),
+                    "create 2D texture UAV");
+        textureUavDesc.Texture = colorArray.get();
+        EXPECT_TRUE(descriptorHeap->CreateUnorderedAccessView(uavArraySlot, textureUavDesc),
+                    "create 2D array texture UAV");
+        textureUavDesc.Texture = color3D.get();
+        EXPECT_TRUE(descriptorHeap->CreateUnorderedAccessView(uav3DSlot, textureUavDesc),
+                    "create 3D texture UAV");
+
+        // ---------------------------------------------------------------- Sampler descriptor
+        RHI::SamplerStateDesc samplerDesc{};
+        EXPECT_TRUE(descriptorHeap->CreateSampler(samplerSlot, samplerDesc),
+                    "create sampler descriptor");
+
+        // ---------------------------------------------------------------- Descriptions that should be rejected
+        ExpectRejected([&] {
+            RHI::ConstantBufferViewDesc emptyDesc{};
+            return descriptorHeap->CreateConstantBufferView(cbvSlot, emptyDesc);
+        }, "CBV rejects a null buffer");
+
+        ExpectRejected([&] {
+            return descriptorHeap->CreateConstantBufferView(rawSrvSlot, cbvDesc);
+        }, "CBV rejects a slot of the wrong descriptor type");
+
+        ExpectRejected([&] {
+            RHI::ConstantBufferViewDesc badDesc = cbvDesc;
+            badDesc.Buffer = constantBuffer.get();
+            badDesc.Offset = 128; // Not 256-byte aligned.
+            badDesc.SizeInBytes = 256;
+            return descriptorHeap->CreateConstantBufferView(cbvSlot, badDesc);
+        }, "CBV rejects a misaligned offset");
+
+        ExpectRejected([&] {
+            RHI::ConstantBufferViewDesc badDesc = cbvDesc;
+            badDesc.Buffer = constantBuffer.get();
+            badDesc.Offset = 0;
+            badDesc.SizeInBytes = 128; // Not a multiple of 256.
+            return descriptorHeap->CreateConstantBufferView(cbvSlot, badDesc);
+        }, "CBV rejects a non-256-byte size");
+
+        ExpectRejected([&] {
+            RHI::ConstantBufferViewDesc badDesc = cbvDesc;
+            badDesc.Buffer = constantBuffer.get();
+            badDesc.Offset = constantBuffer->GetSize();
+            badDesc.SizeInBytes = 0;
+            return descriptorHeap->CreateConstantBufferView(cbvSlot, badDesc);
+        }, "CBV rejects a range outside the buffer");
+
+        ExpectRejected([&] {
+            RHI::ShaderResourceViewDesc badDesc{};
+            badDesc.Buffer = rawBuffer.get();
+            badDesc.Texture = color2D.get();
+            return descriptorHeap->CreateShaderResourceView(rawSrvSlot, badDesc);
+        }, "SRV rejects a description setting both Buffer and Texture");
+
+        ExpectRejected([&] {
+            RHI::ShaderResourceViewDesc badDesc{};
+            return descriptorHeap->CreateShaderResourceView(rawSrvSlot, badDesc);
+        }, "SRV rejects a description setting neither Buffer nor Texture");
+
+        ExpectRejected([&] {
+            RHI::ShaderResourceViewDesc badDesc{};
+            badDesc.Buffer = rawBuffer.get();
+            badDesc.Offset = 258; // Not 4-byte aligned.
+            badDesc.SizeInBytes = 4;
+            return descriptorHeap->CreateShaderResourceView(rawSrvSlot, badDesc);
+        }, "raw buffer SRV rejects a misaligned offset");
+
+        ExpectRejected([&] {
+            RHI::ShaderResourceViewDesc badDesc{};
+            badDesc.Buffer = structuredBuffer.get();
+            badDesc.Offset = 256;
+            badDesc.SizeInBytes = 24; // Not a multiple of the 16-byte stride.
+            return descriptorHeap->CreateShaderResourceView(structSrvSlot, badDesc);
+        }, "structured buffer SRV rejects a size not aligned to stride");
+
+        ExpectRejected([&] {
+            RHI::ShaderResourceViewDesc badDesc{};
+            badDesc.Buffer = rawBuffer.get();
+            badDesc.Offset = 256;
+            badDesc.SizeInBytes = 256;
+            return descriptorHeap->CreateShaderResourceView(texelSlot, badDesc);
+        }, "SRV rejects a texel buffer slot (texel buffers are not supported yet)");
+
+        device->DeleteBuffer(constantBuffer);
+        device->DeleteBuffer(rawBuffer);
+        device->DeleteBuffer(structuredBuffer);
+        device->DeleteTexture(color2D);
+        device->DeleteTexture(colorArray);
+        device->DeleteTexture(color3D);
+    }
+
+    // -------------------------------------------------------------------------
     // Root signature / pipeline layout creation.
     // -------------------------------------------------------------------------
     void TestRootSignatureCreation(RHI::Device* device, RHI::RHIType backend)
@@ -160,16 +428,14 @@ namespace
 
         TestResourceCreation(device.get(), backend);
         TestDescriptorPoolCreation(device.get(), backend);
+        TestDescriptorViewCreation(device.get(), backend);
         TestRootSignatureCreation(device.get(), backend);
     }
 
     void TestResourceDescriptorRootSig()
     {
         Core::SubsystemControl::Init();
-        Core::ErrorCapture::RegisterCaptureFunction([](const std::string& message) {
-            std::cerr << message << '\n';
-            ++GetFailedCount();
-        });
+        Core::ErrorCapture::RegisterCaptureFunction(CaptureErrorAsFailure);
 
         const auto available = RHI::GetBestAvailableRHI();
         bool tested = false;
