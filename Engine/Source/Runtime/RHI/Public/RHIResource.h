@@ -303,51 +303,6 @@ namespace RHI
         TextureDesc m_Desc;
     };
 
-    class RHI_API RHIConstantBufferView : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIConstantBufferView() : RHIResource(RRT_ConstantBufferView) {}
-
-        /**
-         * @brief
-         * @return
-         */
-        virtual uint64_t GetGPUVirtualAddress() const = 0;
-    };
-
-    class RHI_API RHIShaderResourceView : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIShaderResourceView() : RHIResource(RRT_ShaderResourceView) {}
-
-        /**
-         * @brief
-         * @return
-         */
-        virtual uint64_t GetGPUVirtualAddress() const = 0;
-    };
-
-    class RHI_API RHIUnorderedAccessView : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIUnorderedAccessView() : RHIResource(RRT_UnorderedAccessView) {}
-
-        /**
-         * @brief
-         * @return
-         */
-        virtual uint64_t GetGPUVirtualAddress() const = 0;
-    };
-
     class RHI_API RHIRenderTargetView : public RHIResource
     {
     public:

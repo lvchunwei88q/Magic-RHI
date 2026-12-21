@@ -519,47 +519,6 @@ namespace RHI
         return GetTextureSizeInBytes(GetDesc());
     }
 
-    uint64_t ConstantBufferViewVulKan::GetGPUVirtualAddress() const
-    {
-        return m_Offset;
-    }
-
-    ShaderResourceViewVulKan::~ShaderResourceViewVulKan()
-    {
-        if (m_ImageView != VK_NULL_HANDLE)
-        {
-            vkDestroyImageView(GetDevice(), m_ImageView, nullptr);
-            m_ImageView = VK_NULL_HANDLE;
-        }
-    }
-
-    uint64_t ShaderResourceViewVulKan::GetGPUVirtualAddress() const
-    {
-        if (m_Buffer != VK_NULL_HANDLE)
-        {
-            return m_Offset;
-        }
-        return (uint64_t)m_ImageView;
-    }
-
-    UnorderedAccessViewVulKan::~UnorderedAccessViewVulKan()
-    {
-        if (m_ImageView != VK_NULL_HANDLE)
-        {
-            vkDestroyImageView(GetDevice(), m_ImageView, nullptr);
-            m_ImageView = VK_NULL_HANDLE;
-        }
-    }
-
-    uint64_t UnorderedAccessViewVulKan::GetGPUVirtualAddress() const
-    {
-        if (m_Buffer != VK_NULL_HANDLE)
-        {
-            return m_Offset;
-        }
-        return (uint64_t)m_ImageView;
-    }
-
     RenderTargetViewVulKan::~RenderTargetViewVulKan()
     {
         vkDestroyImageView(GetDevice(), m_ImageView, nullptr);

@@ -77,54 +77,6 @@ namespace RHI
     };
 
     // ==================================================== View
-    class ConstantBufferViewD3D12 : public RHIConstantBufferView
-    {
-    public:
-        ConstantBufferViewD3D12(D3D12_GPU_VIRTUAL_ADDRESS gpuAddress)
-            : m_GPUAddress(gpuAddress) {}
-        ~ConstantBufferViewD3D12() override = default;
-
-        const D3D12_CPU_DESCRIPTOR_HANDLE* GetCPUDescriptorHandle() const { return &m_CPUHandle; }
-        void SetCPUDescriptorHandle(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle) { m_CPUHandle = cpuHandle; }
-        uint64_t GetGPUVirtualAddress() const override { return (uint64_t)m_GPUAddress; }
-
-    private:
-        D3D12_CPU_DESCRIPTOR_HANDLE m_CPUHandle;
-        D3D12_GPU_VIRTUAL_ADDRESS m_GPUAddress;
-    };
-
-    class ShaderResourceViewD3D12 : public RHIShaderResourceView
-    {
-    public:
-        ShaderResourceViewD3D12(D3D12_GPU_VIRTUAL_ADDRESS gpuAddress)
-            : m_GPUAddress(gpuAddress) {}
-        ~ShaderResourceViewD3D12() override = default;
-
-        const D3D12_CPU_DESCRIPTOR_HANDLE* GetCPUDescriptorHandle() const { return &m_CPUHandle; }
-        void SetCPUDescriptorHandle(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle) { m_CPUHandle = cpuHandle; }
-        uint64_t GetGPUVirtualAddress() const override { return (uint64_t)m_GPUAddress; }
-
-    private:
-        D3D12_CPU_DESCRIPTOR_HANDLE m_CPUHandle;
-        D3D12_GPU_VIRTUAL_ADDRESS m_GPUAddress;
-    };
-
-    class UnorderedAccessViewD3D12 : public RHIUnorderedAccessView
-    {
-    public:
-        UnorderedAccessViewD3D12(D3D12_GPU_VIRTUAL_ADDRESS gpuAddress)
-            : m_GPUAddress(gpuAddress) {}
-        ~UnorderedAccessViewD3D12() override = default;
-
-        const D3D12_CPU_DESCRIPTOR_HANDLE* GetCPUDescriptorHandle() const { return &m_CPUHandle; }
-        void SetCPUDescriptorHandle(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle) { m_CPUHandle = cpuHandle; }
-        uint64_t GetGPUVirtualAddress() const override { return (uint64_t)m_GPUAddress; }
-
-    private:
-        D3D12_CPU_DESCRIPTOR_HANDLE m_CPUHandle;
-        D3D12_GPU_VIRTUAL_ADDRESS m_GPUAddress;
-    };
-
     class RenderTargetViewD3D12 : public RHIRenderTargetView
     {
     public:
