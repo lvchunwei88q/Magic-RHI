@@ -58,8 +58,8 @@ namespace RHI
         /** Sampler heap (null when the pool has no sampler quota). */
         ID3D12DescriptorHeap* GetSamplerHeap() const { return m_SamplerHeap.Get(); }
 
-        UINT GetResourceDescriptorSize() const { return m_ResourceDescriptorSize; }
-        UINT GetSamplerDescriptorSize() const { return m_SamplerDescriptorSize; }
+        UINT GetResourceDescriptorStride() const { return m_ResourceDescriptorStride; }
+        UINT GetSamplerDescriptorStride() const { return m_SamplerDescriptorStride; }
 
         /**
          * @brief Get the region of one quota type in the current descriptor heap.
@@ -86,13 +86,13 @@ namespace RHI
         bool ResolveSlot(const RHIDescriptorSlot& Slot,
                          ID3D12DescriptorHeap*& OutHeap,
                          uint32_t& OutHeapIndex,
-                         UINT& OutDescriptorSize) const;
+                         UINT& OutDescriptorStride) const;
 
         ComPtr<ID3D12DescriptorHeap> m_ResourceHeap;
         ComPtr<ID3D12DescriptorHeap> m_SamplerHeap;
 
-        UINT m_ResourceDescriptorSize = 0;
-        UINT m_SamplerDescriptorSize = 0;
+        UINT m_ResourceDescriptorStride = 0;
+        UINT m_SamplerDescriptorStride = 0;
 
         DescriptorHeapTypeD3D12 m_HeapType = DescriptorHeapTypeD3D12::None;
 

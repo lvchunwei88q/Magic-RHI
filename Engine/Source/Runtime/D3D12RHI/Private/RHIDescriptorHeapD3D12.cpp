@@ -69,7 +69,7 @@ namespace RHI
 
             ThrowIfFailed(InDevice->CreateDescriptorHeap(&HeapDesc, IID_PPV_ARGS(&m_ResourceHeap)));
 
-            m_ResourceDescriptorSize =
+            m_ResourceDescriptorStride =
                 InDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
             // Mark the resource heap type.
@@ -83,7 +83,7 @@ namespace RHI
 
             ThrowIfFailed(InDevice->CreateDescriptorHeap(&HeapDesc, IID_PPV_ARGS(&m_SamplerHeap)));
 
-            m_SamplerDescriptorSize =
+            m_SamplerDescriptorStride =
                 InDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
 
             // Mark the sampler heap type.
@@ -107,14 +107,14 @@ namespace RHI
     {
         ID3D12DescriptorHeap* Heap = nullptr;
         uint32_t HeapIndex = 0;
-        UINT DescriptorSize = 0;
-        if (!ResolveSlot(Slot, Heap, HeapIndex, DescriptorSize))
+        UINT DescriptorStride = 0;
+        if (!ResolveSlot(Slot, Heap, HeapIndex, DescriptorStride))
         {
             return D3D12_CPU_DESCRIPTOR_HANDLE{};
         }
 
         D3D12_CPU_DESCRIPTOR_HANDLE Handle = Heap->GetCPUDescriptorHandleForHeapStart();
-        Handle.ptr += static_cast<SIZE_T>(HeapIndex) * DescriptorSize;
+        Handle.ptr += static_cast<SIZE_T>(HeapIndex) * DescriptorStride;
         return Handle;
     }
 
@@ -122,25 +122,25 @@ namespace RHI
     {
         ID3D12DescriptorHeap* Heap = nullptr;
         uint32_t HeapIndex = 0;
-        UINT DescriptorSize = 0;
-        if (!ResolveSlot(Slot, Heap, HeapIndex, DescriptorSize))
+        UINT DescriptorStride = 0;
+        if (!ResolveSlot(Slot, Heap, HeapIndex, DescriptorStride))
         {
             return D3D12_GPU_DESCRIPTOR_HANDLE{};
         }
 
         D3D12_GPU_DESCRIPTOR_HANDLE Handle = Heap->GetGPUDescriptorHandleForHeapStart();
-        Handle.ptr += static_cast<UINT64>(HeapIndex) * DescriptorSize;
+        Handle.ptr += static_cast<UINT64>(HeapIndex) * DescriptorStride;
         return Handle;
     }
 
     bool DescriptorHeapD3D12::ResolveSlot(const RHIDescriptorSlot& Slot,
                                           ID3D12DescriptorHeap*& OutHeap,
                                           uint32_t& OutHeapIndex,
-                                          UINT& OutDescriptorSize) const
+                                          UINT& OutDescriptorStride) const
     {
         OutHeap = nullptr;
         OutHeapIndex = 0;
-        OutDescriptorSize = 0;
+        OutDescriptorStride = 0;
 
         if (!Slot.IsValid() || Slot.Heap != static_cast<const RHIDescriptorHeap*>(this))
         {
@@ -156,12 +156,12 @@ namespace RHI
         if (Region.HeapType == DescriptorHeapTypeD3D12::SamplerHeap)
         {
             OutHeap = m_SamplerHeap.Get();
-            OutDescriptorSize = m_SamplerDescriptorSize;
+            OutDescriptorStride = m_SamplerDescriptorStride;
         }
         else if (Region.HeapType == DescriptorHeapTypeD3D12::ResourceHeap)
         {
             OutHeap = m_ResourceHeap.Get();
-            OutDescriptorSize = m_ResourceDescriptorSize;
+            OutDescriptorStride = m_ResourceDescriptorStride;
         }
 
         if (OutHeap == nullptr)
