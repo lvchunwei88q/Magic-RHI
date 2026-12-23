@@ -2,8 +2,10 @@
 
 #include "Common/RHI_API.h"
 #include "Common/RHIConfig.h"
-#include "Common/RHITypes.h"
+#include "Common/RHITextureFormat.h"
+#include "Common/RHIResourceState.h"
 #include "Common/RHIDefinitions.h"
+#include <Utilities/EnumClassFlags.h>
 #include "Common/RHIResourceBase.h"
 #include "RHIMemoryPool.h" // RHIMemoryHeapType used by BufferDesc/RHIBuffer
 #include <Common/Checker.h>
@@ -39,6 +41,23 @@ namespace RHI
     //
     // Buffers
     //
+
+    /**
+     * @brief
+     */
+    enum class BufferBindFlag : uint32_t
+    {
+    	None           = 0,			 // 无绑定标志
+    	VertexBuffer   = 0x1 << 0,   // 顶点缓冲区
+    	IndexBuffer    = 0x1 << 1,   // 索引缓冲区
+    	ConstantBuffer = 0x1 << 2,   // 常量缓冲区
+    	ShaderResource = 0x1 << 3,   // 着色器资源视图 (SRV)
+    	UnorderedAccess= 0x1 << 4,   // 无序访问视图 (UAV)
+    	RenderTarget   = 0x1 << 5,   // 渲染目标
+    	DepthStencil   = 0x1 << 6,   // 深度模板
+    	StreamOutput   = 0x1 << 7,   // 流输出
+    };
+    ENUM_CLASS_FLAGS(BufferBindFlag);
 
     /**
      * @brief
@@ -188,6 +207,27 @@ namespace RHI
          */
         virtual ~RHIComputeShader() = default;
     };
+
+    /**
+     * @brief What a texture will be used for over its whole lifetime.
+     *
+     * Stated by the caller at creation time because neither backend lets usage be added later:
+     * Vulkan fixes VK_IMAGE_USAGE_* inside VkImageCreateInfo, D3D12 fixes D3D12_RESOURCE_FLAG_*
+     * inside the resource description. Deriving it from InitialState would be a guess, and a wrong
+     * guess fails at draw time on one backend only - which is exactly what this layer exists to
+     * prevent.
+     */
+    enum class TextureUsage : uint32_t
+    {
+        None            = 0,
+        ShaderResource  = 0x1,   // Read by a shader (sampled)
+        RenderTarget    = 0x2,   // Color attachment
+        DepthStencil    = 0x4,   // Depth and/or stencil attachment
+        UnorderedAccess = 0x8,   // Read-write inside a shader
+        CopySource      = 0x10,  // Source of a transfer
+        CopyDest        = 0x20,  // Destination of a transfer
+    };
+    ENUM_CLASS_FLAGS(TextureUsage);
 
     /**
      * @brief Texture Description.

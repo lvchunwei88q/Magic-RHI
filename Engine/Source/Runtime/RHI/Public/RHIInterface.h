@@ -11,6 +11,7 @@
 #include "RHIResource.h"
 #include "RHIMemoryPool.h"
 #include "RHIDescriptorHeap.h"
+#include "RHICommandList.h"
 
 // form core minimal
 #include <CoreMinimal.h>

@@ -10,9 +10,51 @@
 #include <vector>
 #include <memory>
 #include <atomic>
+#include <cstdint>
+#include <Utilities/EnumClassFlags.h>
 
 namespace RHI
 {
+    /**
+     * @brief Command Type.
+     */
+    enum class RHICmdType : uint8_t
+    {
+    	Graphics,
+    	Compute,
+    	Copy
+    };
+
+    /**
+     * @brief Resource Barrier Type.
+     */
+    enum class ResourceBarrierType : uint8_t
+    {
+    	Transition,  // Transition Barrier
+    	Aliasing,    // Aliasing Barrier
+    	UAV          // UAVBarrier
+    };
+
+    /**
+     * @brief Resource Type.
+     */
+    enum class BarrierResourceType : uint8_t
+    {
+    	Texture, // Texture
+    	Buffer  // Buffer
+    };
+
+    /**
+     * @brief Resource Barrier Flags.
+     */
+    enum class ResourceBarrierFlags : uint8_t
+    {
+    	None       = 0,
+    	BeginOnly  = 0x1,  // Begin Only Barrier
+    	EndOnly    = 0x2   // End Only Barrier
+    };
+    ENUM_CLASS_FLAGS(ResourceBarrierFlags);
+
     /**
      * @brief Resource Transition Barrier Description.
      */
@@ -72,6 +114,42 @@ namespace RHI
     };
 
     /**
+     * @brief
+     */
+    enum class RHIClearFlags : uint8_t
+    {
+        None = 0,
+        Depth = 1 << 0,      			// 0b0001 (1)
+        Stencil = 1 << 1,    			// 0b0010 (2)
+        DepthStencil = Depth | Stencil  // 0b0011 (3)
+    };
+    ENUM_CLASS_FLAGS(RHIClearFlags);
+
+    /**
+     * @brief How an attachment is treated when a rendering scope begins.
+     *
+     * Vulkan maps these straight to VkAttachmentLoadOp. D3D12 has no render-pass concept, so the
+     * backend translates them into commands: Load emits nothing, Clear emits ClearRenderTargetView /
+     * ClearDepthStencilView. DontCare is an explicit permission to keep the previous contents on
+     * D3D12 (which cannot express "discard") and is a real discard hint on Vulkan.
+     */
+    enum class RHILoadOp : uint8_t
+    {
+        Load = 0,       // Preserve the previous contents
+        Clear = 1,      // Clear to the value carried by the attachment description
+        DontCare = 2    // Contents are undefined; the backend may skip loading them
+    };
+
+    /**
+     * @brief How an attachment is treated when a rendering scope ends.
+     */
+    enum class RHIStoreOp : uint8_t
+    {
+        Store = 0,      // Keep the rendered contents
+        DontCare = 1    // Contents may be discarded after the scope
+    };
+
+    /**
      * @brief One color attachment of a rendering scope.
      */
     struct RHIRenderAttachmentDesc
@@ -116,6 +194,57 @@ namespace RHI
         RHIRenderAttachmentDesc ColorAttachments[MAX_RENDER_TARGETS] = {};                   // Color attachments
         RHIDepthStencilAttachmentDesc DepthStencil{};                                        // Optional depth-stencil
         RHIRenderArea RenderArea{};                                                          // 0 size = full extent
+    };
+
+    /**
+     * @brief
+     */
+    enum class RHIPrimitiveTopology : uint8_t
+    {
+    	Undefined,
+    	PointList,
+    	LineList,
+    	LineStrip,
+    	TriangleList,
+    	TriangleStrip,
+    	LineListAdj,
+    	LineStripAdj,
+    	TriangleListAdj,
+    	TriangleStripAdj,
+    	ControlPointPatchList
+    };
+
+    /**
+     * @brief
+     */
+    enum class RHIIndexFormat : uint8_t
+    {
+    	Uint16,
+    	Uint32
+    };
+
+    /**
+     * @brief
+     */
+    struct RHIRect
+    {
+    	float left;
+    	float top;
+    	float right;
+    	float bottom;
+    };
+
+    /**
+     * @brief
+     */
+    struct RHIViewport
+    {
+    	float topLeftX;
+    	float topLeftY;
+    	float width;
+    	float height;
+    	float minDepth;
+    	float maxDepth;
     };
 
     class RHI_API RHICommandPool 

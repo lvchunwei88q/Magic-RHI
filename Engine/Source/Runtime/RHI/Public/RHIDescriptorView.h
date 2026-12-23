@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RHIResource.h"
+#include "Common/RHITypes.h"
 
 #include <cstdint>
 
@@ -55,6 +56,29 @@ namespace RHI
 
         // Number of bytes covered by the view; 0 means the remaining size.
         uint64_t SizeInBytes = 0;
+    };
+
+    /**
+     * @brief
+     */
+    enum class SamplerFilter : uint8_t
+    {
+    	Point,
+    	Bilinear,
+    	Trilinear,
+    	Anisotropic
+    };
+
+    /**
+     * @brief
+     */
+    enum class SamplerAddressMode : uint8_t
+    {
+    	Wrap,
+    	Mirror,
+    	Clamp,
+    	Border,
+    	MirrorOnce
     };
 
     /**

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <d3d12.h>
-#include <Common/RHITypes.h>
+#include <Common/RHIResourceState.h>
 
 namespace RHI
 {

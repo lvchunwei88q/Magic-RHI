@@ -1,7 +1,8 @@
 #pragma once
 
 #include <vulkan/vulkan.h>
-#include <Common/RHITypes.h>
+#include <Common/RHIResourceState.h>
+#include <Common/RHITextureFormat.h>
 
 namespace RHI
 {

@@ -1,12 +1,79 @@
 #pragma once
 
 #include "Common/RHI_API.h"
-#include "Common/RHITypes.h"
+#include <cstdint>
+#include <Utilities/EnumClassFlags.h>
 #include <vector>
 
 namespace RHI
 {
     class Device; // forward declaration
+
+    /**
+     * @brief 根参数类型。
+     * 根签名描述 Shader 的资源布局，包括描述符表、常量缓冲区、CBV、SRV、UAV 等。
+     */
+    enum class RootParameterType : uint8_t
+    {
+    	DescriptorTable,
+    	Constants,
+    	CBV,
+    	SRV,
+    	UAV
+    };
+
+    /**
+     * @brief 描述符表类型。采样器只能在描述符表中使用。
+     */
+    enum class DescriptorRangeType : uint32_t
+    {
+        SRV     = 0,  // 着色器资源视图（纹理、结构化缓冲区等） - 只读
+        UAV     = 1,  // 无序访问视图 - 可读写
+        CBV     = 2,  // 常量缓冲区视图
+        Sampler = 3,  // 采样器（纹理采样状态）
+    };
+
+    /**
+     * @brief
+     */
+    enum class RootSignatureFlags : uint32_t
+    {
+    	None = 0, // None - default
+
+    	// ===== Pipeline state control =====
+    	AllowInputAssemblerInputLayout = 0x1,
+    	AllowStreamOutput = 0x2,
+
+    	// ===== Stage access control =====
+        DenyVertexShaderRootAccess       = 0x4,    // Prohibit VS 
+        DenyHullShaderRootAccess         = 0x8,    // Prohibit HS
+        DenyDomainShaderRootAccess       = 0x10,   // Prohibit DS
+        DenyGeometryShaderRootAccess     = 0x20,   // Prohibit GS
+        DenyPixelShaderRootAccess        = 0x40,   // Prohibit PS
+        DenyComputeShaderRootAccess      = 0x200,  // Prohibit CS
+
+    	// ===== Mesh Shading pipeline =====
+    	AllowAmplificationShaderRootAccess  = 0x80, // Allow AM（放大着色器）
+    	AllowMeshShaderRootAccess        	= 0x100, // Allow MS（网格着色器）
+    };
+    ENUM_CLASS_FLAGS(RootSignatureFlags);
+
+    /**
+     * @brief
+     */
+    enum class ShaderVisibility : uint8_t
+    {
+        None = 0, 	           // None
+        All = 1, 	           // Visible in all stages
+        Vertex = 2,            // Vertex shader only
+        Hull = 3,              // Hull shader only
+        Domain = 4,            // Domain shader only
+        Geometry = 5,          // Geometry shader only
+        Pixel = 6,             // Pixel shader only
+        Amplification = 7,     // Amplification shader only
+        Mesh = 8,              // Mesh shader only
+        Compute = 9,           // Compute shader only
+    };
 
     /**
      * @brief RootSignature layout, descriptor heap data, and binding relationship overview.
