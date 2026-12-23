@@ -3,9 +3,6 @@
 #include <cstddef>
 #include <Utilities/EnumClassFlags.h>
 
-#define MAX_uint32_t 0xFFFFFFFF
-#define MAX_uint8_t 0xFF
-
 namespace RHI
 {
 
