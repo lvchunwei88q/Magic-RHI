@@ -13,6 +13,111 @@
 
 namespace RHI
 {
+    /**
+     * @brief Resource Transition Barrier Description.
+     */
+    struct ResourceTransitionBarrier
+    {
+        class RHIResource*          pResource       = nullptr;     // Resource Pointer
+        uint32_t                    Subresource     = UINT_INITIAL_VALUE;   // Subresource Index (-1 for all)
+        RHIResourceState            StateBefore     = RHIResourceState::Common;   // State Before Transition
+        RHIResourceState            StateAfter      = RHIResourceState::Common;    // State After Transition
+    };
+
+    /**
+     * @brief Resource Aliasing Barrier Description.
+     */
+    struct ResourceAliasingBarrier
+    {
+        class RHIResource* pResourceBefore = nullptr;  // Resource Before Transition
+        class RHIResource* pResourceAfter  = nullptr;   // Resource After Transition
+    };
+
+    /**
+     * @brief UAV Barrier Description.
+     */
+    struct ResourceUAVBarrier
+    {
+        class RHIResource* pResource = nullptr;  // UAV Resource（can be nullptr）
+    };
+
+    /**
+     * @brief Resource Barrier Description.
+     */
+    struct BarrierDesc
+    {
+        ResourceBarrierType   Type              = ResourceBarrierType::Transition;
+        BarrierResourceType   ResourceType      = BarrierResourceType::Buffer;
+        ResourceBarrierFlags  Flags             = ResourceBarrierFlags::None;
+        union
+        {
+            ResourceTransitionBarrier Transition;
+            ResourceAliasingBarrier   Aliasing;
+            ResourceUAVBarrier        UAV;
+        };
+    };
+
+    /**
+     * @brief Render area of a rendering scope.
+     *
+     * Width or Height of zero means "the full extent of the attachments": Vulkan takes the size from
+     * the first attachment, D3D12 passes a null rect, which also clears the whole resource.
+     */
+    struct RHIRenderArea
+    {
+        uint32_t X      = UINT_INITIAL_VALUE;   // Offset X
+        uint32_t Y      = UINT_INITIAL_VALUE;   // Offset Y
+        uint32_t Width  = UINT_INITIAL_VALUE;   // 0 = full attachment width
+        uint32_t Height = UINT_INITIAL_VALUE;   // 0 = full attachment height
+    };
+
+    /**
+     * @brief One color attachment of a rendering scope.
+     */
+    struct RHIRenderAttachmentDesc
+    {
+        class RHIRenderTargetView* pView = nullptr;                     // Attachment view
+        RHILoadOp  LoadOp  = RHILoadOp::Load;                           // Load / Clear / DontCare
+        RHIStoreOp StoreOp = RHIStoreOp::Store;                         // Store / DontCare
+        float ClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };               // Used when LoadOp is Clear
+    };
+
+    /**
+     * @brief Depth-stencil attachment of a rendering scope.
+     *
+     * A null pView means the scope has no depth-stencil attachment; in that case every other field
+     * must keep its default, otherwise the description contradicts itself.
+     */
+    struct RHIDepthStencilAttachmentDesc
+    {
+        class RHIDepthStencilView* pView = nullptr;                     // Attachment view (nullptr = none)
+        RHILoadOp  DepthLoadOp      = RHILoadOp::Load;                  // Depth load operation
+        RHIStoreOp DepthStoreOp     = RHIStoreOp::Store;                // Depth store operation
+        RHILoadOp  StencilLoadOp    = RHILoadOp::Load;                  // Stencil load operation
+        RHIStoreOp StencilStoreOp   = RHIStoreOp::Store;                // Stencil store operation
+        float   ClearDepth          = 1.0f;                             // Used when DepthLoadOp is Clear
+        uint8_t ClearStencil        = 0;                                // Used when StencilLoadOp is Clear
+        // Whether the depth format really carries a stencil aspect. This cannot be derived from the
+        // view, and both backends need it: Vulkan must not hand over a stencil attachment for a
+        // depth-only format, and D3D12 must not set D3D12_CLEAR_FLAG_STENCIL on it.
+        bool HasStencil             = false;
+    };
+
+    /**
+     * @brief Explicit rendering scope description.
+     *
+     * This is the contract that replaces the implicit "OMSetRenderTargets starts a render pass"
+     * behaviour on Vulkan: the scope is opened and closed by the caller, so load/store operations,
+     * clear values and the render area are stated once instead of being inferred.
+     */
+    struct RHIRenderingDesc
+    {
+        uint32_t NumColorAttachments = UINT_INITIAL_VALUE;                                  // 0..MAX_RENDER_TARGETS
+        RHIRenderAttachmentDesc ColorAttachments[MAX_RENDER_TARGETS] = {};                   // Color attachments
+        RHIDepthStencilAttachmentDesc DepthStencil{};                                        // Optional depth-stencil
+        RHIRenderArea RenderArea{};                                                          // 0 size = full extent
+    };
+
     class RHI_API RHICommandPool 
     {
         public:
