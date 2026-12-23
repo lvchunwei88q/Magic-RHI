@@ -289,6 +289,12 @@ namespace RHI
         // Create the memory allocator once the device and queues are ready.
         SharedD3D12ContextLoacl.CreateAllocator(m_pDevice.Get(), m_pAdapter.Get());
 
+        // RTV/DSV descriptor pools create chunks on demand and do not preallocate heaps.
+        m_RTVViewSlotPool = std::make_unique<ViewDescriptorPoolD3D12>(
+            m_pDevice.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+        m_DSVViewSlotPool = std::make_unique<ViewDescriptorPoolD3D12>(
+            m_pDevice.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
+
 #if RHI_ENABLE_DEBUG_INFO
         ComPtr<ID3D12InfoQueue> infoQueue;
         if (SUCCEEDED(m_pDevice.As(&infoQueue)))
@@ -303,6 +309,8 @@ namespace RHI
     void DeviceD3D12::Shutdown()
     {
         m_Initialization = InitialState::Shutdown;
+        m_RTVViewSlotPool.reset();
+        m_DSVViewSlotPool.reset();
         m_pSamplerHeap.reset();
         m_pStandardHeap.reset();
 
@@ -345,6 +353,46 @@ namespace RHI
     std::shared_ptr<RHIDescriptorHeap> DeviceD3D12::CreateDescriptorHeap(const DescriptorPoolCreateInfo& desc)
     {
         return std::make_shared<DescriptorHeapD3D12>(m_pDevice.Get(), desc);
+    }
+
+    bool DeviceD3D12::AllocateRenderTargetViewSlot(ViewDescriptorSlotD3D12& OutSlot)
+    {
+        if (!m_RTVViewSlotPool)
+        {
+            Core::ErrorCapture::Capture("AllocateRenderTargetViewSlot: RTV descriptor pool is not initialized");
+            return false;
+        }
+        return m_RTVViewSlotPool->Allocate(OutSlot);
+    }
+
+    void DeviceD3D12::FreeRenderTargetViewSlot(const ViewDescriptorSlotD3D12& Slot)
+    {
+        if (!m_RTVViewSlotPool)
+        {
+            Core::ErrorCapture::Capture("FreeRenderTargetViewSlot: RTV descriptor pool is not initialized");
+            return;
+        }
+        m_RTVViewSlotPool->Free(Slot);
+    }
+
+    bool DeviceD3D12::AllocateDepthStencilViewSlot(ViewDescriptorSlotD3D12& OutSlot)
+    {
+        if (!m_DSVViewSlotPool)
+        {
+            Core::ErrorCapture::Capture("AllocateDepthStencilViewSlot: DSV descriptor pool is not initialized");
+            return false;
+        }
+        return m_DSVViewSlotPool->Allocate(OutSlot);
+    }
+
+    void DeviceD3D12::FreeDepthStencilViewSlot(const ViewDescriptorSlotD3D12& Slot)
+    {
+        if (!m_DSVViewSlotPool)
+        {
+            Core::ErrorCapture::Capture("FreeDepthStencilViewSlot: DSV descriptor pool is not initialized");
+            return;
+        }
+        m_DSVViewSlotPool->Free(Slot);
     }
 
     void DeviceD3D12::CreateLogicalDevice(UINT dxgiFactoryFlags)

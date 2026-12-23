@@ -8,6 +8,8 @@
 
 // DescriptorHeap
 #include "RHIDescriptorHeapD3D12.h"
+// RTV/DSV DescriptorPool
+#include "RHIViewDescriptorPoolD3D12.h"
 // MemoryPool
 #include "RHIMemoryPoolD3D12.h"
 // D3D12MemoryAllocator
@@ -98,6 +100,12 @@ namespace RHI
         void RegisterDebugInfoCallback();
         void CreateQueues();
 
+        // RTV/DSV descriptor slot allocation and release, used by the offscreen view create/delete paths.
+        bool AllocateRenderTargetViewSlot(ViewDescriptorSlotD3D12& OutSlot);
+        void FreeRenderTargetViewSlot(const ViewDescriptorSlotD3D12& Slot);
+        bool AllocateDepthStencilViewSlot(ViewDescriptorSlotD3D12& OutSlot);
+        void FreeDepthStencilViewSlot(const ViewDescriptorSlotD3D12& Slot);
+
         ComPtr<ID3D12Device> m_pDevice;
         std::wstring m_AdapterName;
         D3D_FEATURE_LEVEL m_FeatureLevel;
@@ -119,6 +127,10 @@ namespace RHI
 
         std::unique_ptr<DescriptorHeapD3D12> m_pStandardHeap;
         std::unique_ptr<DescriptorHeapD3D12> m_pSamplerHeap;
+
+        // Independent descriptor pools for offscreen RTV/DSV, separate from shader-visible descriptor heaps.
+        std::unique_ptr<ViewDescriptorPoolD3D12> m_RTVViewSlotPool;
+        std::unique_ptr<ViewDescriptorPoolD3D12> m_DSVViewSlotPool;
     };
 
     class D3D12RHI_API SwapChainD3D12 : public SwapChain
