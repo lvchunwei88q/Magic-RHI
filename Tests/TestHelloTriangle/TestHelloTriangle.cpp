@@ -362,10 +362,21 @@ void RunHelloTriangleTest(RHI::RHIType type)
         // ========== WaitForGPU ==========
         device->GetFrameCommandQueue ()->WaitForGPU ();
 
-        // Release the swap chain while both the device and the window are still alive, then hand the
-        // window back to PLFW. PLFW unregisters its own window class, so the next backend can open a
-        // window with the same title.
+        // Release RHI resources in dependency order and make sure the device is destroyed before
+        // the PLFW window: under Linux/Wayland, vkDestroyDevice still touches the window system
+        // connection, so destroying the window first would trigger a segmentation fault.
+        cmdLists.clear();
+        cmdPools.clear();
+        graphicsPSO.reset();
+        rootSignature.reset();
+        vertexShader.reset();
+        pixelShader.reset();
+        indexBuffer.reset();
+        vertexBuffer.reset();
         swapChain.reset();
+        device.reset();
+        compiler.reset();
+
         TestWindow::Destroy(window);
     }
     // cleanup subsystem

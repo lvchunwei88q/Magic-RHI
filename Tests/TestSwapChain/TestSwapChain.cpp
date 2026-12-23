@@ -211,10 +211,15 @@ void RunTestDeviceAndSwapChain(RHI::RHIType rhiType, const std::string& windowTi
             device->GetFrameCommandQueue()->EndFrame();
         }
 
-        // Cleanup: wait for the GPU, release the swap chain while device and window are both alive,
-        // then hand the window back to PLFW.
+        // Cleanup: wait for the GPU, then release the command lists, command pools, swap chain and
+        // device in dependency order. The device must be destroyed before the PLFW window so the
+        // Vulkan driver does not touch a released window system connection during shutdown.
         device->GetFrameCommandQueue()->WaitForGPU();
+        cmdLists.clear();
+        cmdPools.clear();
         swapChain.reset();
+        device.reset();
+
         TestWindow::Destroy(window);
     }
     Core::SubsystemControl::Uninstall();
