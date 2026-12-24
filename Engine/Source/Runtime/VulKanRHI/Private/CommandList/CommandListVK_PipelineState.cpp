@@ -45,8 +45,9 @@ namespace RHI
 
         if (stateType == PipelineStateType::Graphics)
         {
-            if (m_InProgressRendering)
-                ValidateBoundPipelineState(pPipelineState);
+            if (!m_InProgressRendering)
+                ThrowErrorMessage("SetPipelineState: Graphics PSO must be bound inside an open rendering scope; call BeginRendering first");
+            ValidateBoundPipelineState(pPipelineState);
             vkCmdBindPipeline(m_CommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pso->GetPipeline());
         }
         else if (stateType == PipelineStateType::Compute)

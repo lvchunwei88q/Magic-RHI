@@ -481,7 +481,12 @@ namespace RHI
 
         // Pipeline state set
         /**
-         * @brief
+         * @brief Bind a pipeline state.
+         *
+         * Graphics PSOs must be bound inside an open rendering scope (between BeginRendering and
+         * EndRendering); binding one outside throws so its attachment formats can be checked against
+         * the active targets. Compute PSOs are not subject to the rendering scope restriction.
+         *
          * @param pPipelineState
          * @param stateType
          */

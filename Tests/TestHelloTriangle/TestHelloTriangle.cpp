@@ -263,6 +263,13 @@ void RunHelloTriangleTest(RHI::RHIType type)
 
                 cl->BeginRecording ();
 
+                if (i == 0)
+                {
+                    ExpectingToThrow<std::exception>([&] {
+                        cl->SetPipelineState(graphicsPSO.get(), RHI::PipelineStateType::Graphics);
+                    }, "SetPipelineState must reject a graphics PSO bound outside a rendering scope");
+                }
+
                 RHI::BarrierDesc barrier = {};
                 barrier.Type                        = RHI::ResourceBarrierType::Transition;
                 barrier.ResourceType                = RHI::BarrierResourceType::Texture;

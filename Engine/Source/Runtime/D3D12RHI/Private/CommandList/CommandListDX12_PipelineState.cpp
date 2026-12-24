@@ -47,9 +47,15 @@ namespace RHI
             return;           
         }
 
-        if (stateType == PipelineStateType::Graphics && m_InProgressRendering)
+        if (stateType == PipelineStateType::Graphics)
+        {
+            if (!m_InProgressRendering)
+                ThrowErrorMessage("SetPipelineState: Graphics PSO must be bound inside an open rendering scope; call BeginRendering first");
             ValidateBoundPipelineState(pPipelineState);
-
-        m_pCommandList->SetPipelineState(pso->GetPipelineState());
+            m_pCommandList->SetPipelineState(pso->GetPipelineState());
+        }
+        else if(stateType == PipelineStateType::Compute){
+            m_pCommandList->SetPipelineState(pso->GetPipelineState());
+        }
     }
 }
