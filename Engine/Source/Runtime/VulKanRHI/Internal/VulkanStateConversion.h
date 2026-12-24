@@ -134,17 +134,14 @@ namespace RHI
      * @brief Convert the view aspect selected by the caller.
      *
      * ResolveTextureViewDesc has already checked that the aspect matches the texture format.
+     * Depth and DepthStencil both derive their exact Vulkan bits from the format so a
+     * depth-only format never receives a stencil bit.
      */
-    inline VkImageAspectFlags ToVkImageAspectMask(RHIImageAspect aspect)
+    inline VkImageAspectFlags ToVkImageAspectMask(RHIImageAspect aspect, RHITextureFormat format)
     {
-        switch (aspect)
-        {
-        case RHIImageAspect::Color:        return VK_IMAGE_ASPECT_COLOR_BIT;
-        case RHIImageAspect::Depth:        return VK_IMAGE_ASPECT_DEPTH_BIT;
-        case RHIImageAspect::Stencil:      return VK_IMAGE_ASPECT_STENCIL_BIT;
-        case RHIImageAspect::DepthStencil: return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
-        default:                           return VK_IMAGE_ASPECT_COLOR_BIT;
-        }
+        if (aspect == RHIImageAspect::Color)
+            return VK_IMAGE_ASPECT_COLOR_BIT;
+        return GetImageAspectMask(format);
     }
 
     /**

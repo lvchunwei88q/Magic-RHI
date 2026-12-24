@@ -48,7 +48,7 @@ namespace RHI
             {
                 if (outResolved.Aspect == RHIImageAspect::Color)
                 {
-                    Core::ErrorCapture::Capture(std::string(functionName) + ": depth-stencil views require a depth or stencil aspect");
+                    Core::ErrorCapture::Capture(std::string(functionName) + ": depth-stencil views require a depth or depth-stencil aspect");
                     return false;
                 }
             }
@@ -82,7 +82,7 @@ namespace RHI
             viewInfo.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
             viewInfo.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
             viewInfo.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
-            viewInfo.subresourceRange.aspectMask = ToVkImageAspectMask(resolved.Aspect);
+            viewInfo.subresourceRange.aspectMask = ToVkImageAspectMask(resolved.Aspect, resolved.Format);
             viewInfo.subresourceRange.baseMipLevel = resolved.BaseMipLevel;
             viewInfo.subresourceRange.levelCount = resolved.MipLevelCount;
             viewInfo.subresourceRange.baseArrayLayer = resolved.BaseArrayLayer;

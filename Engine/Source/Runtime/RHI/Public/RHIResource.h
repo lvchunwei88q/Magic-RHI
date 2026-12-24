@@ -407,17 +407,16 @@ namespace RHI
     };
 
     /**
-     * @brief Image aspect exposed by an attachment view (color / depth / stencil).
+     * @brief Image aspect exposed by an attachment view.
      *
-     * Roughly mirrors VkImageAspectFlags. Color is only valid for color formats,
-     * Depth for depth (and depth-stencil) formats, Stencil for formats with a stencil
-     * component, and DepthStencil for combined depth-stencil formats.
+     * Color applies to color formats, Depth to depth-only formats, and DepthStencil to
+     * combined depth-stencil formats. D3D12 cannot isolate one plane of a combined format,
+     * so there is no Stencil-only value.
      */
     enum class RHIImageAspect : uint8_t
     {
         Color,
         Depth,
-        Stencil,
         DepthStencil
     };
 
@@ -497,7 +496,7 @@ namespace RHI
          * @param InWidth  Width of the viewed subresource, in pixels
          * @param InHeight Height of the viewed subresource, in pixels
          * @param InFormat Format exposed by the view
-         * @param InAspect Aspect exposed by the view (Depth, Stencil or DepthStencil)
+         * @param InAspect Aspect exposed by the view (Depth for depth-only formats, DepthStencil for combined formats)
          */
         RHIDepthStencilView(uint32_t InWidth, uint32_t InHeight, RHITextureFormat InFormat,
             RHIImageAspect InAspect)

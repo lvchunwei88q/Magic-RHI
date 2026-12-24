@@ -417,7 +417,7 @@ namespace RHI
         ViewInfo.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
         ViewInfo.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
         ViewInfo.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
-        ViewInfo.subresourceRange.aspectMask = ToVkImageAspectMask(ResolvedView.Aspect);
+        ViewInfo.subresourceRange.aspectMask = ToVkImageAspectMask(ResolvedView.Aspect, ResolvedView.Format);
         ViewInfo.subresourceRange.baseMipLevel = ResolvedView.BaseMipLevel;
         ViewInfo.subresourceRange.levelCount = ResolvedView.MipLevelCount;
         ViewInfo.subresourceRange.baseArrayLayer = ResolvedView.BaseArrayLayer;

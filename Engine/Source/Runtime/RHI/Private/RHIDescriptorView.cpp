@@ -81,16 +81,9 @@ namespace RHI
             }
             break;
         case RHIImageAspect::Depth:
-            if (!bIsDepth)
+            if (!bIsDepth || bIsStencil)
             {
-                OutError = "Depth aspect requires a depth or depth-stencil format";
-                return false;
-            }
-            break;
-        case RHIImageAspect::Stencil:
-            if (!bIsStencil)
-            {
-                OutError = "Stencil aspect requires a format with a stencil component";
+                OutError = "Depth aspect requires a depth-only format; use DepthStencil for a combined format";
                 return false;
             }
             break;

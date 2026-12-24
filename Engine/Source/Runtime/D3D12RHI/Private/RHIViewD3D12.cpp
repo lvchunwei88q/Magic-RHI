@@ -48,7 +48,7 @@ namespace RHI
             {
                 if (outResolved.Aspect == RHIImageAspect::Color)
                 {
-                    Core::ErrorCapture::Capture(std::string(functionName) + ": depth-stencil views require a depth or stencil aspect");
+                    Core::ErrorCapture::Capture(std::string(functionName) + ": depth-stencil views require a depth or depth-stencil aspect");
                     return false;
                 }
             }
