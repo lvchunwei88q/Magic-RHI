@@ -52,36 +52,6 @@ namespace RHI
             return bWhite ? VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE : VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK;
         }
 
-        // 转换调用方选择的视图 aspect；ResolveTextureViewDesc 已经校验过它与纹理格式是否匹配。
-        VkImageAspectFlags ToVkImageAspectMask(RHIImageAspect InAspect)
-        {
-            switch (InAspect)
-            {
-            case RHIImageAspect::Color:        return VK_IMAGE_ASPECT_COLOR_BIT;
-            case RHIImageAspect::Depth:        return VK_IMAGE_ASPECT_DEPTH_BIT;
-            case RHIImageAspect::Stencil:      return VK_IMAGE_ASPECT_STENCIL_BIT;
-            case RHIImageAspect::DepthStencil: return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
-            default:                           return VK_IMAGE_ASPECT_COLOR_BIT;
-            }
-        }
-
-        VkImageViewType ToVkImageViewType(TextureViewType InType)
-        {
-            switch (InType)
-            {
-            case TextureViewType::Texture2D:
-            case TextureViewType::Texture2DMS:
-                return VK_IMAGE_VIEW_TYPE_2D;
-            case TextureViewType::Texture2DArray:
-            case TextureViewType::Texture2DMSArray:
-                return VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-            case TextureViewType::Texture3D:
-                return VK_IMAGE_VIEW_TYPE_3D;
-            default:
-                return VK_IMAGE_VIEW_TYPE_2D;
-            }
-        }
-
         // Resolve the byte range of a buffer view; SizeInBytes == 0 means the remaining size.
         bool ResolveBufferViewRange(const char* FunctionName,
                                     const RHIBuffer* Buffer,
