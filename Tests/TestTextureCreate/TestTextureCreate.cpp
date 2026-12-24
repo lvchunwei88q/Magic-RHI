@@ -86,6 +86,8 @@ namespace
         ASSERT_TRUE(colorRtv, "color RTV creation");
         EXPECT_EQ(colorRtv->GetWidth(), 256u);
         EXPECT_EQ(colorRtv->GetHeight(), 256u);
+        EXPECT_TRUE(colorRtv->GetFormat() == RHI::RHITextureFormat::R8G8B8A8_UNORM);
+        EXPECT_TRUE(colorRtv->GetAspect() == RHI::RHIImageAspect::Color);
 
         RHI::TextureViewDesc dsvViewDesc{};
         dsvViewDesc.ViewType = RHI::TextureViewType::Texture2D;
@@ -94,6 +96,8 @@ namespace
         ASSERT_TRUE(depthDsv, "depth DSV creation");
         EXPECT_EQ(depthDsv->GetWidth(), 256u);
         EXPECT_EQ(depthDsv->GetHeight(), 256u);
+        EXPECT_TRUE(depthDsv->GetFormat() == RHI::RHITextureFormat::D32_FLOAT);
+        EXPECT_TRUE(depthDsv->GetAspect() == RHI::RHIImageAspect::Depth);
 
         device->DeleteRenderTargetView(colorRtv);
         device->DeleteDepthStencilView(depthDsv);
