@@ -25,7 +25,8 @@
                 "TestShaderCompile.exe",
                 "TestBufferCopy.exe",
                 "TestTextureCreate.exe",
-                "TestResourceDescriptorRootSig",
+                "TestResourceDescriptorRootSig.exe",
+                "TestOffscreenRender.exe",
             ]
         }
     ]
