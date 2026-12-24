@@ -69,6 +69,14 @@ namespace RHI
         [[nodiscard]] std::shared_ptr<RHITexture> CreateTexture(const TextureDesc& desc, RHIMemoryPool* pool) override;
         void DeleteTexture(std::shared_ptr<RHI::RHITexture>& texture) override;
 
+        [[nodiscard]] std::shared_ptr<RHIRenderTargetView> CreateRenderTargetView(
+            RHITexture* texture, const TextureViewDesc& desc) override;
+        void DeleteRenderTargetView(std::shared_ptr<RHIRenderTargetView>& renderTargetView) override;
+
+        [[nodiscard]] std::shared_ptr<RHIDepthStencilView> CreateDepthStencilView(
+            RHITexture* texture, const TextureViewDesc& desc) override;
+        void DeleteDepthStencilView(std::shared_ptr<RHIDepthStencilView>& depthStencilView) override;
+
         [[nodiscard]] std::shared_ptr<RHIMemoryPool> CreateMemoryPool(const RHIPoolDesc& desc) override;
         [[nodiscard]] std::shared_ptr<RHIDescriptorHeap> CreateDescriptorHeap(const DescriptorPoolCreateInfo& desc) override;
 

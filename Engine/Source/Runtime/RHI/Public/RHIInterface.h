@@ -129,6 +129,34 @@ namespace RHI
         virtual void DeleteTexture(std::shared_ptr<RHITexture>& texture) = 0;
 
         /**
+         * @brief Create an offscreen render target view (RTV) from a texture.
+         * @param texture Texture the view is created from; it must be usable as a render target.
+         * @param desc Explicit subresource range and format of the view.
+         * @return The created view, or nullptr if creation fails.
+         */
+        [[nodiscard]] virtual std::shared_ptr<RHIRenderTargetView> CreateRenderTargetView(
+            RHITexture* texture, const TextureViewDesc& desc) = 0;
+        /**
+         * @brief Destroy a render target view created by CreateRenderTargetView.
+         * @param renderTargetView View to release; reset to nullptr on return.
+         */
+        virtual void DeleteRenderTargetView(std::shared_ptr<RHIRenderTargetView>& renderTargetView) = 0;
+
+        /**
+         * @brief Create an offscreen depth-stencil view (DSV) from a texture.
+         * @param texture Texture the view is created from; it must be usable as a depth-stencil target.
+         * @param desc Explicit format, subresource range and aspect of the view.
+         * @return The created view, or nullptr if creation fails.
+         */
+        [[nodiscard]] virtual std::shared_ptr<RHIDepthStencilView> CreateDepthStencilView(
+            RHITexture* texture, const TextureViewDesc& desc) = 0;
+        /**
+         * @brief Destroy a depth-stencil view created by CreateDepthStencilView.
+         * @param depthStencilView View to release; reset to nullptr on return.
+         */
+        virtual void DeleteDepthStencilView(std::shared_ptr<RHIDepthStencilView>& depthStencilView) = 0;
+
+        /**
          * @brief Create an explicit resource memory pool (VmaPool / D3D12MA pool).
          *
          * The returned pool is owned by the caller through the shared pointer; the

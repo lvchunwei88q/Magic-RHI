@@ -7,6 +7,59 @@
 
 namespace RHI
 {
+
+    /**
+     * @brief Dimensions a texture view addresses.
+     *
+     * Only shapes the current texture creation path can produce are listed: a 2D texture,
+     * a 2D array, multisampled variants of both, and a 3D texture.
+     */
+    enum class TextureViewType : uint8_t
+    {
+        Texture2D,
+        Texture2DArray,
+        Texture2DMS,
+        Texture2DMSArray,
+        Texture3D
+    };
+
+    /**
+     * @brief Image aspect a texture view exposes.
+     */
+    enum class RHIImageAspect : uint8_t
+    {
+        Color,
+        Depth,
+        Stencil,
+        DepthStencil
+    };
+
+    /**
+     * @brief Explicit description of a texture view.
+     */
+    struct TextureViewDesc
+    {
+        // Dimensions the view is created with; must match the texture shape.
+        TextureViewType ViewType = TextureViewType::Texture2D;
+
+        // View format; Unknown uses the texture's own format.
+        RHITextureFormat Format = RHITextureFormat::Unknown;
+
+        // First mip level addressed by the view.
+        uint32_t BaseMipLevel = 0;
+
+        // Number of mip levels; 0 means all remaining mips (one mip for single-mip views).
+        uint32_t MipLevelCount = 0;
+
+        // First array layer addressed by the view.
+        uint32_t BaseArrayLayer = 0;
+
+        // Number of array layers; 0 means all remaining layers.
+        uint32_t ArrayLayerCount = 0;
+
+        // Image aspect exposed by the view; must be compatible with Format.
+        RHIImageAspect Aspect = RHIImageAspect::Color;
+    };
     /**
      * @brief Constant buffer view description.
      */
