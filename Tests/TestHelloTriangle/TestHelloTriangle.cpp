@@ -287,22 +287,26 @@ void RunHelloTriangleTest(RHI::RHIType type)
                 cl->BeginRendering(renderingDesc);
 
                 cl->SetGraphicsRootSignature(rootSignature.get());
-
-                bool bMismatchRejected = false;
-                std::string mismatchMessage;
-                try
-                {
-                    cl->SetPipelineState(mismatchedPSO.get(), RHI::PipelineStateType::Graphics);
-                }
-                catch (const std::exception& e)
-                {
-                    bMismatchRejected = true;
-                    mismatchMessage = e.what();
-                }
-                ASSERT_TRUE(bMismatchRejected, "SetPipelineState must reject a PSO whose render target format differs from the bound RTV");
-                ASSERT_TRUE(mismatchMessage.find("RenderTargetFormats") != std::string::npos);
-
                 cl->SetPipelineState(graphicsPSO.get(), RHI::PipelineStateType::Graphics);
+
+                // Replacing a valid PSO with a mismatched one must be rejected without disturbing
+                // the PSO already bound.
+                if (i == 0)
+                {
+                    bool bMismatchRejected = false;
+                    std::string mismatchMessage;
+                    try
+                    {
+                        cl->SetPipelineState(mismatchedPSO.get(), RHI::PipelineStateType::Graphics);
+                    }
+                    catch (const std::exception& e)
+                    {
+                        bMismatchRejected = true;
+                        mismatchMessage = e.what();
+                    }
+                    ASSERT_TRUE(bMismatchRejected, "SetPipelineState must reject a PSO whose render target format differs from the bound RTV");
+                    ASSERT_TRUE(mismatchMessage.find("RenderTargetFormats") != std::string::npos);
+                }
 
                 cl->IASetPrimitiveTopology(RHI::RHIPrimitiveTopology::TriangleList);
 
