@@ -422,6 +422,8 @@ namespace RHI
                 m_pBackBuffers[i]->GetWidth(),
                 m_pBackBuffers[i]->GetHeight(),
                 m_pRHI->GetDevice(),
+                GetRenderTargetFormat(),
+                RHIImageAspect::Color,
                 true); // swap chain back buffer: contents are undefined after acquire
         return true;
     }

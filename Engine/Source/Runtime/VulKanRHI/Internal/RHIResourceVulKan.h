@@ -100,8 +100,8 @@ namespace RHI
     {
     public:
         RenderTargetViewVulKan(VkImageView imageView, uint32_t width, uint32_t height, const VkDevice* device,
-            bool bSwapChainBackBuffer = false)
-            : RHIRenderTargetView(width, height, bSwapChainBackBuffer)
+            RHITextureFormat format, RHIImageAspect aspect, bool bSwapChainBackBuffer = false)
+            : RHIRenderTargetView(width, height, format, aspect, bSwapChainBackBuffer)
             , m_ImageView(imageView)
             , m_Device(device) {}
         ~RenderTargetViewVulKan() override;
@@ -119,8 +119,9 @@ namespace RHI
     class DepthStencilViewVulKan : public RHIDepthStencilView
     {
     public:
-        DepthStencilViewVulKan(VkImageView imageView, uint32_t width, uint32_t height, const VkDevice* device)
-            : RHIDepthStencilView(width, height)
+        DepthStencilViewVulKan(VkImageView imageView, uint32_t width, uint32_t height, const VkDevice* device,
+            RHITextureFormat format, RHIImageAspect aspect)
+            : RHIDepthStencilView(width, height, format, aspect)
             , m_ImageView(imageView)
             , m_Device(device) {}
         ~DepthStencilViewVulKan() override;

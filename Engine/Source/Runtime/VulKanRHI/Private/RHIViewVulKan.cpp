@@ -119,7 +119,7 @@ namespace RHI
 
         const TextureDesc& textureDesc = textureVulKan->GetDesc();
         return std::make_shared<RenderTargetViewVulKan>(
-            imageView, textureDesc.Width, textureDesc.Height, GetDevice());
+            imageView, textureDesc.Width, textureDesc.Height, GetDevice(), resolved.Format, resolved.Aspect);
     }
 
     void DeviceVulKan::DeleteRenderTargetView(std::shared_ptr<RHIRenderTargetView>& renderTargetView)
@@ -146,7 +146,7 @@ namespace RHI
 
         const TextureDesc& textureDesc = textureVulKan->GetDesc();
         return std::make_shared<DepthStencilViewVulKan>(
-            imageView, textureDesc.Width, textureDesc.Height, GetDevice());
+            imageView, textureDesc.Width, textureDesc.Height, GetDevice(), resolved.Format, resolved.Aspect);
     }
 
     void DeviceVulKan::DeleteDepthStencilView(std::shared_ptr<RHIDepthStencilView>& depthStencilView)

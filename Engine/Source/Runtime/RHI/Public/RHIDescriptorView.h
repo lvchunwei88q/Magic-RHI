@@ -26,21 +26,6 @@ namespace RHI
     };
 
     /**
-     * @brief Image aspect a texture view exposes (color / depth / stencil).
-     *
-     * Roughly mirrors VkImageAspectFlags. Color is only valid for color formats,
-     * Depth for depth (and depth-stencil) formats, Stencil for formats with a stencil
-     * component, and DepthStencil for combined depth-stencil formats.
-     */
-    enum class RHIImageAspect : uint8_t
-    {
-        Color,
-        Depth,
-        Stencil,
-        DepthStencil
-    };
-
-    /**
      * @brief Explicit description of a texture view.
      *
      * The view describes the subresource range the backend actually binds. Zero counts

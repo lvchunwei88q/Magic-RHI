@@ -159,7 +159,7 @@ namespace RHI
 
         const TextureDesc& textureDesc = textureD3D12->GetDesc();
         return std::make_shared<RenderTargetViewD3D12>(
-            slot, m_RTVViewSlotPool.get(), textureDesc.Width, textureDesc.Height);
+            slot, m_RTVViewSlotPool.get(), textureDesc.Width, textureDesc.Height, resolved.Format, resolved.Aspect);
     }
 
     void DeviceD3D12::DeleteRenderTargetView(std::shared_ptr<RHIRenderTargetView>& renderTargetView)
@@ -190,7 +190,7 @@ namespace RHI
 
         const TextureDesc& textureDesc = textureD3D12->GetDesc();
         return std::make_shared<DepthStencilViewD3D12>(
-            slot, m_DSVViewSlotPool.get(), textureDesc.Width, textureDesc.Height);
+            slot, m_DSVViewSlotPool.get(), textureDesc.Width, textureDesc.Height, resolved.Format, resolved.Aspect);
     }
 
     void DeviceD3D12::DeleteDepthStencilView(std::shared_ptr<RHIDepthStencilView>& depthStencilView)

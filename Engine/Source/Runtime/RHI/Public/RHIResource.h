@@ -406,11 +406,26 @@ namespace RHI
         TextureDesc m_Desc;
     };
 
+    /**
+     * @brief Image aspect exposed by an attachment view (color / depth / stencil).
+     *
+     * Roughly mirrors VkImageAspectFlags. Color is only valid for color formats,
+     * Depth for depth (and depth-stencil) formats, Stencil for formats with a stencil
+     * component, and DepthStencil for combined depth-stencil formats.
+     */
+    enum class RHIImageAspect : uint8_t
+    {
+        Color,
+        Depth,
+        Stencil,
+        DepthStencil
+    };
+
     class RHI_API RHIRenderTargetView : public RHIResource
     {
     public:
         /**
-         * @brief A render target view always knows the extent of the area it addresses.
+         * @brief A render target view always knows the extent and format of the area it addresses.
          *
          * The size is mandatory: a view created without it cannot validate a render area, cannot
          * check that MRT attachments agree, and cannot describe itself to the caller. Both
@@ -418,11 +433,14 @@ namespace RHI
          *
          * @param InWidth  Width of the viewed subresource, in pixels
          * @param InHeight Height of the viewed subresource, in pixels
+         * @param InFormat Format exposed by the view
+         * @param InAspect Aspect exposed by the view; render target views use Color
          * @param bInSwapChainBackBuffer True when the view wraps a swap chain back buffer
          */
-        RHIRenderTargetView(uint32_t InWidth, uint32_t InHeight, bool bInSwapChainBackBuffer = false)
+        RHIRenderTargetView(uint32_t InWidth, uint32_t InHeight, RHITextureFormat InFormat,
+            RHIImageAspect InAspect = RHIImageAspect::Color, bool bInSwapChainBackBuffer = false)
             : RHIResource(RRT_RenderTargetView), m_Width(InWidth), m_Height(InHeight)
-            , m_bSwapChainBackBuffer(bInSwapChainBackBuffer) {}
+            , m_Format(InFormat), m_Aspect(InAspect), m_bSwapChainBackBuffer(bInSwapChainBackBuffer) {}
         /**
          * @brief
          */
@@ -439,6 +457,16 @@ namespace RHI
          */
         uint32_t GetHeight() const { return m_Height; }
         /**
+         * @brief
+         * @return Format exposed by this view
+         */
+        RHITextureFormat GetFormat() const { return m_Format; }
+        /**
+         * @brief
+         * @return Image aspect exposed by this view
+         */
+        RHIImageAspect GetAspect() const { return m_Aspect; }
+        /**
          * @brief Whether this view addresses a swap chain back buffer.
          *
          * A back buffer's contents are undefined after acquire, so a load operation of Load cannot
@@ -451,6 +479,8 @@ namespace RHI
     private:
         uint32_t m_Width;
         uint32_t m_Height;
+        RHITextureFormat m_Format;
+        RHIImageAspect m_Aspect;
         bool m_bSwapChainBackBuffer;
     };
 
@@ -458,7 +488,7 @@ namespace RHI
     {
     public:
         /**
-         * @brief A depth-stencil view always knows the extent of the area it addresses.
+         * @brief A depth-stencil view always knows the extent and format of the area it addresses.
          *
          * Same rule as RHIRenderTargetView: the size is mandatory so that the backend can check
          * depth-stencil extent against the color attachments instead of silently rendering into
@@ -466,9 +496,13 @@ namespace RHI
          *
          * @param InWidth  Width of the viewed subresource, in pixels
          * @param InHeight Height of the viewed subresource, in pixels
+         * @param InFormat Format exposed by the view
+         * @param InAspect Aspect exposed by the view (Depth, Stencil or DepthStencil)
          */
-        RHIDepthStencilView(uint32_t InWidth, uint32_t InHeight)
-            : RHIResource(RRT_DepthStencilView), m_Width(InWidth), m_Height(InHeight) {}
+        RHIDepthStencilView(uint32_t InWidth, uint32_t InHeight, RHITextureFormat InFormat,
+            RHIImageAspect InAspect)
+            : RHIResource(RRT_DepthStencilView), m_Width(InWidth), m_Height(InHeight)
+            , m_Format(InFormat), m_Aspect(InAspect) {}
         /**
          * @brief
          */
@@ -484,9 +518,21 @@ namespace RHI
          * @return Height of the viewed subresource, in pixels
          */
         uint32_t GetHeight() const { return m_Height; }
+        /**
+         * @brief
+         * @return Format exposed by this view
+         */
+        RHITextureFormat GetFormat() const { return m_Format; }
+        /**
+         * @brief
+         * @return Image aspect exposed by this view
+         */
+        RHIImageAspect GetAspect() const { return m_Aspect; }
 
     private:
         uint32_t m_Width;
         uint32_t m_Height;
+        RHITextureFormat m_Format;
+        RHIImageAspect m_Aspect;
     };
 } // namespace RHI

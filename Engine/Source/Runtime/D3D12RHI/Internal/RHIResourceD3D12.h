@@ -67,13 +67,13 @@ namespace RHI
     {
     public:
         RenderTargetViewD3D12(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, uint32_t width, uint32_t height,
-            bool bSwapChainBackBuffer = false)
-            : RHIRenderTargetView(width, height, bSwapChainBackBuffer)
+            RHITextureFormat format, RHIImageAspect aspect, bool bSwapChainBackBuffer = false)
+            : RHIRenderTargetView(width, height, format, aspect, bSwapChainBackBuffer)
             , m_CPUHandle(cpuHandle) {}
 
         RenderTargetViewD3D12(const ViewDescriptorSlotD3D12& slot, ViewDescriptorPoolD3D12* slotPool,
-            uint32_t width, uint32_t height)
-            : RHIRenderTargetView(width, height)
+            uint32_t width, uint32_t height, RHITextureFormat format, RHIImageAspect aspect)
+            : RHIRenderTargetView(width, height, format, aspect)
             , m_CPUHandle(slot.CPUHandle)
             , m_Slot(slot)
             , m_SlotPool(slotPool) {}
@@ -91,13 +91,14 @@ namespace RHI
     class DepthStencilViewD3D12 : public RHIDepthStencilView
     {
     public:
-        DepthStencilViewD3D12(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, uint32_t width, uint32_t height)
-            : RHIDepthStencilView(width, height)
+        DepthStencilViewD3D12(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, uint32_t width, uint32_t height,
+            RHITextureFormat format, RHIImageAspect aspect)
+            : RHIDepthStencilView(width, height, format, aspect)
             , m_CPUHandle(cpuHandle) {}
 
         DepthStencilViewD3D12(const ViewDescriptorSlotD3D12& slot, ViewDescriptorPoolD3D12* slotPool,
-            uint32_t width, uint32_t height)
-            : RHIDepthStencilView(width, height)
+            uint32_t width, uint32_t height, RHITextureFormat format, RHIImageAspect aspect)
+            : RHIDepthStencilView(width, height, format, aspect)
             , m_CPUHandle(slot.CPUHandle)
             , m_Slot(slot)
             , m_SlotPool(slotPool) {}
