@@ -108,6 +108,8 @@ namespace RHI
         ID3D12GraphicsCommandList* GetCommandList() const { return m_pCommandList.Get(); }
 
     private:
+        void ValidateBoundPipelineState(const RHIPipelineState* pPipelineState) const;
+
         ComPtr<ID3D12GraphicsCommandList> m_pCommandList;
         // Tracks BeginRendering / EndRendering pairing. D3D12 has no render-pass object, so this
         // only guards the public contract (Barrier inside a scope, unbalanced calls).

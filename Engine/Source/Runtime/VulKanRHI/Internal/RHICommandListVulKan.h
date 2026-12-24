@@ -129,6 +129,7 @@ namespace RHI
     private:
         // Reset all local frame caches
         void ResetFrameCaches();
+        void ValidateBoundPipelineState(const RHIPipelineState* pPipelineState) const;
 
         VkCommandBuffer m_CommandBuffer;
         // Dynamic rendering function pointers (loaded from the Vulkan device)

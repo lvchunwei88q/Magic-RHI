@@ -217,6 +217,21 @@ void RunHelloTriangleTest(RHI::RHIType type)
         ASSERT_TRUE(graphicsPSO && graphicsPSO->IsValid());
         std::cout << "GraphicsPipelineState created successfully!" << std::endl;
 
+        // A valid PSO with a different render target format. Binding it inside the swap chain
+        // rendering scope must be rejected by the RHI layer before either backend records the draw.
+        RHI::GraphicsPipelineStateDesc mismatchedDesc = graphicsDesc;
+        mismatchedDesc.RenderTargetFormats[0] = RHI::RHITextureFormat::R16G16B16A16_FLOAT;
+        auto mismatchedPSO = device->CreateGraphicsPipelineState(mismatchedDesc);
+        ASSERT_TRUE(mismatchedPSO && mismatchedPSO->IsValid());
+
+        // An Unknown render target format must be rejected while creating the PSO, before the
+        // backend maps it to D3D12/Vulkan.
+        RHI::GraphicsPipelineStateDesc invalidDesc = graphicsDesc;
+        invalidDesc.RenderTargetFormats[0] = RHI::RHITextureFormat::Unknown;
+        ExpectingToThrow<std::exception>([&] {
+            device->CreateGraphicsPipelineState(invalidDesc);
+        }, "PSO creation rejects an Unknown render target format");
+
         // One pool and one list per swap chain image. The count comes from the swap chain, because
         // Vulkan may hand back more images than we asked for while D3D12 is fixed at BufferCount.
         std::vector<std::shared_ptr<RHI::RHICommandPool>> cmdPools;
@@ -272,6 +287,21 @@ void RunHelloTriangleTest(RHI::RHIType type)
                 cl->BeginRendering(renderingDesc);
 
                 cl->SetGraphicsRootSignature(rootSignature.get());
+
+                bool bMismatchRejected = false;
+                std::string mismatchMessage;
+                try
+                {
+                    cl->SetPipelineState(mismatchedPSO.get(), RHI::PipelineStateType::Graphics);
+                }
+                catch (const std::exception& e)
+                {
+                    bMismatchRejected = true;
+                    mismatchMessage = e.what();
+                }
+                ASSERT_TRUE(bMismatchRejected, "SetPipelineState must reject a PSO whose render target format differs from the bound RTV");
+                ASSERT_TRUE(mismatchMessage.find("RenderTargetFormats") != std::string::npos);
+
                 cl->SetPipelineState(graphicsPSO.get(), RHI::PipelineStateType::Graphics);
 
                 cl->IASetPrimitiveTopology(RHI::RHIPrimitiveTopology::TriangleList);
@@ -367,6 +397,7 @@ void RunHelloTriangleTest(RHI::RHIType type)
         // connection, so destroying the window first would trigger a segmentation fault.
         cmdLists.clear();
         cmdPools.clear();
+        mismatchedPSO.reset();
         graphicsPSO.reset();
         rootSignature.reset();
         vertexShader.reset();
