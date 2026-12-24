@@ -3,6 +3,7 @@
 #include <vulkan/vulkan.h>
 #include <Common/RHIResourceState.h>
 #include <Common/RHITextureFormat.h>
+#include <RHIDescriptorView.h>
 
 namespace RHI
 {
@@ -127,6 +128,43 @@ namespace RHI
         return IsStencilFormat(format)
             ? (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)
             : VK_IMAGE_ASPECT_DEPTH_BIT;
+    }
+
+    /**
+     * @brief Convert the view aspect selected by the caller.
+     *
+     * ResolveTextureViewDesc has already checked that the aspect matches the texture format.
+     */
+    inline VkImageAspectFlags ToVkImageAspectMask(RHIImageAspect aspect)
+    {
+        switch (aspect)
+        {
+        case RHIImageAspect::Color:        return VK_IMAGE_ASPECT_COLOR_BIT;
+        case RHIImageAspect::Depth:        return VK_IMAGE_ASPECT_DEPTH_BIT;
+        case RHIImageAspect::Stencil:      return VK_IMAGE_ASPECT_STENCIL_BIT;
+        case RHIImageAspect::DepthStencil: return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
+        default:                           return VK_IMAGE_ASPECT_COLOR_BIT;
+        }
+    }
+
+    /**
+     * @brief Map the public texture view shape to a Vulkan image view type.
+     */
+    inline VkImageViewType ToVkImageViewType(TextureViewType type)
+    {
+        switch (type)
+        {
+        case TextureViewType::Texture2D:
+        case TextureViewType::Texture2DMS:
+            return VK_IMAGE_VIEW_TYPE_2D;
+        case TextureViewType::Texture2DArray:
+        case TextureViewType::Texture2DMSArray:
+            return VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+        case TextureViewType::Texture3D:
+            return VK_IMAGE_VIEW_TYPE_3D;
+        default:
+            return VK_IMAGE_VIEW_TYPE_2D;
+        }
     }
 
     /**

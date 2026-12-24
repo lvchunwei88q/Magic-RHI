@@ -82,6 +82,24 @@ namespace RHI
         }
     }
 
+    RenderTargetViewD3D12::~RenderTargetViewD3D12()
+    {
+        if (m_SlotPool != nullptr && m_Slot.IsValid())
+        {
+            m_SlotPool->Free(m_Slot);
+            m_Slot = {};
+        }
+    }
+
+    DepthStencilViewD3D12::~DepthStencilViewD3D12()
+    {
+        if (m_SlotPool != nullptr && m_Slot.IsValid())
+        {
+            m_SlotPool->Free(m_Slot);
+            m_Slot = {};
+        }
+    }
+
     std::shared_ptr<RHIBuffer> DeviceD3D12::CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool)
     {
         D3D12MA::Allocator* allocator = SharedD3D12ContextLoacl.Allocator;

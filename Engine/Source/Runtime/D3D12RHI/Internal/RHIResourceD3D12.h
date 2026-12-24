@@ -5,6 +5,7 @@
 #include <Common/Checker.h>
 #include <RHIResource.h>
 #include <D3D12MemAlloc.h>
+#include "RHIViewDescriptorPoolD3D12.h"
 #include <wrl.h> // ComPtr
 using Microsoft::WRL::ComPtr;
 
@@ -69,12 +70,22 @@ namespace RHI
             bool bSwapChainBackBuffer = false)
             : RHIRenderTargetView(width, height, bSwapChainBackBuffer)
             , m_CPUHandle(cpuHandle) {}
-        ~RenderTargetViewD3D12() override = default;
+
+        RenderTargetViewD3D12(const ViewDescriptorSlotD3D12& slot, ViewDescriptorPoolD3D12* slotPool,
+            uint32_t width, uint32_t height)
+            : RHIRenderTargetView(width, height)
+            , m_CPUHandle(slot.CPUHandle)
+            , m_Slot(slot)
+            , m_SlotPool(slotPool) {}
+
+        ~RenderTargetViewD3D12() override;
 
         const D3D12_CPU_DESCRIPTOR_HANDLE* GetCPUDescriptorHandle() const { return &m_CPUHandle; }
 
     private:
         D3D12_CPU_DESCRIPTOR_HANDLE m_CPUHandle;
+        ViewDescriptorSlotD3D12 m_Slot;
+        ViewDescriptorPoolD3D12* m_SlotPool = nullptr;
     };
 
     class DepthStencilViewD3D12 : public RHIDepthStencilView
@@ -83,12 +94,22 @@ namespace RHI
         DepthStencilViewD3D12(D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, uint32_t width, uint32_t height)
             : RHIDepthStencilView(width, height)
             , m_CPUHandle(cpuHandle) {}
-        ~DepthStencilViewD3D12() override = default;
+
+        DepthStencilViewD3D12(const ViewDescriptorSlotD3D12& slot, ViewDescriptorPoolD3D12* slotPool,
+            uint32_t width, uint32_t height)
+            : RHIDepthStencilView(width, height)
+            , m_CPUHandle(slot.CPUHandle)
+            , m_Slot(slot)
+            , m_SlotPool(slotPool) {}
+
+        ~DepthStencilViewD3D12() override;
 
         const D3D12_CPU_DESCRIPTOR_HANDLE* GetCPUDescriptorHandle() const { return &m_CPUHandle; }
 
     private:
         D3D12_CPU_DESCRIPTOR_HANDLE m_CPUHandle;
+        ViewDescriptorSlotD3D12 m_Slot;
+        ViewDescriptorPoolD3D12* m_SlotPool = nullptr;
     };
 
     // ==================================================== Shader
