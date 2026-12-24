@@ -52,6 +52,36 @@ namespace RHI
             return bWhite ? VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE : VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK;
         }
 
+        // 转换调用方选择的视图 aspect；ResolveTextureViewDesc 已经校验过它与纹理格式是否匹配。
+        VkImageAspectFlags ToVkImageAspectMask(RHIImageAspect InAspect)
+        {
+            switch (InAspect)
+            {
+            case RHIImageAspect::Color:        return VK_IMAGE_ASPECT_COLOR_BIT;
+            case RHIImageAspect::Depth:        return VK_IMAGE_ASPECT_DEPTH_BIT;
+            case RHIImageAspect::Stencil:      return VK_IMAGE_ASPECT_STENCIL_BIT;
+            case RHIImageAspect::DepthStencil: return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
+            default:                           return VK_IMAGE_ASPECT_COLOR_BIT;
+            }
+        }
+
+        VkImageViewType ToVkImageViewType(TextureViewType InType)
+        {
+            switch (InType)
+            {
+            case TextureViewType::Texture2D:
+            case TextureViewType::Texture2DMS:
+                return VK_IMAGE_VIEW_TYPE_2D;
+            case TextureViewType::Texture2DArray:
+            case TextureViewType::Texture2DMSArray:
+                return VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+            case TextureViewType::Texture3D:
+                return VK_IMAGE_VIEW_TYPE_3D;
+            default:
+                return VK_IMAGE_VIEW_TYPE_2D;
+            }
+        }
+
         // Resolve the byte range of a buffer view; SizeInBytes == 0 means the remaining size.
         bool ResolveBufferViewRange(const char* FunctionName,
                                     const RHIBuffer* Buffer,
@@ -372,6 +402,7 @@ namespace RHI
 
     bool DescriptorHeapVulKan::CreateTextureImageView(const char* FunctionName,
                                                       const TextureVulKan* Texture,
+                                                      const TextureViewDesc& ViewDesc,
                                                       bool bStorageView,
                                                       VkImageView& OutImageView) const
     {
@@ -392,35 +423,37 @@ namespace RHI
             return false;
         }
 
-        const uint32_t depth = Desc.Depth == 0 ? 1 : Desc.Depth;
-        const uint32_t arrayLayers = Desc.ArrayLayers == 0 ? 1 : Desc.ArrayLayers;
+        ResolvedTextureViewDesc ResolvedView{};
+        std::string ViewError;
+        if (!ResolveTextureViewDesc(Desc, ViewDesc, bStorageView, ResolvedView, ViewError))
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) + ": " + ViewError);
+            return false;
+        }
+        if (bStorageView && (ResolvedView.ViewType == TextureViewType::Texture2DMS ||
+                             ResolvedView.ViewType == TextureViewType::Texture2DMSArray))
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                ": Vulkan storage image views cannot address a multisampled texture");
+            return false;
+        }
 
         VkImageViewCreateInfo ViewInfo{};
         ViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
         ViewInfo.image = Texture->GetImage();
-        if (depth > 1)
-        {
-            ViewInfo.viewType = VK_IMAGE_VIEW_TYPE_3D;
-        }
-        else if (arrayLayers > 1)
-        {
-            ViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-        }
-        else
-        {
-            ViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-        }
+        ViewInfo.viewType = ToVkImageViewType(ResolvedView.ViewType);
         ViewInfo.format = Texture->GetVkFormat();
         ViewInfo.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
         ViewInfo.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
         ViewInfo.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
         ViewInfo.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
-        ViewInfo.subresourceRange.aspectMask = GetImageAspectMask(Desc.Format);
-        ViewInfo.subresourceRange.baseMipLevel = 0;
-        // Sampled views cover all mips; storage views address mip 0 only, like D3D12 UAVs.
-        ViewInfo.subresourceRange.levelCount = bStorageView ? 1 : VK_REMAINING_MIP_LEVELS;
-        ViewInfo.subresourceRange.baseArrayLayer = 0;
-        ViewInfo.subresourceRange.layerCount = depth > 1 ? 1 : VK_REMAINING_ARRAY_LAYERS;
+        ViewInfo.subresourceRange.aspectMask = ToVkImageAspectMask(ResolvedView.Aspect);
+        ViewInfo.subresourceRange.baseMipLevel = ResolvedView.BaseMipLevel;
+        ViewInfo.subresourceRange.levelCount = ResolvedView.MipLevelCount;
+        ViewInfo.subresourceRange.baseArrayLayer = ResolvedView.BaseArrayLayer;
+        ViewInfo.subresourceRange.layerCount = ResolvedView.ViewType == TextureViewType::Texture3D
+            ? 1
+            : ResolvedView.ArrayLayerCount;
 
         VkImageView ImageView = VK_NULL_HANDLE;
         const VkResult Result = vkCreateImageView(*m_Device, &ViewInfo, nullptr, &ImageView);
@@ -501,7 +534,7 @@ namespace RHI
 
         const TextureVulKan* VkTexture = SafeCast<TextureVulKan>(Desc.Texture);
         VkImageView ImageView = VK_NULL_HANDLE;
-        if (!CreateTextureImageView(FunctionName, VkTexture, false, ImageView))
+        if (!CreateTextureImageView(FunctionName, VkTexture, Desc.TextureView, false, ImageView))
         {
             return false;
         }
@@ -561,7 +594,7 @@ namespace RHI
 
         const TextureVulKan* VkTexture = SafeCast<TextureVulKan>(Desc.Texture);
         VkImageView ImageView = VK_NULL_HANDLE;
-        if (!CreateTextureImageView(FunctionName, VkTexture, true, ImageView))
+        if (!CreateTextureImageView(FunctionName, VkTexture, Desc.TextureView, true, ImageView))
         {
             return false;
         }

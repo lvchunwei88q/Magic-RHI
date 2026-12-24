@@ -52,9 +52,10 @@ namespace RHI
         bool WriteBufferDescriptor(const char* FunctionName, const RHIDescriptorSlot& Slot,
                                    const BufferVulKan* Buffer, uint64_t Offset, uint64_t SizeInBytes);
 
-        // Create a VkImageView covering all mips and layers of a texture; storage views cover mip 0 only.
+        // 校验纹理和视图描述，并为请求的范围创建对应的 VkImageView。
         bool CreateTextureImageView(const char* FunctionName, const TextureVulKan* Texture,
-                                    bool bStorageView, VkImageView& OutImageView) const;
+                                    const TextureViewDesc& ViewDesc, bool bStorageView,
+                                    VkImageView& OutImageView) const;
 
         // Store a new VkImageView in the slot array, destroying the previous view.
         void ReplaceImageView(std::vector<VkImageView>& ImageViews, uint32_t Index, VkImageView NewImageView);

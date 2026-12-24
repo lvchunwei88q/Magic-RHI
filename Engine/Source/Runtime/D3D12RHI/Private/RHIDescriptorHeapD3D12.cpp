@@ -128,10 +128,13 @@ namespace RHI
             return true;
         }
 
-        // Validate the Usage flag required by a texture view and translate its format.
+        // 校验纹理视图需要的 Usage 标志，解析显式子资源范围，并把最终格式转换为 DXGI 格式。
         bool ValidateTextureView(const char* FunctionName,
                                  const RHITexture* Texture,
                                  TextureUsage RequiredUsage,
+                                 const TextureViewDesc& ViewDesc,
+                                 bool bSingleMipView,
+                                 ResolvedTextureViewDesc& OutResolved,
                                  DXGI_FORMAT& OutFormat)
         {
             if (Texture == nullptr)
@@ -145,89 +148,89 @@ namespace RHI
                     ": texture was not created with the usage flag required by this view");
                 return false;
             }
-            OutFormat = ToDXGIFormat(Texture->GetFormat());
+
+            std::string ViewError;
+            if (!ResolveTextureViewDesc(Texture->GetDesc(), ViewDesc, bSingleMipView, OutResolved, ViewError))
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": " + ViewError);
+                return false;
+            }
+
+            OutFormat = ToDXGIFormat(OutResolved.Format);
             if (OutFormat == DXGI_FORMAT_UNKNOWN)
             {
-                Core::ErrorCapture::Capture(std::string(FunctionName) + ": texture format has no DXGI equivalent");
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": view format has no DXGI equivalent");
                 return false;
             }
             return true;
         }
 
-        // Fill a texture SRV covering all mips and array layers (the public desc has no mip/array selection yet).
-        void FillTextureSRVDesc(const TextureDesc& Desc, DXGI_FORMAT Format, D3D12_SHADER_RESOURCE_VIEW_DESC& OutDesc)
+        // 根据显式视图描述填写纹理 SRV。
+        void FillTextureSRVDesc(const ResolvedTextureViewDesc& View, DXGI_FORMAT Format,
+                                D3D12_SHADER_RESOURCE_VIEW_DESC& OutDesc)
         {
-            const uint32_t depth = Desc.Depth == 0 ? 1 : Desc.Depth;
-            const uint32_t arrayLayers = Desc.ArrayLayers == 0 ? 1 : Desc.ArrayLayers;
-            const uint32_t mipLevels = Desc.MipLevels == 0 ? 1 : Desc.MipLevels;
-            const uint32_t sampleCount = Desc.SampleCount == 0 ? 1 : Desc.SampleCount;
-
             OutDesc = {};
             OutDesc.Format = Format;
             OutDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 
-            if (depth > 1)
+            switch (View.ViewType)
             {
-                OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
-                OutDesc.Texture3D.MostDetailedMip = 0;
-                OutDesc.Texture3D.MipLevels = mipLevels;
-            }
-            else if (sampleCount > 1)
-            {
-                if (arrayLayers > 1)
-                {
-                    OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMSARRAY;
-                    OutDesc.Texture2DMSArray.FirstArraySlice = 0;
-                    OutDesc.Texture2DMSArray.ArraySize = arrayLayers;
-                }
-                else
-                {
-                    OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
-                }
-            }
-            else if (arrayLayers > 1)
-            {
-                OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
-                OutDesc.Texture2DArray.MostDetailedMip = 0;
-                OutDesc.Texture2DArray.MipLevels = mipLevels;
-                OutDesc.Texture2DArray.FirstArraySlice = 0;
-                OutDesc.Texture2DArray.ArraySize = arrayLayers;
-            }
-            else
-            {
+            case TextureViewType::Texture2D:
                 OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-                OutDesc.Texture2D.MostDetailedMip = 0;
-                OutDesc.Texture2D.MipLevels = mipLevels;
+                OutDesc.Texture2D.MostDetailedMip = View.BaseMipLevel;
+                OutDesc.Texture2D.MipLevels = View.MipLevelCount;
+                break;
+            case TextureViewType::Texture2DArray:
+                OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+                OutDesc.Texture2DArray.MostDetailedMip = View.BaseMipLevel;
+                OutDesc.Texture2DArray.MipLevels = View.MipLevelCount;
+                OutDesc.Texture2DArray.FirstArraySlice = View.BaseArrayLayer;
+                OutDesc.Texture2DArray.ArraySize = View.ArrayLayerCount;
+                break;
+            case TextureViewType::Texture2DMS:
+                OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
+                break;
+            case TextureViewType::Texture2DMSArray:
+                OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMSARRAY;
+                OutDesc.Texture2DMSArray.FirstArraySlice = View.BaseArrayLayer;
+                OutDesc.Texture2DMSArray.ArraySize = View.ArrayLayerCount;
+                break;
+            case TextureViewType::Texture3D:
+                OutDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
+                OutDesc.Texture3D.MostDetailedMip = View.BaseMipLevel;
+                OutDesc.Texture3D.MipLevels = View.MipLevelCount;
+                break;
             }
         }
 
-        // Fill a texture UAV; a D3D12 UAV view addresses one mip slice, so mip 0 is used for now.
-        void FillTextureUAVDesc(const TextureDesc& Desc, DXGI_FORMAT Format, D3D12_UNORDERED_ACCESS_VIEW_DESC& OutDesc)
+        // 根据显式视图描述填写纹理 UAV。D3D12 UAV 只寻址一个 mip slice，
+        // 因此解析后的描述里 MipLevelCount 始终为 1。
+        void FillTextureUAVDesc(const ResolvedTextureViewDesc& View, DXGI_FORMAT Format,
+                                uint32_t Depth, D3D12_UNORDERED_ACCESS_VIEW_DESC& OutDesc)
         {
-            const uint32_t depth = Desc.Depth == 0 ? 1 : Desc.Depth;
-            const uint32_t arrayLayers = Desc.ArrayLayers == 0 ? 1 : Desc.ArrayLayers;
-
             OutDesc = {};
             OutDesc.Format = Format;
 
-            if (depth > 1)
+            switch (View.ViewType)
             {
-                OutDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
-                OutDesc.Texture3D.MipSlice = 0;
-                OutDesc.Texture3D.FirstWSlice = 0;
-                OutDesc.Texture3D.WSize = depth;
-            }
-            else if (arrayLayers > 1)
-            {
-                OutDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
-                OutDesc.Texture2DArray.MipSlice = 0;
-                OutDesc.Texture2DArray.FirstArraySlice = 0;
-                OutDesc.Texture2DArray.ArraySize = arrayLayers;
-            }
-            else
-            {
+            case TextureViewType::Texture2D:
                 OutDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-                OutDesc.Texture2D.MipSlice = 0;
+                OutDesc.Texture2D.MipSlice = View.BaseMipLevel;
+                break;
+            case TextureViewType::Texture2DArray:
+                OutDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
+                OutDesc.Texture2DArray.MipSlice = View.BaseMipLevel;
+                OutDesc.Texture2DArray.FirstArraySlice = View.BaseArrayLayer;
+                OutDesc.Texture2DArray.ArraySize = View.ArrayLayerCount;
+                break;
+            case TextureViewType::Texture3D:
+                OutDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
+                OutDesc.Texture3D.MipSlice = View.BaseMipLevel;
+                OutDesc.Texture3D.FirstWSlice = 0;
+                OutDesc.Texture3D.WSize = Depth;
+                break;
+            default:
+                break;
             }
         }
 
@@ -575,13 +578,15 @@ namespace RHI
         }
 
         DXGI_FORMAT Format = DXGI_FORMAT_UNKNOWN;
-        if (!ValidateTextureView(FunctionName, DxTexture, TextureUsage::ShaderResource, Format))
+        ResolvedTextureViewDesc ResolvedView{};
+        if (!ValidateTextureView(FunctionName, DxTexture, TextureUsage::ShaderResource,
+                                 Desc.TextureView, false, ResolvedView, Format))
         {
             return false;
         }
 
         D3D12_SHADER_RESOURCE_VIEW_DESC ViewDesc{};
-        FillTextureSRVDesc(DxTexture->GetDesc(), Format, ViewDesc);
+        FillTextureSRVDesc(ResolvedView, Format, ViewDesc);
         m_Device->CreateShaderResourceView(DxTexture->GetResource(), &ViewDesc, Handle);
         return true;
     }
@@ -651,13 +656,24 @@ namespace RHI
         }
 
         DXGI_FORMAT Format = DXGI_FORMAT_UNKNOWN;
-        if (!ValidateTextureView(FunctionName, DxTexture, TextureUsage::UnorderedAccess, Format))
+        ResolvedTextureViewDesc ResolvedView{};
+        if (!ValidateTextureView(FunctionName, DxTexture, TextureUsage::UnorderedAccess,
+                                 Desc.TextureView, true, ResolvedView, Format))
         {
+            return false;
+        }
+        if (ResolvedView.ViewType == TextureViewType::Texture2DMS ||
+            ResolvedView.ViewType == TextureViewType::Texture2DMSArray)
+        {
+            Core::ErrorCapture::Capture(std::string(FunctionName) +
+                ": D3D12 unordered access views cannot address a multisampled texture");
             return false;
         }
 
         D3D12_UNORDERED_ACCESS_VIEW_DESC ViewDesc{};
-        FillTextureUAVDesc(DxTexture->GetDesc(), Format, ViewDesc);
+        const TextureDesc DxDesc = DxTexture->GetDesc();
+        const uint32_t Depth = DxDesc.Depth == 0 ? 1 : DxDesc.Depth;
+        FillTextureUAVDesc(ResolvedView, Format, Depth, ViewDesc);
         m_Device->CreateUnorderedAccessView(DxTexture->GetResource(), nullptr, &ViewDesc, Handle);
         return true;
     }

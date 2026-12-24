@@ -286,17 +286,27 @@ namespace
 
         RHI::ShaderResourceViewDesc textureSrvDesc{};
         textureSrvDesc.Texture = color2D.get();
+        textureSrvDesc.TextureView.ViewType = RHI::TextureViewType::Texture2D;
         EXPECT_TRUE(descriptorHeap->CreateShaderResourceView(srv2DSlot, textureSrvDesc),
                     "create 2D texture SRV");
         textureSrvDesc.Texture = colorArray.get();
+        textureSrvDesc.TextureView.ViewType = RHI::TextureViewType::Texture2DArray;
         EXPECT_TRUE(descriptorHeap->CreateShaderResourceView(srvArraySlot, textureSrvDesc),
                     "create 2D array texture SRV");
+        textureSrvDesc.TextureView.BaseArrayLayer = 1;
+        textureSrvDesc.TextureView.ArrayLayerCount = 1;
+        EXPECT_TRUE(descriptorHeap->CreateShaderResourceView(srvArraySlot, textureSrvDesc),
+                    "create 2D array texture SRV covering one explicit layer");
+        textureSrvDesc.TextureView.BaseArrayLayer = 0;
+        textureSrvDesc.TextureView.ArrayLayerCount = 0;
         textureSrvDesc.Texture = color3D.get();
+        textureSrvDesc.TextureView.ViewType = RHI::TextureViewType::Texture3D;
         EXPECT_TRUE(descriptorHeap->CreateShaderResourceView(srv3DSlot, textureSrvDesc),
                     "create 3D texture SRV");
 
         // Overwriting the same slot requires Vulkan to destroy the old image view.
         textureSrvDesc.Texture = color2D.get();
+        textureSrvDesc.TextureView.ViewType = RHI::TextureViewType::Texture2D;
         EXPECT_TRUE(descriptorHeap->CreateShaderResourceView(srv2DSlot, textureSrvDesc),
                     "overwrite an existing texture SRV slot");
 
@@ -314,12 +324,21 @@ namespace
 
         RHI::UnorderedAccessViewDesc textureUavDesc{};
         textureUavDesc.Texture = color2D.get();
+        textureUavDesc.TextureView.ViewType = RHI::TextureViewType::Texture2D;
         EXPECT_TRUE(descriptorHeap->CreateUnorderedAccessView(uav2DSlot, textureUavDesc),
                     "create 2D texture UAV");
         textureUavDesc.Texture = colorArray.get();
+        textureUavDesc.TextureView.ViewType = RHI::TextureViewType::Texture2DArray;
         EXPECT_TRUE(descriptorHeap->CreateUnorderedAccessView(uavArraySlot, textureUavDesc),
                     "create 2D array texture UAV");
+        textureUavDesc.TextureView.BaseArrayLayer = 1;
+        textureUavDesc.TextureView.ArrayLayerCount = 1;
+        EXPECT_TRUE(descriptorHeap->CreateUnorderedAccessView(uavArraySlot, textureUavDesc),
+                    "create 2D array texture UAV covering one explicit layer");
+        textureUavDesc.TextureView.BaseArrayLayer = 0;
+        textureUavDesc.TextureView.ArrayLayerCount = 0;
         textureUavDesc.Texture = color3D.get();
+        textureUavDesc.TextureView.ViewType = RHI::TextureViewType::Texture3D;
         EXPECT_TRUE(descriptorHeap->CreateUnorderedAccessView(uav3DSlot, textureUavDesc),
                     "create 3D texture UAV");
 
@@ -397,6 +416,43 @@ namespace
             badDesc.SizeInBytes = 256;
             return descriptorHeap->CreateShaderResourceView(texelSlot, badDesc);
         }, "SRV rejects a texel buffer slot (texel buffers are not supported yet)");
+
+        ExpectRejected([&] {
+            RHI::ShaderResourceViewDesc badDesc{};
+            badDesc.Texture = color2D.get();
+            badDesc.TextureView.ViewType = RHI::TextureViewType::Texture3D;
+            return descriptorHeap->CreateShaderResourceView(srv2DSlot, badDesc);
+        }, "texture SRV rejects a view type that does not match the texture shape");
+
+        ExpectRejected([&] {
+            RHI::ShaderResourceViewDesc badDesc{};
+            badDesc.Texture = color2D.get();
+            badDesc.TextureView.BaseMipLevel = 1;
+            return descriptorHeap->CreateShaderResourceView(srv2DSlot, badDesc);
+        }, "texture SRV rejects a mip level outside the texture");
+
+        ExpectRejected([&] {
+            RHI::ShaderResourceViewDesc badDesc{};
+            badDesc.Texture = colorArray.get();
+            badDesc.TextureView.ViewType = RHI::TextureViewType::Texture2DArray;
+            badDesc.TextureView.BaseArrayLayer = 1;
+            badDesc.TextureView.ArrayLayerCount = 2;
+            return descriptorHeap->CreateShaderResourceView(srvArraySlot, badDesc);
+        }, "texture SRV rejects an array layer range outside the texture");
+
+        ExpectRejected([&] {
+            RHI::ShaderResourceViewDesc badDesc{};
+            badDesc.Texture = color2D.get();
+            badDesc.TextureView.Aspect = RHI::RHIImageAspect::Depth;
+            return descriptorHeap->CreateShaderResourceView(srv2DSlot, badDesc);
+        }, "texture SRV rejects a depth aspect on a color format");
+
+        ExpectRejected([&] {
+            RHI::ShaderResourceViewDesc badDesc{};
+            badDesc.Texture = color2D.get();
+            badDesc.TextureView.Format = RHI::RHITextureFormat::R8G8B8A8_UINT;
+            return descriptorHeap->CreateShaderResourceView(srv2DSlot, badDesc);
+        }, "texture SRV rejects a view format that differs from the texture format");
 
         device->DeleteBuffer(constantBuffer);
         device->DeleteBuffer(rawBuffer);
