@@ -119,6 +119,14 @@ namespace RHI
             m_CurrentRenderArea.bottom = static_cast<LONG>(desc.RenderArea.Y + desc.RenderArea.Height);
         }
 
+        // A full-area clear is expressed as "no rects" so the driver/debug layer recognizes the
+        // whole subresource as initialized, which placed render targets and depth targets require.
+        const bool bFullRenderArea = m_CurrentRenderArea.left == 0 && m_CurrentRenderArea.top == 0 &&
+            m_CurrentRenderArea.right == static_cast<LONG>(renderWidth) &&
+            m_CurrentRenderArea.bottom == static_cast<LONG>(renderHeight);
+        const UINT clearRectCount = bFullRenderArea ? 0u : 1u;
+        const D3D12_RECT* pClearRects = bFullRenderArea ? nullptr : &m_CurrentRenderArea;
+
         // Load and DontCare emit nothing: D3D12 cannot discard, and keeping the previous
         // contents is the conservative equivalent of "undefined".
         for (uint32_t i = 0; i < desc.NumColorAttachments; ++i)
@@ -131,7 +139,7 @@ namespace RHI
             ThrowIf(renderTarget == nullptr, "Render target view is not a D3D12 render target view");
 
             m_pCommandList->ClearRenderTargetView(*renderTarget->GetCPUDescriptorHandle(),
-                attachment.ClearColor, 1u, &m_CurrentRenderArea);
+                attachment.ClearColor, clearRectCount, pClearRects);
         }
 
         if (depthDesc.pView != nullptr)
@@ -149,7 +157,7 @@ namespace RHI
 
                 m_pCommandList->ClearDepthStencilView(*depthStencilView->GetCPUDescriptorHandle(),
                     clearFlags, depthDesc.ClearDepth, depthDesc.ClearStencil,
-                    1u, &m_CurrentRenderArea);
+                    clearRectCount, pClearRects);
             }
         }
 
