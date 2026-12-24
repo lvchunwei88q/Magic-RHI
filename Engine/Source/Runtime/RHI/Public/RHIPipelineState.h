@@ -218,41 +218,25 @@ namespace RHI
      * it until the frame looks wrong, and each backend would have to guess the same way. Every
      * contradiction throws instead, with the offending field named in the message.
      */
-    inline void ValidateDepthStencilState(const GraphicsPipelineStateDesc& Desc)
-    {
-        const DepthStencilStateDesc& State = Desc.DepthStencilState;
-        const bool hasDepthAttachment = Desc.DepthStencilFormat != RHITextureFormat::Unknown;
+    RHI_API void ValidateDepthStencilState(const GraphicsPipelineStateDesc& Desc);
 
-        if (hasDepthAttachment && !IsDepthFormat(Desc.DepthStencilFormat))
-        {
-            ThrowErrorMessage("GraphicsPipelineStateDesc: DepthStencilFormat is not a depth format");
-        }
+    /**
+     * @brief Validate the render-target format list before a backend maps it to its API.
+     */
+    RHI_API void ValidateGraphicsPipelineAttachmentFormats(const GraphicsPipelineStateDesc& Desc);
 
-        if (State.DepthEnable && !hasDepthAttachment)
-        {
-            ThrowErrorMessage("GraphicsPipelineStateDesc: DepthStencilState.DepthEnable is true but DepthStencilFormat is Unknown; "
-                              "declare a depth format or set DepthEnable to false");
-        }
-
-        // D3D12 and Vulkan both ignore the write mask while the test is off. It is API-legal, but it
-        // always means the caller forgot to enable the test, so report it instead of guessing.
-        if (!State.DepthEnable && State.DepthWriteEnable)
-        {
-            ThrowErrorMessage("GraphicsPipelineStateDesc: DepthStencilState.DepthWriteEnable requires DepthEnable");
-        }
-
-        if (State.StencilEnable && !hasDepthAttachment)
-        {
-            ThrowErrorMessage("GraphicsPipelineStateDesc: DepthStencilState.StencilEnable is true but DepthStencilFormat is Unknown; "
-                              "declare a depth-stencil format or set StencilEnable to false");
-        }
-
-        if (State.StencilEnable && !IsStencilFormat(Desc.DepthStencilFormat))
-        {
-            ThrowErrorMessage("GraphicsPipelineStateDesc: StencilEnable requires a format with a stencil component "
-                              "(D24_UNORM_S8_UINT or D32_FLOAT_S8X24_UINT)");
-        }
-    }
+    /**
+     * @brief Validate a graphics PSO's declared attachment formats against the currently bound views.
+     *
+     * Called when a graphics PSO is bound inside an open rendering scope. D3D12 and Vulkan would
+     * otherwise report a mismatch only from their validation layers at draw time, or silently
+     * render nothing.
+     */
+    RHI_API void ValidateBoundPipelineAttachments(
+        const class RHIPipelineState& PipelineState,
+        uint32_t NumBoundColorAttachments,
+        const RHITextureFormat* BoundColorFormats,
+        RHITextureFormat BoundDepthStencilFormat);
 
     /**
      * @brief
@@ -314,5 +298,20 @@ namespace RHI
          * @return
          */
         virtual PipelineStateType GetType() const = 0;
+
+        uint32_t GetNumRenderTargets() const { return m_NumRenderTargets; }
+        RHITextureFormat GetRenderTargetFormat(uint32_t Index) const
+        {
+            return Index < m_NumRenderTargets ? m_RenderTargetFormats[Index] : RHITextureFormat::Unknown;
+        }
+        RHITextureFormat GetDepthStencilFormat() const { return m_DepthStencilFormat; }
+
+    protected:
+        void SetGraphicsAttachmentFormats(const GraphicsPipelineStateDesc& Desc);
+
+    private:
+        uint32_t m_NumRenderTargets = 0;
+        RHITextureFormat m_RenderTargetFormats[MAX_RENDER_TARGETS] = {};
+        RHITextureFormat m_DepthStencilFormat = RHITextureFormat::Unknown;
     };
 }
