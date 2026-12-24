@@ -161,7 +161,7 @@ namespace RHI
         /**
          * @brief Create a shader resource view at the given slot.
          * @param Slot Target slot; a buffer view requires StorageBuffer, a texture view requires SampledImage.
-         * @param Desc View description (exactly one of Buffer or Texture).
+         * @param Desc View description (exactly one of Buffer or Texture; Desc.TextureView selects the texture subresource range).
          * @return true when the descriptor is written; false when the slot or description is invalid.
          */
         virtual bool CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc) = 0;
@@ -169,7 +169,7 @@ namespace RHI
         /**
          * @brief Create an unordered access view at the given slot.
          * @param Slot Target slot; a buffer view requires StorageBuffer, a texture view requires StorageImage.
-         * @param Desc View description (exactly one of Buffer or Texture).
+         * @param Desc View description (exactly one of Buffer or Texture; Desc.TextureView selects the texture subresource range).
          * @return true when the descriptor is written; false when the slot or description is invalid.
          */
         virtual bool CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc) = 0;
