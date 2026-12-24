@@ -77,6 +77,29 @@ namespace
         EXPECT_EQ(depthTexture->GetHeight(), 256u);
         EXPECT_TRUE(depthTexture->GetSize() == 256ull * 256ull * 4ull, "D32_FLOAT size must be width * height * 4");
 
+        // Offscreen attachment views: the RTV/DSV take their extent from the texture and own the
+        // backend view resource (D3D12 descriptor slot / Vulkan VkImageView) until deleted.
+        RHI::TextureViewDesc rtvViewDesc{};
+        rtvViewDesc.ViewType = RHI::TextureViewType::Texture2D;
+        rtvViewDesc.Aspect = RHI::RHIImageAspect::Color;
+        auto colorRtv = device->CreateRenderTargetView(colorTexture.get(), rtvViewDesc);
+        ASSERT_TRUE(colorRtv, "color RTV creation");
+        EXPECT_EQ(colorRtv->GetWidth(), 256u);
+        EXPECT_EQ(colorRtv->GetHeight(), 256u);
+
+        RHI::TextureViewDesc dsvViewDesc{};
+        dsvViewDesc.ViewType = RHI::TextureViewType::Texture2D;
+        dsvViewDesc.Aspect = RHI::RHIImageAspect::Depth;
+        auto depthDsv = device->CreateDepthStencilView(depthTexture.get(), dsvViewDesc);
+        ASSERT_TRUE(depthDsv, "depth DSV creation");
+        EXPECT_EQ(depthDsv->GetWidth(), 256u);
+        EXPECT_EQ(depthDsv->GetHeight(), 256u);
+
+        device->DeleteRenderTargetView(colorRtv);
+        device->DeleteDepthStencilView(depthDsv);
+        EXPECT_FALSE(colorRtv);
+        EXPECT_FALSE(depthDsv);
+
         // D32_FLOAT has no stencil aspect; this barrier only stays valid if the backend derives
         // the aspect from the format instead of assuming DEPTH|STENCIL.
         RHI::BarrierDesc depthBarrier{};
