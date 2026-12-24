@@ -211,6 +211,7 @@ namespace RHI
     {
         // Reject contradictory fixed-function state before creating any D3D12 object.
         ValidateDepthStencilState(desc);
+        ValidateGraphicsPipelineAttachmentFormats(desc);
 
         // check params
         if (!device || !desc.pRootSignature || !desc.pVertexShader || !desc.pPixelShader)
@@ -288,6 +289,20 @@ namespace RHI
         for (UINT i = 0; i < desc.NumRenderTargets; ++i)
         {
             psoDesc.RTVFormats[i] = ToDXGIFormat(desc.RenderTargetFormats[i]);
+            if (psoDesc.RTVFormats[i] == DXGI_FORMAT_UNKNOWN)
+            {
+                ThrowErrorMessage("RHIPipelineStateD3D12::Initialize: render target " + std::to_string(i)
+                    + " has no D3D12 format equivalent");
+                return false;
+            }
+        }
+        if (desc.DepthStencilFormat != RHITextureFormat::Unknown)
+        {
+            if (psoDesc.DSVFormat == DXGI_FORMAT_UNKNOWN)
+            {
+                ThrowErrorMessage("RHIPipelineStateD3D12::Initialize: DepthStencilFormat has no D3D12 format equivalent");
+                return false;
+            }
         }
 
         // TODO: Primitive topology type data initialization
@@ -300,6 +315,7 @@ namespace RHI
         if (FAILED(hr))
             return false;
 
+        SetGraphicsAttachmentFormats(desc);
         Type = PipelineStateType::Graphics;
         return true;
     }

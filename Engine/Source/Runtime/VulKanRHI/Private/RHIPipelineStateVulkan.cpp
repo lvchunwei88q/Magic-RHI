@@ -298,6 +298,7 @@ namespace RHI
     {
         // Reject contradictory fixed-function state before touching any Vulkan object.
         ValidateDepthStencilState(desc);
+        ValidateGraphicsPipelineAttachmentFormats(desc);
 
         // check params
         if (!device || !desc.pRootSignature || !desc.pVertexShader || !desc.pPixelShader)
@@ -471,12 +472,6 @@ namespace RHI
         // ---- Dynamic rendering attachment formats ----
         // With VK_KHR_dynamic_rendering the pipeline describes its attachments here instead of a
         // VkRenderPass; when the pipeline is created, renderPass must stay VK_NULL_HANDLE.
-        if (desc.NumRenderTargets > MAX_RENDER_TARGETS)
-        {
-            ThrowErrorMessage("RHIPipelineStateVulkan: NumRenderTargets exceeds 8");
-            return false;
-        }
-
         VkFormat colorFormats[MAX_RENDER_TARGETS] = {};
         for (uint32_t i = 0; i < desc.NumRenderTargets; ++i)
         {
@@ -641,6 +636,7 @@ namespace RHI
         }
 
         m_Pipeline = graphicsPipeline;
+        SetGraphicsAttachmentFormats(desc);
         Type = PipelineStateType::Graphics;
         m_Device = VKDevice;
         return true;
