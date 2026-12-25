@@ -1,5 +1,5 @@
-#include "RHIVulKan.h"
-#include "RHIResourceVulKan.h"
+#include "RHIVulkan.h"
+#include "RHIResourceVulkan.h"
 #include "VulkanStateConversion.h"
 
 #include <Common/Checker.h>
@@ -14,10 +14,10 @@ namespace RHI
             TextureUsage requiredUsage,
             bool bDepthStencil,
             const TextureViewDesc& viewDesc,
-            TextureVulKan*& outTexture,
+            TextureVulkan*& outTexture,
             ResolvedTextureViewDesc& outResolved)
         {
-            outTexture = SafeCast<TextureVulKan>(texture);
+            outTexture = SafeCast<TextureVulkan>(texture);
             if (outTexture == nullptr || outTexture->GetImage() == VK_NULL_HANDLE)
             {
                 Core::ErrorCapture::Capture(std::string(functionName) + ": texture is null or not a Vulkan texture");
@@ -70,7 +70,7 @@ namespace RHI
         VkImageView CreateAttachmentImageView(
             VkDevice device,
             const char* functionName,
-            const TextureVulKan* texture,
+            const TextureVulkan* texture,
             const ResolvedTextureViewDesc& resolved)
         {
             VkImageViewCreateInfo viewInfo{};
@@ -100,56 +100,56 @@ namespace RHI
         }
     }
 
-    std::shared_ptr<RHIRenderTargetView> DeviceVulKan::CreateRenderTargetView(
+    std::shared_ptr<RHIRenderTargetView> DeviceVulkan::CreateRenderTargetView(
         RHITexture* texture, const TextureViewDesc& desc)
     {
-        TextureVulKan* textureVulKan = nullptr;
+        TextureVulkan* textureVulkan = nullptr;
         ResolvedTextureViewDesc resolved{};
         if (!ResolveAttachmentView("CreateRenderTargetView", texture, TextureUsage::RenderTarget, false,
-            desc, textureVulKan, resolved))
+            desc, textureVulkan, resolved))
         {
             return nullptr;
         }
 
-        const VkImageView imageView = CreateAttachmentImageView(m_Device, "CreateRenderTargetView", textureVulKan, resolved);
+        const VkImageView imageView = CreateAttachmentImageView(m_Device, "CreateRenderTargetView", textureVulkan, resolved);
         if (imageView == VK_NULL_HANDLE)
         {
             return nullptr;
         }
 
-        const TextureDesc& textureDesc = textureVulKan->GetDesc();
-        return std::make_shared<RenderTargetViewVulKan>(
+        const TextureDesc& textureDesc = textureVulkan->GetDesc();
+        return std::make_shared<RenderTargetViewVulkan>(
             imageView, textureDesc.Width, textureDesc.Height, GetDevice(), resolved.Format, resolved.Aspect);
     }
 
-    void DeviceVulKan::DeleteRenderTargetView(std::shared_ptr<RHIRenderTargetView>& renderTargetView)
+    void DeviceVulkan::DeleteRenderTargetView(std::shared_ptr<RHIRenderTargetView>& renderTargetView)
     {
         renderTargetView.reset();
     }
 
-    std::shared_ptr<RHIDepthStencilView> DeviceVulKan::CreateDepthStencilView(
+    std::shared_ptr<RHIDepthStencilView> DeviceVulkan::CreateDepthStencilView(
         RHITexture* texture, const TextureViewDesc& desc)
     {
-        TextureVulKan* textureVulKan = nullptr;
+        TextureVulkan* textureVulkan = nullptr;
         ResolvedTextureViewDesc resolved{};
         if (!ResolveAttachmentView("CreateDepthStencilView", texture, TextureUsage::DepthStencil, true,
-            desc, textureVulKan, resolved))
+            desc, textureVulkan, resolved))
         {
             return nullptr;
         }
 
-        const VkImageView imageView = CreateAttachmentImageView(m_Device, "CreateDepthStencilView", textureVulKan, resolved);
+        const VkImageView imageView = CreateAttachmentImageView(m_Device, "CreateDepthStencilView", textureVulkan, resolved);
         if (imageView == VK_NULL_HANDLE)
         {
             return nullptr;
         }
 
-        const TextureDesc& textureDesc = textureVulKan->GetDesc();
-        return std::make_shared<DepthStencilViewVulKan>(
+        const TextureDesc& textureDesc = textureVulkan->GetDesc();
+        return std::make_shared<DepthStencilViewVulkan>(
             imageView, textureDesc.Width, textureDesc.Height, GetDevice(), resolved.Format, resolved.Aspect);
     }
 
-    void DeviceVulKan::DeleteDepthStencilView(std::shared_ptr<RHIDepthStencilView>& depthStencilView)
+    void DeviceVulkan::DeleteDepthStencilView(std::shared_ptr<RHIDepthStencilView>& depthStencilView)
     {
         depthStencilView.reset();
     }

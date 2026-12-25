@@ -1,6 +1,6 @@
-#include "RHIRootSignatureVulKan.h"
+#include "RHIRootSignatureVulkan.h"
 #include "CoreMinimal.h"
-#include "RHIVulKan.h"
+#include "RHIVulkan.h"
 
 #include <Common/Checker.h>
 #include <map>
@@ -142,11 +142,11 @@ namespace RHI
     }
 
     // ====================================================
-    // DeviceVulKan: RootSignature Interface
+    // DeviceVulkan: RootSignature Interface
     // ====================================================
-    std::shared_ptr<RHIRootSignature> DeviceVulKan::CreateRootSignature(const RootSignatureDesc& desc)
+    std::shared_ptr<RHIRootSignature> DeviceVulkan::CreateRootSignature(const RootSignatureDesc& desc)
     {
-        auto rootSignature = std::make_shared<RHIRootSignatureVulKan>();
+        auto rootSignature = std::make_shared<RHIRootSignatureVulkan>();
         if (rootSignature->Initialize(this, desc))
         {
             return rootSignature;
@@ -154,7 +154,7 @@ namespace RHI
         return nullptr;
     }
 
-    void DeviceVulKan::DeleteRootSignature(std::shared_ptr<RHIRootSignature>& rootSignature)
+    void DeviceVulkan::DeleteRootSignature(std::shared_ptr<RHIRootSignature>& rootSignature)
     {
         if (rootSignature)
         {
@@ -164,34 +164,34 @@ namespace RHI
     }
 
     // ====================================================
-    // RHIRootSignatureVulKan achieve
+    // RHIRootSignatureVulkan achieve
     // ====================================================
-    const VkDevice RHIRootSignatureVulKan::GetDevice() const
+    const VkDevice RHIRootSignatureVulkan::GetDevice() const
     {
         if (!m_Device)
         {
-            ThrowErrorMessage("RHIRootSignatureVulKan: Device is null");
+            ThrowErrorMessage("RHIRootSignatureVulkan: Device is null");
             return VK_NULL_HANDLE;
         }
         return *m_Device;
     }
 
-    RHIRootSignatureVulKan::RHIRootSignatureVulKan()
+    RHIRootSignatureVulkan::RHIRootSignatureVulkan()
     {
     }
 
-    RHIRootSignatureVulKan::~RHIRootSignatureVulKan()
+    RHIRootSignatureVulkan::~RHIRootSignatureVulkan()
     {
         Shutdown();
     }
 
-    bool RHIRootSignatureVulKan::Initialize(Device* device, const RootSignatureDesc& desc)
+    bool RHIRootSignatureVulkan::Initialize(Device* device, const RootSignatureDesc& desc)
     {
-        DeviceVulKan* vkDevice = static_cast<DeviceVulKan*>(device);
+        DeviceVulkan* vkDevice = static_cast<DeviceVulkan*>(device);
         if (!vkDevice || !vkDevice->GetDevice() || *vkDevice->GetDevice() == VK_NULL_HANDLE)
         {
 #if RHI_ENABLE_DEBUG_INFO
-            ThrowErrorMessage("RHIRootSignatureVulKan::Initialize - Device is null");
+            ThrowErrorMessage("RHIRootSignatureVulkan::Initialize - Device is null");
 #endif
             return false;
         }
@@ -211,7 +211,7 @@ namespace RHI
         auto CreateDescriptorSetLayout = [this](const VkDescriptorSetLayoutCreateInfo& info, VkDescriptorSetLayout& outLayout) -> bool {
             if (vkCreateDescriptorSetLayout(GetDevice(), &info, nullptr, &outLayout) != VK_SUCCESS)
             {
-                ThrowErrorMessage("RHIRootSignatureVulKan::Initialize - Failed to create descriptor set layout");
+                ThrowErrorMessage("RHIRootSignatureVulkan::Initialize - Failed to create descriptor set layout");
                 Shutdown();return false;
             }
             return true;
@@ -248,7 +248,7 @@ namespace RHI
 
 #if RHI_ENABLE_DEBUG_INFO
                         // if empty table, capture warning message
-                        Core::WarningCapture::Capture("RHIRootSignatureVulKan::Initialize - DescriptorTable "
+                        Core::WarningCapture::Capture("RHIRootSignatureVulkan::Initialize - DescriptorTable "
                             + std::to_string(paramIdx) + " is empty, create empty descriptor set layout");
 #endif
                         layoutHandles.push_back(emptyLayout);
@@ -363,14 +363,14 @@ namespace RHI
         // Create PipelineLayout
         if (vkCreatePipelineLayout(GetDevice(), &pipelineLayoutInfo, nullptr, &m_PipelineLayout) != VK_SUCCESS)
         {
-            ThrowErrorMessage("RHIRootSignatureVulKan::Initialize - Failed to create pipeline layout");
+            ThrowErrorMessage("RHIRootSignatureVulkan::Initialize - Failed to create pipeline layout");
             Shutdown();return false;
         }
 
         return true;
     }
 
-    void RHIRootSignatureVulKan::Shutdown()
+    void RHIRootSignatureVulkan::Shutdown()
     {
         if (GetDevice() != VK_NULL_HANDLE)
         {
@@ -393,7 +393,7 @@ namespace RHI
         }
     }
 
-    bool RHIRootSignatureVulKan::IsValid() const
+    bool RHIRootSignatureVulkan::IsValid() const
     {
         return GetDevice() != VK_NULL_HANDLE && m_PipelineLayout != VK_NULL_HANDLE;
     }

@@ -1,14 +1,14 @@
-#include "RHICommandListVulKan.h"
+#include "RHICommandListVulkan.h"
 #include "CoreMinimal.h"
-#include "RHIVulKan.h"
+#include "RHIVulkan.h"
 
-#define EXTRACT_VK_COMMAND_BUFFERS(outBuffers, inCmdLists)                                          \
+#define EXTRACT_VULKAN_COMMAND_BUFFERS(outBuffers, inCmdLists)                                          \
     do {                                                                                            \
         outBuffers.clear();                                                                         \
         outBuffers.reserve(inCmdLists.size());                                                      \
         for (const auto& _cmdList : inCmdLists)                                                     \
         {                                                                                           \
-            CommandListVulKan* _vulkanCmdList = SafeCast<CommandListVulKan>(_cmdList.get());        \
+            CommandListVulkan* _vulkanCmdList = SafeCast<CommandListVulkan>(_cmdList.get());        \
             if (_vulkanCmdList)                                                                     \
             {                                                                                       \
                 outBuffers.push_back(_vulkanCmdList->GetCommandBuffer());                           \
@@ -45,7 +45,7 @@ namespace RHI
 {
     namespace
     {
-        uint32_t GetQueueFamilyIndex(const DeviceVulKan* device, RHICmdType type)
+        uint32_t GetQueueFamilyIndex(const DeviceVulkan* device, RHICmdType type)
         {
             switch (type)
             {
@@ -66,7 +66,7 @@ namespace RHI
     }
     // ===========================================================================
     // Create command dispatcher
-    std::shared_ptr<RHICommandPool> DeviceVulKan::CreateCommandPool(RHICmdType type)
+    std::shared_ptr<RHICommandPool> DeviceVulkan::CreateCommandPool(RHICmdType type)
     {
         // Fill create command pool info
         VkCommandPoolCreateInfo poolInfo{};
@@ -80,14 +80,14 @@ namespace RHI
         if (result != VK_SUCCESS)
             ThrowErrorMessage("Failed to create command pool");
         
-        return std::make_shared<CommandPoolVulKan>(type, commandPool, &m_Device);
+        return std::make_shared<CommandPoolVulkan>(type, commandPool, &m_Device);
     }
 
-    std::shared_ptr<RHICommandList> DeviceVulKan::CreateCommandList(std::shared_ptr<RHICommandPool>& pool)
+    std::shared_ptr<RHICommandList> DeviceVulkan::CreateCommandList(std::shared_ptr<RHICommandPool>& pool)
     {
-        CommandPoolVulKan* pPool = SafeCast<CommandPoolVulKan>(pool.get());
+        CommandPoolVulkan* pPool = SafeCast<CommandPoolVulkan>(pool.get());
         if (pPool == nullptr) {
-            ThrowErrorMessage("CommandPoolVulKan is nullptr");
+            ThrowErrorMessage("CommandPoolVulkan is nullptr");
             return nullptr;
         }
         RHICmdType type = pPool->GetCmdType();
@@ -104,7 +104,7 @@ namespace RHI
         if (result != VK_SUCCESS)
             ThrowErrorMessage("Failed to allocate command buffer");
         
-        return std::make_shared<CommandListVulKan>(
+        return std::make_shared<CommandListVulkan>(
             pPool,
             commandBuffer,
             vkCmdBeginRenderingKHR(),
@@ -113,7 +113,7 @@ namespace RHI
     }
     // ===========================================================================
 
-    CommandPoolVulKan::~CommandPoolVulKan()
+    CommandPoolVulkan::~CommandPoolVulkan()
     {
         if (m_CommandPool != VK_NULL_HANDLE && m_Device && *m_Device != VK_NULL_HANDLE)
         {
@@ -123,11 +123,11 @@ namespace RHI
     }
 
     // reset command pool memory
-    void CommandPoolVulKan::Reset() const
+    void CommandPoolVulkan::Reset() const
     {
         if (!m_Device)
         {
-            ThrowErrorMessage("CommandPoolVulKan: Device is null");return;
+            ThrowErrorMessage("CommandPoolVulkan: Device is null");return;
         }
         VkResult result = vkResetCommandPool(*m_Device, m_CommandPool, 0);
         
@@ -136,11 +136,11 @@ namespace RHI
         
     }
 
-    void CommandListVulKan::BeginRecording()
+    void CommandListVulkan::BeginRecording()
     {
         // Check if recording is already in progress
         if (m_pCommandPool->IsRecording()) 
-            ThrowErrorMessage("CommandListVulKan: BeginRecording() was called multiple times, be careful not to use multithreading");
+            ThrowErrorMessage("CommandListVulkan: BeginRecording() was called multiple times, be careful not to use multithreading");
         // Set is recording to true
         m_pCommandPool->SetIsRecording(true);
         
@@ -159,11 +159,11 @@ namespace RHI
             ThrowErrorMessage("Failed to begin recording command buffer");
     }
 
-    void CommandListVulKan::EndRecording()
+    void CommandListVulkan::EndRecording()
     {
         // If the user still hasn't finished rendering when they stop recording
         if (m_InProgressRendering)
-            ThrowErrorMessage("CommandListVulKan: EndRecording() was called while a dynamic rendering scope is still open. Call EndRendering() before ending recording.");
+            ThrowErrorMessage("CommandListVulkan: EndRecording() was called while a dynamic rendering scope is still open. Call EndRendering() before ending recording.");
 
         VkResult result = vkEndCommandBuffer(m_CommandBuffer);
         if (result != VK_SUCCESS)
@@ -172,7 +172,7 @@ namespace RHI
         m_pCommandPool->SetIsRecording(false);
     }
 
-    void CommandListVulKan::ResetFrameCaches()
+    void CommandListVulkan::ResetFrameCaches()
     {
         m_CurrentRenderTargets.clear();
         m_CurrentRenderArea = {};
@@ -180,9 +180,9 @@ namespace RHI
         m_pCurrentComputeRS = nullptr;
     }
 
-    // ============================================================ GraphicsCommandQueueVulKan
+    // ============================================================ GraphicsCommandQueueVulkan
 
-    void GraphicsCommandQueueVulKan::ExecuteCommandLists(const std::vector<std::shared_ptr<RHICommandList>>& cmdLists)
+    void GraphicsCommandQueueVulkan::ExecuteCommandLists(const std::vector<std::shared_ptr<RHICommandList>>& cmdLists)
     {
         if (cmdLists.empty())
             return;
@@ -211,7 +211,7 @@ namespace RHI
         }
 
         std::vector<VkCommandBuffer> commandBuffers;
-        EXTRACT_VK_COMMAND_BUFFERS(commandBuffers,cmdLists);
+        EXTRACT_VULKAN_COMMAND_BUFFERS(commandBuffers,cmdLists);
 
         // Create submit info
         VkSubmitInfo submitInfo{};
@@ -252,7 +252,7 @@ namespace RHI
         
     }
 
-    void GraphicsCommandQueueVulKan::BeginFrame()
+    void GraphicsCommandQueueVulkan::BeginFrame()
     {
         // Get the next fence index for the current frame
         uint32_t nextFenceIndex = m_Requirements.nextFenceIndex ? *m_Requirements.nextFenceIndex : 0;
@@ -266,7 +266,7 @@ namespace RHI
         m_FrameActive = true;
     }
 
-    void GraphicsCommandQueueVulKan::EndFrame()
+    void GraphicsCommandQueueVulkan::EndFrame()
     {
         // Advance the next-frame fence index. Off-screen/one-shot submissions have no swap-chain
         // index storage, so fence index 0 is reused and there is nothing to advance.
@@ -279,7 +279,7 @@ namespace RHI
         m_FrameActive = false;
     }
 
-    void GraphicsCommandQueueVulKan::Present()
+    void GraphicsCommandQueueVulkan::Present()
     {
         // Semaphore for getting the current SwapChain image index
         VkSemaphore RenderFinishedSemaphore[] = { m_RenderFinishedSemaphores[m_Requirements.imageIndex] };
@@ -314,7 +314,7 @@ namespace RHI
         }
     }
 
-    void GraphicsCommandQueueVulKan::WaitForGPU()
+    void GraphicsCommandQueueVulkan::WaitForGPU()
     {
         VkResult result = vkQueueWaitIdle(GetQueue());
         if (result != VK_SUCCESS)
@@ -323,16 +323,16 @@ namespace RHI
         }
     }
 
-    void GraphicsCommandQueueVulKan::SetGraphicsQueueRequirements(GraphicsQueueRequirements* Info) 
+    void GraphicsCommandQueueVulkan::SetGraphicsQueueRequirements(GraphicsQueueRequirements* Info) 
     {
-        if(Info->GetType() != RHIType::VulKan) {
-            ThrowErrorMessage("GraphicsQueueRequirements is not of type GraphicsQueueRequirementsVulKan");
+        if(Info->GetType() != RHIType::Vulkan) {
+            ThrowErrorMessage("GraphicsQueueRequirements is not of type GraphicsQueueRequirementsVulkan");
             return;
         }
 
-        GraphicsQueueRequirementsVulKan * pInfo = SafeCast<GraphicsQueueRequirementsVulKan>(Info);
+        GraphicsQueueRequirementsVulkan * pInfo = SafeCast<GraphicsQueueRequirementsVulkan>(Info);
         if (pInfo == nullptr) {
-            ThrowErrorMessage("GraphicsQueueRequirementsVulKan is nullptr");
+            ThrowErrorMessage("GraphicsQueueRequirementsVulkan is nullptr");
             return;
         }
 
@@ -340,28 +340,28 @@ namespace RHI
         m_Requirements = *pInfo;
     }
 
-    void GraphicsCommandQueueVulKan::ResetCommandPoolMemory(const RHICommandPool* cmdPool)
+    void GraphicsCommandQueueVulkan::ResetCommandPoolMemory(const RHICommandPool* cmdPool)
     {
         if (!cmdPool)
         {
-            ThrowErrorMessage("CommandQueueVulKan: cmdPool is null");return;
+            ThrowErrorMessage("CommandQueueVulkan: cmdPool is null");return;
         }
         cmdPool->Reset();
     }
 
-    bool GraphicsCommandQueueVulKan::GetTimestampFrequency(uint64_t* frequency)
+    bool GraphicsCommandQueueVulkan::GetTimestampFrequency(uint64_t* frequency)
     {
         GET_TIMESTAMP_FREQUENCY(frequency, GetPhysicalDevice());
     }
 
-    uint64_t GraphicsCommandQueueVulKan::GetFrameIndex() const
+    uint64_t GraphicsCommandQueueVulkan::GetFrameIndex() const
     {
         return m_Requirements.imageIndex;
     }
 
-    // ============================================================ ComputeCommandQueueVulKan
+    // ============================================================ ComputeCommandQueueVulkan
 
-    void ComputeCommandQueueVulKan::WaitForGPU()
+    void ComputeCommandQueueVulkan::WaitForGPU()
     {
         VkResult result = vkWaitForFences(GetDevice(), 1, &m_ComputeFence, VK_TRUE, UINT64_MAX);
         if (result != VK_SUCCESS)
@@ -370,13 +370,13 @@ namespace RHI
         }
     }
 
-    void ComputeCommandQueueVulKan::ExecuteCommandLists(const std::vector<std::shared_ptr<RHICommandList>>& cmdLists)
+    void ComputeCommandQueueVulkan::ExecuteCommandLists(const std::vector<std::shared_ptr<RHICommandList>>& cmdLists)
     {
         if (cmdLists.empty())
             return;
 
         std::vector<VkCommandBuffer> commandBuffers;
-        EXTRACT_VK_COMMAND_BUFFERS(commandBuffers,cmdLists);
+        EXTRACT_VULKAN_COMMAND_BUFFERS(commandBuffers,cmdLists);
 
         // Reset the fence status.
         vkResetFences(GetDevice(), 1, &m_ComputeFence);
@@ -393,14 +393,14 @@ namespace RHI
         }
     }
 
-    bool ComputeCommandQueueVulKan::GetTimestampFrequency(uint64_t* frequency)
+    bool ComputeCommandQueueVulkan::GetTimestampFrequency(uint64_t* frequency)
     {
         GET_TIMESTAMP_FREQUENCY(frequency, GetPhysicalDevice());
     }
 
-    // ============================================================ CopyCommandQueueVulKan
+    // ============================================================ CopyCommandQueueVulkan
     
-    void CopyCommandQueueVulKan::WaitForGPU()
+    void CopyCommandQueueVulkan::WaitForGPU()
     {
         VkResult result = vkWaitForFences(GetDevice(), 1, &m_CopyFence, VK_TRUE, UINT64_MAX);
         if (result != VK_SUCCESS)
@@ -409,13 +409,13 @@ namespace RHI
         }
     }
 
-    void CopyCommandQueueVulKan::ExecuteCommandLists(const std::vector<std::shared_ptr<RHICommandList>>& cmdLists)
+    void CopyCommandQueueVulkan::ExecuteCommandLists(const std::vector<std::shared_ptr<RHICommandList>>& cmdLists)
     {
         if (cmdLists.empty())
             return;
 
         std::vector<VkCommandBuffer> commandBuffers;
-        EXTRACT_VK_COMMAND_BUFFERS(commandBuffers,cmdLists);
+        EXTRACT_VULKAN_COMMAND_BUFFERS(commandBuffers,cmdLists);
 
         // Reset the fence status.
         vkResetFences(GetDevice(), 1, &m_CopyFence);
@@ -432,7 +432,7 @@ namespace RHI
         }
     }
 
-    bool CopyCommandQueueVulKan::GetTimestampFrequency(uint64_t* frequency)
+    bool CopyCommandQueueVulkan::GetTimestampFrequency(uint64_t* frequency)
     {
         GET_TIMESTAMP_FREQUENCY(frequency, GetPhysicalDevice());
     }

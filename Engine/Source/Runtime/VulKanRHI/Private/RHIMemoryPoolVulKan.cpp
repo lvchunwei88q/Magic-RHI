@@ -1,4 +1,4 @@
-#include "RHIMemoryPoolVulKan.h"
+#include "RHIMemoryPoolVulkan.h"
 
 #include <Common/Checker.h>
 
@@ -35,7 +35,7 @@ namespace RHI
         }
     }
 
-    MemoryPoolVulKan::MemoryPoolVulKan(VmaAllocator InAllocator, const RHIPoolDesc& InDesc)
+    MemoryPoolVulkan::MemoryPoolVulkan(VmaAllocator InAllocator, const RHIPoolDesc& InDesc)
         : RHIMemoryPool(InDesc)
         , m_Allocator(InAllocator)
     {
@@ -60,7 +60,7 @@ namespace RHI
         ThrowIf(result != VK_SUCCESS, "Failed to create the VMA pool");
     }
 
-    MemoryPoolVulKan::~MemoryPoolVulKan()
+    MemoryPoolVulkan::~MemoryPoolVulkan()
     {
         if (m_Pool != VK_NULL_HANDLE)
         {

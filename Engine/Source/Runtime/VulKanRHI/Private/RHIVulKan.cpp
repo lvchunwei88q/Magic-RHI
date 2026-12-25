@@ -1,8 +1,8 @@
 #include <Common/Checker.h>
 #include <Common/RHIFeatureLevel.h>
-#include "CheckExtensionsAreSupportedVulKan.h"
-#include "RHICommandListVulKan.h"
-#include "RHIVulKan.h"
+#include "CheckExtensionsAreSupportedVulkan.h"
+#include "RHICommandListVulkan.h"
+#include "RHIVulkan.h"
 #include <IO.h>
 #include <algorithm>
 #include <set>
@@ -468,16 +468,16 @@ namespace RHI
         }
     }
 
-    DeviceVulKan::DeviceVulKan()
+    DeviceVulkan::DeviceVulkan()
     {
     }
     
-    DeviceVulKan::~DeviceVulKan()
+    DeviceVulkan::~DeviceVulkan()
     {
         Shutdown();
     }
 
-    bool DeviceVulKan::Initialize()
+    bool DeviceVulkan::Initialize()
     {
         // Create Vulkan instance 
         if (!CreateInstance())
@@ -521,17 +521,17 @@ namespace RHI
         return true;
     }
 
-    std::shared_ptr<RHIMemoryPool> DeviceVulKan::CreateMemoryPool(const RHIPoolDesc& desc)
+    std::shared_ptr<RHIMemoryPool> DeviceVulkan::CreateMemoryPool(const RHIPoolDesc& desc)
     {
-        return std::make_shared<MemoryPoolVulKan>(SharedVulkanContextLoacl.Allocator, desc);
+        return std::make_shared<MemoryPoolVulkan>(SharedVulkanContextLoacl.Allocator, desc);
     }
 
-    std::shared_ptr<RHIDescriptorHeap> DeviceVulKan::CreateDescriptorHeap(const DescriptorPoolCreateInfo& desc)
+    std::shared_ptr<RHIDescriptorHeap> DeviceVulkan::CreateDescriptorHeap(const DescriptorPoolCreateInfo& desc)
     {
-        return std::make_shared<DescriptorHeapVulKan>(GetDevice(), GetPhysicalDevice(), desc);
+        return std::make_shared<DescriptorHeapVulkan>(GetDevice(), GetPhysicalDevice(), desc);
     }
 
-    bool DeviceVulKan::CreateInstance()
+    bool DeviceVulkan::CreateInstance()
     {
         m_EnableValidationLayers = false;
 #if RHI_ENABLE_DEBUG_INFO
@@ -599,7 +599,7 @@ namespace RHI
         return true;
     }
 
-    void DeviceVulKan::SetupDebugMessenger()
+    void DeviceVulkan::SetupDebugMessenger()
     {
         // Create debug messenger
         VkDebugUtilsMessengerCreateInfoEXT createInfo = {};
@@ -611,7 +611,7 @@ namespace RHI
         }
     }
 
-    bool DeviceVulKan::PickPhysicalDevice()
+    bool DeviceVulkan::PickPhysicalDevice()
     {
         // Get physical device count
         uint32_t deviceCount = 0;
@@ -748,7 +748,7 @@ namespace RHI
         return true;
     }
 
-    bool DeviceVulKan::CreateLogicalDevice()
+    bool DeviceVulkan::CreateLogicalDevice()
     {
         std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
         // Get unique queue families
@@ -807,7 +807,7 @@ namespace RHI
         return true;
     }
 
-    void DeviceVulKan::CreateQueues()
+    void DeviceVulkan::CreateQueues()
     {
         // Get queue handles
         VkQueue graphicsQueue, computeQueue, copyQueue;
@@ -816,7 +816,7 @@ namespace RHI
         vkGetDeviceQueue(m_Device, m_CopyQueueFamilyIndex, 0, &copyQueue);
         
         // Create queues
-        m_GraphicsQueue = std::make_unique<GraphicsCommandQueueVulKan>(
+        m_GraphicsQueue = std::make_unique<GraphicsCommandQueueVulkan>(
             RHICmdType::Graphics, 
             graphicsQueue,
             m_GraphicsQueueFamilyIndex,
@@ -824,7 +824,7 @@ namespace RHI
             GetPhysicalDevice()
         );
 
-        m_ComputeQueue = std::make_unique<ComputeCommandQueueVulKan>(
+        m_ComputeQueue = std::make_unique<ComputeCommandQueueVulkan>(
             RHICmdType::Compute, 
             computeQueue,
             m_ComputeQueueFamilyIndex,
@@ -832,7 +832,7 @@ namespace RHI
             GetPhysicalDevice()
         );
 
-        m_CopyQueue = std::make_unique<CopyCommandQueueVulKan>(
+        m_CopyQueue = std::make_unique<CopyCommandQueueVulkan>(
             RHICmdType::Copy, 
             copyQueue,
             m_CopyQueueFamilyIndex,
@@ -841,7 +841,7 @@ namespace RHI
         );
     }
 
-    bool DeviceVulKan::CreateVulkanWindowSurface(NativeWindowHandle windowHandle)
+    bool DeviceVulkan::CreateVulkanWindowSurface(NativeWindowHandle windowHandle)
     {
         if (!m_Instance)
         {
@@ -874,7 +874,7 @@ namespace RHI
         return true;
     }
 
-    void DeviceVulKan::Shutdown()
+    void DeviceVulkan::Shutdown()
     {
         m_Initialization = InitialState::Shutdown;
         m_pSamplerHeap.reset();
@@ -944,23 +944,23 @@ namespace RHI
         }
     }
 
-    bool DeviceVulKan::IsValid() const
+    bool DeviceVulkan::IsValid() const
     {
         return m_Device != VK_NULL_HANDLE && m_PhysicalDevice != VK_NULL_HANDLE && m_Instance != VK_NULL_HANDLE
                                                      && m_Initialization == InitialState::Initialize;
     }
 
-    FeatureLevel DeviceVulKan::GetFeatureLevel() const
+    FeatureLevel DeviceVulkan::GetFeatureLevel() const
     {
         return FromVulkanVersionLevel(PhysicalDeviceApiVersion);
     }
 
-    RHIFrameCommandQueue* DeviceVulKan::GetFrameCommandQueue() const
+    RHIFrameCommandQueue* DeviceVulkan::GetFrameCommandQueue() const
     {
         return m_GraphicsQueue.get();
     }
 
-    RHICommandQueue* DeviceVulKan::GetBasicCommandQueue(RHICmdType Type) const
+    RHICommandQueue* DeviceVulkan::GetBasicCommandQueue(RHICmdType Type) const
     {
         switch (Type)
         {
@@ -973,7 +973,7 @@ namespace RHI
         }
     }
 
-    void DeviceVulKan::GetVkExtensionFunctionPointer() 
+    void DeviceVulkan::GetVkExtensionFunctionPointer() 
     {
 #define LOAD_EXT_DYNAMIC_STATE_FN(member, vkName)                                          \
     do {                                                                                    \

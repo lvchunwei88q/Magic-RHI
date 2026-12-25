@@ -1,4 +1,4 @@
-#include "RHIVulKan.h"
+#include "RHIVulkan.h"
 
 namespace RHI
 {
@@ -6,23 +6,23 @@ namespace RHI
     {
     }
 
-    bool ShaderCompilerBackendVulKan::Initialize()
+    bool ShaderCompilerBackendVulkan::Initialize()
     {
         m_Initialization = InitialState::Initialize;
         return true;
     }
 
-    void ShaderCompilerBackendVulKan::Shutdown()
+    void ShaderCompilerBackendVulkan::Shutdown()
     {
         m_Initialization = InitialState::Shutdown;
     }
 
-    bool ShaderCompilerBackendVulKan::IsValid() const
+    bool ShaderCompilerBackendVulkan::IsValid() const
     {
         return m_Initialization == InitialState::Initialize;
     }
 
-    ShaderCompileOptionInternal ShaderCompilerBackendVulKan::AddBackendArguments(const ShaderCompileOptions& options)
+    ShaderCompileOptionInternal ShaderCompilerBackendVulkan::AddBackendArguments(const ShaderCompileOptions& options)
     {
         ShaderCompileOptionInternal internalOptions = options;
         // The target compiler for DXC SPIR-V is -spirv
@@ -31,7 +31,7 @@ namespace RHI
         return internalOptions;
     }
 
-    void ShaderCompilerBackendVulKan::PostProcessShader(const ShaderCompileOptions& options, const ShaderPostProcessArgs* postProcessArgs, 
+    void ShaderCompilerBackendVulkan::PostProcessShader(const ShaderCompileOptions& options, const ShaderPostProcessArgs* postProcessArgs, 
         const ShaderCompileResult& in_result, ShaderCompileResult& out_result)
     {
         // Vulkan doesn't need post-processing
@@ -41,14 +41,14 @@ namespace RHI
         out_result = in_result;
     }
     
-    ShaderPipelineGenerationMode ShaderCompilerBackendVulKan::GetShaderPipelineGenerationMode()
+    ShaderPipelineGenerationMode ShaderCompilerBackendVulkan::GetShaderPipelineGenerationMode()
     {
         return ShaderPipelineGenerationMode{
             ShaderPipelineGenerationMode::ReflectionGenerationMode::Use_CompileResultCache,ShaderPipelineGenerationMode::ShaderSaveMode::Use_UINT32};
     }
 
     // ==================================================== Tools ====================================================
-    std::string ShaderCompilerBackendVulKan::SPIRVCompileEnvironment() const
+    std::string ShaderCompilerBackendVulkan::SPIRVCompileEnvironment() const
     {
         // The correspondence between SPIR-V versions and target environments:
         //   vulkan1.0 -> SPIR-V 1.0

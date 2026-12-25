@@ -1,12 +1,12 @@
 #include <Common/Checker.h>
-#include "RHIResourceVulKan.h"
+#include "RHIResourceVulkan.h"
 
 namespace RHI
 {
     // =====================================================================
-    // BufferVulKan
+    // BufferVulkan
 
-    BufferVulKan::~BufferVulKan()
+    BufferVulkan::~BufferVulkan()
     {
         if (m_MappedData)
         {
@@ -22,7 +22,7 @@ namespace RHI
         }
     }
 
-    void* BufferVulKan::Map()
+    void* BufferVulkan::Map()
     {
         if (GetMemoryType() != RHIMemoryHeapType::Default)
         {
@@ -30,7 +30,7 @@ namespace RHI
             if (result != VK_SUCCESS)
             {
                 m_MappedData = nullptr;
-                ThrowErrorMessage("BufferVulKan: Failed to map buffer memory");
+                ThrowErrorMessage("BufferVulkan: Failed to map buffer memory");
                 return nullptr;
             }
             if (GetMemoryType() == RHIMemoryHeapType::Readback)
@@ -42,18 +42,18 @@ namespace RHI
                 if (invalidateResult != VK_SUCCESS)
                 {
                     Unmap();
-                    ThrowErrorMessage("BufferVulKan: Failed to invalidate readback memory");
+                    ThrowErrorMessage("BufferVulkan: Failed to invalidate readback memory");
                     return nullptr;
                 }
             }
             return m_MappedData;
         }
 
-        ThrowErrorMessage("BufferVulKan: Cannot map default buffer");
+        ThrowErrorMessage("BufferVulkan: Cannot map default buffer");
         return nullptr;
     }
 
-    void BufferVulKan::Unmap()
+    void BufferVulkan::Unmap()
     {
         if (m_MappedData && GetMemoryType() != RHIMemoryHeapType::Default)
         {
@@ -62,15 +62,15 @@ namespace RHI
         }
     }
 
-    uint64_t BufferVulKan::GetGPUVirtualAddress() const
+    uint64_t BufferVulkan::GetGPUVirtualAddress() const
     {
         return 0;
     }
 
     // =====================================================================
-    // TextureVulKan
+    // TextureVulkan
 
-    TextureVulKan::~TextureVulKan()
+    TextureVulkan::~TextureVulkan()
     {
         // Owned images are released together with their VMA allocation. Externally owned images
         // (m_Allocation == VK_NULL_HANDLE, e.g. swap-chain images) are only destroyed when the
@@ -90,7 +90,7 @@ namespace RHI
         }
     }
 
-    uint64_t TextureVulKan::GetSize() const
+    uint64_t TextureVulkan::GetSize() const
     {
         return GetTextureSizeInBytes(GetDesc());
     }
@@ -98,12 +98,12 @@ namespace RHI
     // =====================================================================
     // Views
 
-    RenderTargetViewVulKan::~RenderTargetViewVulKan()
+    RenderTargetViewVulkan::~RenderTargetViewVulkan()
     {
         vkDestroyImageView(GetDevice(), m_ImageView, nullptr);
     }
 
-    DepthStencilViewVulKan::~DepthStencilViewVulKan()
+    DepthStencilViewVulkan::~DepthStencilViewVulkan()
     {
         vkDestroyImageView(GetDevice(), m_ImageView, nullptr);
     }

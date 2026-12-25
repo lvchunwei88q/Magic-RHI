@@ -1,4 +1,4 @@
-#include "RHIDescriptorHeapVulKan.h"
+#include "RHIDescriptorHeapVulkan.h"
 
 #include "CoreMinimal.h"
 #include "VulkanStateConversion.h"
@@ -88,16 +88,16 @@ namespace RHI
         }
     }
 
-    DescriptorHeapVulKan::DescriptorHeapVulKan(const VkDevice* InDevice,
+    DescriptorHeapVulkan::DescriptorHeapVulkan(const VkDevice* InDevice,
                                                const VkPhysicalDevice* InPhysicalDevice,
                                                const DescriptorPoolCreateInfo& InCreateInfo)
         : RHIDescriptorHeap(InCreateInfo)
         , m_Device(InDevice)
     {
         ThrowIf(m_Device == nullptr || *m_Device == VK_NULL_HANDLE,
-                "DescriptorHeapVulKan requires a valid VkDevice");
+                "DescriptorHeapVulkan requires a valid VkDevice");
         ThrowIf(InPhysicalDevice == nullptr || *InPhysicalDevice == VK_NULL_HANDLE,
-                "DescriptorHeapVulKan requires a valid VkPhysicalDevice");
+                "DescriptorHeapVulkan requires a valid VkPhysicalDevice");
 
         VkPhysicalDeviceProperties Properties{};
         vkGetPhysicalDeviceProperties(*InPhysicalDevice, &Properties);
@@ -165,7 +165,7 @@ namespace RHI
         }
 
         ThrowIf(VkPoolSizes.empty(),
-                "DescriptorHeapVulKan: empty quota, at least one valid descriptor type is required");
+                "DescriptorHeapVulkan: empty quota, at least one valid descriptor type is required");
 
         // One layout and one pool per RHI descriptor heap; the layout is
         // derived from the same merged quota table as the pool sizes.
@@ -210,7 +210,7 @@ namespace RHI
         }
     }
 
-    DescriptorHeapVulKan::~DescriptorHeapVulKan()
+    DescriptorHeapVulkan::~DescriptorHeapVulkan()
     {
         if (m_Device != nullptr && *m_Device != VK_NULL_HANDLE)
         {
@@ -253,7 +253,7 @@ namespace RHI
         }
     }
 
-    bool DescriptorHeapVulKan::ValidateSlot(const RHIDescriptorSlot& Slot,
+    bool DescriptorHeapVulkan::ValidateSlot(const RHIDescriptorSlot& Slot,
                                             RHIDescriptorQuotaType ExpectedType,
                                             const char* FunctionName) const
     {
@@ -273,9 +273,9 @@ namespace RHI
         return true;
     }
 
-    bool DescriptorHeapVulKan::WriteBufferDescriptor(const char* FunctionName,
+    bool DescriptorHeapVulkan::WriteBufferDescriptor(const char* FunctionName,
                                                      const RHIDescriptorSlot& Slot,
-                                                     const BufferVulKan* Buffer,
+                                                     const BufferVulkan* Buffer,
                                                      uint64_t Offset,
                                                      uint64_t SizeInBytes)
     {
@@ -370,8 +370,8 @@ namespace RHI
         return true;
     }
 
-    bool DescriptorHeapVulKan::CreateTextureImageView(const char* FunctionName,
-                                                      const TextureVulKan* Texture,
+    bool DescriptorHeapVulkan::CreateTextureImageView(const char* FunctionName,
+                                                      const TextureVulkan* Texture,
                                                       const TextureViewDesc& ViewDesc,
                                                       bool bStorageView,
                                                       VkImageView& OutImageView) const
@@ -438,7 +438,7 @@ namespace RHI
         return true;
     }
 
-    void DescriptorHeapVulKan::ReplaceImageView(std::vector<VkImageView>& ImageViews, uint32_t Index, VkImageView NewImageView)
+    void DescriptorHeapVulkan::ReplaceImageView(std::vector<VkImageView>& ImageViews, uint32_t Index, VkImageView NewImageView)
     {
         if (Index >= ImageViews.size())
         {
@@ -457,7 +457,7 @@ namespace RHI
         ImageViews[Index] = NewImageView;
     }
 
-    bool DescriptorHeapVulKan::CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc)
+    bool DescriptorHeapVulkan::CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc)
     {
         constexpr const char* FunctionName = "CreateConstantBufferView";
         if (m_Device == nullptr || *m_Device == VK_NULL_HANDLE ||
@@ -466,11 +466,11 @@ namespace RHI
             return false;
         }
 
-        const BufferVulKan* VkBuffer = SafeCast<BufferVulKan>(Desc.Buffer);
+        const BufferVulkan* VkBuffer = SafeCast<BufferVulkan>(Desc.Buffer);
         return WriteBufferDescriptor(FunctionName, Slot, VkBuffer, Desc.Offset, Desc.SizeInBytes);
     }
 
-    bool DescriptorHeapVulKan::CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc)
+    bool DescriptorHeapVulkan::CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc)
     {
         constexpr const char* FunctionName = "CreateShaderResourceView";
         if (m_Device == nullptr || *m_Device == VK_NULL_HANDLE)
@@ -493,7 +493,7 @@ namespace RHI
             {
                 return false;
             }
-            const BufferVulKan* VkBuffer = SafeCast<BufferVulKan>(Desc.Buffer);
+            const BufferVulkan* VkBuffer = SafeCast<BufferVulkan>(Desc.Buffer);
             return WriteBufferDescriptor(FunctionName, Slot, VkBuffer, Desc.Offset, Desc.SizeInBytes);
         }
 
@@ -502,7 +502,7 @@ namespace RHI
             return false;
         }
 
-        const TextureVulKan* VkTexture = SafeCast<TextureVulKan>(Desc.Texture);
+        const TextureVulkan* VkTexture = SafeCast<TextureVulkan>(Desc.Texture);
         VkImageView ImageView = VK_NULL_HANDLE;
         if (!CreateTextureImageView(FunctionName, VkTexture, Desc.TextureView, false, ImageView))
         {
@@ -530,7 +530,7 @@ namespace RHI
         return true;
     }
 
-    bool DescriptorHeapVulKan::CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc)
+    bool DescriptorHeapVulkan::CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc)
     {
         constexpr const char* FunctionName = "CreateUnorderedAccessView";
         if (m_Device == nullptr || *m_Device == VK_NULL_HANDLE)
@@ -553,7 +553,7 @@ namespace RHI
             {
                 return false;
             }
-            const BufferVulKan* VkBuffer = SafeCast<BufferVulKan>(Desc.Buffer);
+            const BufferVulkan* VkBuffer = SafeCast<BufferVulkan>(Desc.Buffer);
             return WriteBufferDescriptor(FunctionName, Slot, VkBuffer, Desc.Offset, Desc.SizeInBytes);
         }
 
@@ -562,7 +562,7 @@ namespace RHI
             return false;
         }
 
-        const TextureVulKan* VkTexture = SafeCast<TextureVulKan>(Desc.Texture);
+        const TextureVulkan* VkTexture = SafeCast<TextureVulkan>(Desc.Texture);
         VkImageView ImageView = VK_NULL_HANDLE;
         if (!CreateTextureImageView(FunctionName, VkTexture, Desc.TextureView, true, ImageView))
         {
@@ -590,7 +590,7 @@ namespace RHI
         return true;
     }
 
-    bool DescriptorHeapVulKan::CreateSampler(const RHIDescriptorSlot& Slot, const SamplerStateDesc& Desc)
+    bool DescriptorHeapVulkan::CreateSampler(const RHIDescriptorSlot& Slot, const SamplerStateDesc& Desc)
     {
         if (m_Device == nullptr || !Slot.IsValid() || Slot.Heap != this || Slot.Type != RHIDescriptorQuotaType::Sampler)
         {

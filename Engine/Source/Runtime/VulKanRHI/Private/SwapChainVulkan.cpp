@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include "RHICommandListVulKan.h"
-#include "RHIVulKan.h"
+#include "RHICommandListVulkan.h"
+#include "RHIVulkan.h"
 #include "VulkanStateConversion.h"
 
 #undef max
@@ -19,17 +19,17 @@ namespace RHI
         RHITextureFormat SwapChainFormat_RHI = RHITextureFormat::B8G8R8A8_SRGB; // Use sRGB format for correct color space
     }
 
-    SwapChainVulKan::SwapChainVulKan()
+    SwapChainVulkan::SwapChainVulkan()
     {
     }
 
-    SwapChainVulKan::~SwapChainVulKan()
+    SwapChainVulkan::~SwapChainVulkan()
     {
         Shutdown();
     }
 
     // =========================================================================== Interface
-    VkDevice SwapChainVulKan::GetDevice() const
+    VkDevice SwapChainVulkan::GetDevice() const
     {
         if (m_pRHI->GetDevice() == nullptr)
         {
@@ -39,7 +39,7 @@ namespace RHI
         return *m_pRHI->GetDevice();
     }
 
-    VkPhysicalDevice SwapChainVulKan::GetPhysicalDevice() const
+    VkPhysicalDevice SwapChainVulkan::GetPhysicalDevice() const
     {
         if (m_pRHI->GetPhysicalDevice() == nullptr)
         {
@@ -49,7 +49,7 @@ namespace RHI
         return *m_pRHI->GetPhysicalDevice();
     }
 
-    VkSurfaceKHR SwapChainVulKan::GetVulkanWindowSurface() const
+    VkSurfaceKHR SwapChainVulkan::GetVulkanWindowSurface() const
     {
         if (m_pRHI->GetVulkanWindowSSurface() == nullptr)
         {
@@ -61,15 +61,15 @@ namespace RHI
 
     // ===========================================================================
 
-    bool SwapChainVulKan::CreateVulkanWindowSurface(NativeWindowHandle windowHandle)
+    bool SwapChainVulkan::CreateVulkanWindowSurface(NativeWindowHandle windowHandle)
     {
         return m_pRHI->CreateVulkanWindowSurface(windowHandle);
     }
 
-    bool SwapChainVulKan::Initialize(Device* device, const SwapChainDesc& desc)
+    bool SwapChainVulkan::Initialize(Device* device, const SwapChainDesc& desc)
     {
         // Ensure the device is a valid Vulkan device
-        m_pRHI = SafeCast<DeviceVulKan>(device);
+        m_pRHI = SafeCast<DeviceVulkan>(device);
         if (!m_pRHI)
         {
             ThrowErrorMessage("Invalid Vulkan device");
@@ -106,7 +106,7 @@ namespace RHI
         return true;
     }
 
-    void SwapChainVulKan::Shutdown()
+    void SwapChainVulkan::Shutdown()
     {
         m_Initialization = InitialState::Shutdown;
 
@@ -130,12 +130,12 @@ namespace RHI
         Core::InfoCapture::Capture("[VulkanRHI] Swap chain shutdown complete");
     }
 
-    bool SwapChainVulKan::IsValid() const
+    bool SwapChainVulkan::IsValid() const
     {
         return m_SwapChain != VK_NULL_HANDLE && m_Initialization == InitialState::Initialize;
     }
 
-    uint32_t SwapChainVulKan::AcquireNextImage()
+    uint32_t SwapChainVulkan::AcquireNextImage()
     {
         VkResult result = vkAcquireNextImageKHR(
             GetDevice(),
@@ -161,7 +161,7 @@ namespace RHI
         return m_AvailableSwapChainImageIndex;
     }
 
-    void SwapChainVulKan::Resize(uint32_t width, uint32_t height)
+    void SwapChainVulkan::Resize(uint32_t width, uint32_t height)
     {
         if (width == 0 || height == 0)
             return;
@@ -196,29 +196,29 @@ namespace RHI
 
     }
 
-    RHIRenderTargetView* SwapChainVulKan::GetRenderTargetView(uint32_t index) const
+    RHIRenderTargetView* SwapChainVulkan::GetRenderTargetView(uint32_t index) const
     {
         if (index >= m_pRenderTargetViews.size())
             return nullptr;
         return m_pRenderTargetViews[index].get();
     }
 
-    RHITextureFormat SwapChainVulKan::GetRenderTargetFormat() const
+    RHITextureFormat SwapChainVulkan::GetRenderTargetFormat() const
     {
         // Return the RHI texture format corresponding to the swap chain format
         return SwapChainFormat_RHI;
     }
 
-    RHITexture* SwapChainVulKan::GetBackBuffer(uint32_t index) const
+    RHITexture* SwapChainVulkan::GetBackBuffer(uint32_t index) const
     {
         if (index >= m_pBackBuffers.size())
             return nullptr;
         return m_pBackBuffers[index].get();
     }
 
-    std::unique_ptr<GraphicsQueueRequirements> SwapChainVulKan::GetGraphicsQueueRequirements() const 
+    std::unique_ptr<GraphicsQueueRequirements> SwapChainVulkan::GetGraphicsQueueRequirements() const 
     {
-        auto Requirements = std::make_unique<GraphicsQueueRequirementsVulKan>();
+        auto Requirements = std::make_unique<GraphicsQueueRequirementsVulkan>();
         Requirements->imageIndex = m_AvailableSwapChainImageIndex;
         Requirements->SwapChain = m_SwapChain;
         Requirements->nextFenceIndex = &m_NextFenceIndex;
@@ -228,7 +228,7 @@ namespace RHI
         return Requirements;
     }
 
-    bool SwapChainVulKan::VkCreateSwapChain()
+    bool SwapChainVulkan::VkCreateSwapChain()
     {
         // Next, let's set up a safe and efficient configuration
         VkSurfaceCapabilitiesKHR capabilities;
@@ -264,7 +264,7 @@ namespace RHI
         // Logged because "VSync off but we still ended up on FIFO" is otherwise invisible.
         const char* PresentModeName = presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "IMMEDIATE"
             : (presentMode == VK_PRESENT_MODE_MAILBOX_KHR ? "MAILBOX" : "FIFO");
-        Core::InfoCapture::Capture(std::string("SwapChainVulKan: present mode ") + PresentModeName);
+        Core::InfoCapture::Capture(std::string("SwapChainVulkan: present mode ") + PresentModeName);
 
         // Ask for a fixed depth so Default and ExtraBuffer mean the same count on every machine,
         // then respect the surface floor: a chain asking for fewer images than minImageCount is
@@ -342,7 +342,7 @@ namespace RHI
 
         // Logged because the count is the driver's choice, not ours: per-image resources must be
         // sized from GetBackBufferCount() rather than from RHI_MULTI_BUFFERING.
-        Core::InfoCapture::Capture("SwapChainVulKan: " + std::to_string(imageCount) + " images");
+        Core::InfoCapture::Capture("SwapChainVulkan: " + std::to_string(imageCount) + " images");
 
         m_pBackBuffers.resize(imageCount);
         for (size_t i = 0; i < imageCount; ++i)
@@ -359,13 +359,13 @@ namespace RHI
             // queries the back buffer sees the same picture on both backends.
             desc.Usage = TextureUsage::RenderTarget | TextureUsage::CopySource;
             desc.InitialState = RHIResourceState::RenderTarget;
-            TextureVulKan::VkTextureClassConfig config;
-            // Set to false to indicate that the TextureVulKan class should not destroy the VkImage when it is destructed,
+            TextureVulkan::VkTextureClassConfig config;
+            // Set to false to indicate that the TextureVulkan class should not destroy the VkImage when it is destructed,
             // as the swap chain manages the image memory.
             config.DeconstructingDestructionImages = false; 
             // Swap-chain images are not VMA allocations: pass null allocation/allocator and let
             // the config flag prevent the destructor from destroying the image.
-            m_pBackBuffers[i] = std::make_unique<TextureVulKan>(
+            m_pBackBuffers[i] = std::make_unique<TextureVulkan>(
                 image, VK_NULL_HANDLE, VK_NULL_HANDLE, m_SwapChainFormat, desc, config, m_pRHI->GetDevice());
         }
 
@@ -376,7 +376,7 @@ namespace RHI
         return true;
     }
 
-    bool SwapChainVulKan::VkCreateRenderTargetViews()
+    bool SwapChainVulkan::VkCreateRenderTargetViews()
     {
         // Create render target views
         m_pRenderTargetViews.resize(m_pBackBuffers.size());
@@ -386,7 +386,7 @@ namespace RHI
         for (size_t i = 0; i < m_pBackBuffers.size(); ++i)
         {
             // Create render target view
-            TextureVulKan* texture = SafeCast<TextureVulKan>(m_pBackBuffers[i].get());
+            TextureVulkan* texture = SafeCast<TextureVulkan>(m_pBackBuffers[i].get());
             if (texture == nullptr)
             {
                 ThrowErrorMessage("Failed to cast texture");
@@ -417,7 +417,7 @@ namespace RHI
         }
 
         for (size_t i = 0; i < m_pRenderTargetViews.size(); ++i)
-            m_pRenderTargetViews[i] = std::make_unique<RenderTargetViewVulKan>(
+            m_pRenderTargetViews[i] = std::make_unique<RenderTargetViewVulkan>(
                 imageViews[i],
                 m_pBackBuffers[i]->GetWidth(),
                 m_pBackBuffers[i]->GetHeight(),
@@ -428,7 +428,7 @@ namespace RHI
         return true;
     }
 
-    bool SwapChainVulKan::VkCreateSyncObjects()
+    bool SwapChainVulkan::VkCreateSyncObjects()
     {
         // Semaphore creation info
         VkSemaphoreCreateInfo semaphoreInfo = {};
@@ -452,7 +452,7 @@ namespace RHI
         return true;
     }
 
-    VkSurfaceFormatKHR SwapChainVulKan::ChooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats)
+    VkSurfaceFormatKHR SwapChainVulkan::ChooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats)
     {
         if (availableFormats.empty())
         {
@@ -473,7 +473,7 @@ namespace RHI
         return availableFormats[0];
     }
 
-    VkPresentModeKHR SwapChainVulKan::ChooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes)
+    VkPresentModeKHR SwapChainVulkan::ChooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes)
     {
         // VSync asks for "wait for the vertical blank", and FIFO is exactly that. Everything else is
         // only considered when the caller opted out.
@@ -505,11 +505,11 @@ namespace RHI
             }
         }
 
-        Core::WarningCapture::Capture("SwapChainVulKan: VSync is off but the surface offers neither IMMEDIATE nor MAILBOX, falling back to FIFO");
+        Core::WarningCapture::Capture("SwapChainVulkan: VSync is off but the surface offers neither IMMEDIATE nor MAILBOX, falling back to FIFO");
         return VK_PRESENT_MODE_FIFO_KHR;
     }
 
-    VkExtent2D SwapChainVulKan::ChooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities)
+    VkExtent2D SwapChainVulkan::ChooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities)
     {
         if (capabilities.currentExtent.width != UINT32_MAX)
         {

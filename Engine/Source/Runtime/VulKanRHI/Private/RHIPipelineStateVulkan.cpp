@@ -1,6 +1,6 @@
 #include "RHIPipelineStateVulkan.h"
-#include "RHIRootSignatureVulKan.h"
-#include "RHIVulKan.h"
+#include "RHIRootSignatureVulkan.h"
+#include "RHIVulkan.h"
 #include "RHIFormatVulkan.h"
 
 #include <Common/Checker.h>
@@ -308,7 +308,7 @@ namespace RHI
         }
 
         // check vulkan device
-        auto vulkanDevice = SafeCast<DeviceVulKan>(device);
+        auto vulkanDevice = SafeCast<DeviceVulkan>(device);
         auto VKDevice = vulkanDevice->GetDevice();
         if (!VKDevice)
         {
@@ -317,18 +317,18 @@ namespace RHI
         }
 
         // check root signature
-        auto rootSig = SafeCast<RHIRootSignatureVulKan>(desc.pRootSignature);
+        auto rootSig = SafeCast<RHIRootSignatureVulkan>(desc.pRootSignature);
         if (!rootSig->IsValid())
         {
-            ThrowErrorMessage("RHIPipelineStateVulkan::Initialize: RootSignature is not a RHIRootSignatureVulKan");
+            ThrowErrorMessage("RHIPipelineStateVulkan::Initialize: RootSignature is not a RHIRootSignatureVulkan");
             return false;
         }
 
         // check vertex shader
-        auto vsShader = SafeCast<VertexShaderVulKan>(desc.pVertexShader);
+        auto vsShader = SafeCast<VertexShaderVulkan>(desc.pVertexShader);
         if (!vsShader)
         {
-            ThrowErrorMessage("RHIPipelineStateVulkan::Initialize: VertexShader is not a VertexShaderVulKan");
+            ThrowErrorMessage("RHIPipelineStateVulkan::Initialize: VertexShader is not a VertexShaderVulkan");
             return false;
         }
 
@@ -350,7 +350,7 @@ namespace RHI
         // Create shader stages
         std::vector<VkPipelineShaderStageCreateInfo> shaderStages = {vertStageInfo};
 
-        auto psShader = SafeCast<PixelShaderVulKan>(desc.pPixelShader);
+        auto psShader = SafeCast<PixelShaderVulkan>(desc.pPixelShader);
         if (psShader)
         {
             // check fragment shader module
@@ -371,7 +371,7 @@ namespace RHI
             shaderStages.push_back(fragStageInfo);
         }
 
-        auto gsShader = SafeCast<GeometryShaderVulKan>(desc.pGeometryShader);
+        auto gsShader = SafeCast<GeometryShaderVulkan>(desc.pGeometryShader);
         if (gsShader)
         {
             // check geometry shader module
@@ -392,7 +392,7 @@ namespace RHI
             shaderStages.push_back(gsStageInfo);
         }
 
-        auto hsShader = SafeCast<HullShaderVulKan>(desc.pHullShader);
+        auto hsShader = SafeCast<HullShaderVulkan>(desc.pHullShader);
         if (hsShader)
         {
             // check hull shader module
@@ -413,7 +413,7 @@ namespace RHI
             shaderStages.push_back(hsStageInfo);
         }
 
-        auto dsShader = SafeCast<DomainShaderVulKan>(desc.pDomainShader);
+        auto dsShader = SafeCast<DomainShaderVulkan>(desc.pDomainShader);
         if (dsShader)
         {
             // check domain shader module
@@ -510,7 +510,7 @@ namespace RHI
         // Both are dynamic (see m_DynamicStates), so the arrays stay null, but the counts are still
         // declared and must match what vkCmdSetViewport/vkCmdSetScissor pass at draw time.
         // TODO: support multiple viewports through VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT_EXT /
-        //       SCISSOR_WITH_COUNT_EXT, which also requires switching CommandListVK_Rasterizer to
+        //       SCISSOR_WITH_COUNT_EXT, which also requires switching CommandListVulkan_Rasterizer to
         //       pfnCmdSetViewportWithCountEXT / pfnCmdSetScissorWithCountEXT.
         VkPipelineViewportStateCreateInfo viewportState{};
         viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
@@ -652,7 +652,7 @@ namespace RHI
         }
 
         // check vulkan device
-        auto vulkanDevice = SafeCast<DeviceVulKan>(device);
+        auto vulkanDevice = SafeCast<DeviceVulkan>(device);
         auto VKDevice = vulkanDevice->GetDevice();
         if (!VKDevice)
         {
@@ -661,18 +661,18 @@ namespace RHI
         }
 
         // check root signature
-        auto rootSig = SafeCast<RHIRootSignatureVulKan>(desc.pRootSignature);
+        auto rootSig = SafeCast<RHIRootSignatureVulkan>(desc.pRootSignature);
         if (!rootSig->IsValid())
         {
-            ThrowErrorMessage("RHIPipelineStateVulkan::Initialize: RootSignature is not a RHIRootSignatureVulKan");
+            ThrowErrorMessage("RHIPipelineStateVulkan::Initialize: RootSignature is not a RHIRootSignatureVulkan");
             return false;
         }
 
         // check compute shader
-        auto computeShader = SafeCast<ComputeShaderVulKan>(desc.pComputeShader);
+        auto computeShader = SafeCast<ComputeShaderVulkan>(desc.pComputeShader);
         if (!computeShader)
         {
-            ThrowErrorMessage("RHIPipelineStateVulkan::Initialize: ComputeShader is not a ComputeShaderVulKan");
+            ThrowErrorMessage("RHIPipelineStateVulkan::Initialize: ComputeShader is not a ComputeShaderVulkan");
             return false;
         }
 
@@ -748,8 +748,8 @@ namespace RHI
         return Type;
     }
 
-    // ============== DeviceVulKan ==============
-    std::shared_ptr<RHIPipelineState> DeviceVulKan::CreateGraphicsPipelineState(const GraphicsPipelineStateDesc& desc)
+    // ============== DeviceVulkan ==============
+    std::shared_ptr<RHIPipelineState> DeviceVulkan::CreateGraphicsPipelineState(const GraphicsPipelineStateDesc& desc)
     {
         auto pipelineState = std::make_shared<RHIPipelineStateVulkan>();
         if (pipelineState->Initialize(this, desc))
@@ -759,7 +759,7 @@ namespace RHI
         return nullptr;
     }
 
-    std::shared_ptr<RHIPipelineState> DeviceVulKan::CreateComputePipelineState(const ComputePipelineStateDesc& desc)
+    std::shared_ptr<RHIPipelineState> DeviceVulkan::CreateComputePipelineState(const ComputePipelineStateDesc& desc)
     {
         auto pipelineState = std::make_shared<RHIPipelineStateVulkan>();
         if (pipelineState->Initialize(this, desc))
@@ -769,7 +769,7 @@ namespace RHI
         return nullptr;
     }
 
-    void DeviceVulKan::DeletePipelineState(std::shared_ptr<RHIPipelineState>& pipelineState)
+    void DeviceVulkan::DeletePipelineState(std::shared_ptr<RHIPipelineState>& pipelineState)
     {
         if (pipelineState)
         {
