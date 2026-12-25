@@ -129,85 +129,6 @@ namespace RHI
     using RHIConstantBuffer = RHIBuffer;
     using RHIStorageBuffer = RHIBuffer;
 
-    // 前向声明和占位符类
-    class RHI_API RHIVertexShader : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIVertexShader() : RHIResource(RRT_VertexShader) {}
-        /**
-         * @brief
-         */
-        virtual ~RHIVertexShader() = default;
-    };
-
-    class RHI_API RHIPixelShader : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIPixelShader() : RHIResource(RRT_PixelShader) {}
-        /**
-         * @brief
-         */
-        virtual ~RHIPixelShader() = default;
-    };
-
-    class RHI_API RHIGeometryShader : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIGeometryShader() : RHIResource(RRT_GeometryShader) {}
-        /**
-         * @brief
-         */
-        virtual ~RHIGeometryShader() = default;
-    };
-
-    class RHI_API RHIHullShader : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIHullShader() : RHIResource(RRT_None) {}
-        /**
-         * @brief
-         */
-        virtual ~RHIHullShader() = default;
-    };
-
-    class RHI_API RHIDomainShader : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIDomainShader() : RHIResource(RRT_None) {}
-        /**
-         * @brief
-         */
-        virtual ~RHIDomainShader() = default;
-    };
-
-    class RHI_API RHIComputeShader : public RHIResource
-    {
-    public:
-        /**
-         * @brief
-         */
-        RHIComputeShader() : RHIResource(RRT_ComputeShader) {}
-        /**
-         * @brief
-         */
-        virtual ~RHIComputeShader() = default;
-    };
-
     /**
      * @brief What a texture will be used for over its whole lifetime.
      *
@@ -533,5 +454,84 @@ namespace RHI
         uint32_t m_Height;
         RHITextureFormat m_Format;
         RHIImageAspect m_Aspect;
+    };
+
+    // 前向声明和占位符类
+    class RHI_API RHIVertexShader : public RHIResource
+    {
+    public:
+        /**
+         * @brief
+         */
+        RHIVertexShader() : RHIResource(RRT_VertexShader) {}
+        /**
+         * @brief
+         */
+        virtual ~RHIVertexShader() = default;
+    };
+
+    class RHI_API RHIPixelShader : public RHIResource
+    {
+    public:
+        /**
+         * @brief
+         */
+        RHIPixelShader() : RHIResource(RRT_PixelShader) {}
+        /**
+         * @brief
+         */
+        virtual ~RHIPixelShader() = default;
+    };
+
+    class RHI_API RHIGeometryShader : public RHIResource
+    {
+    public:
+        /**
+         * @brief
+         */
+        RHIGeometryShader() : RHIResource(RRT_GeometryShader) {}
+        /**
+         * @brief
+         */
+        virtual ~RHIGeometryShader() = default;
+    };
+
+    class RHI_API RHIHullShader : public RHIResource
+    {
+    public:
+        /**
+         * @brief
+         */
+        RHIHullShader() : RHIResource(RRT_None) {}
+        /**
+         * @brief
+         */
+        virtual ~RHIHullShader() = default;
+    };
+
+    class RHI_API RHIDomainShader : public RHIResource
+    {
+    public:
+        /**
+         * @brief
+         */
+        RHIDomainShader() : RHIResource(RRT_None) {}
+        /**
+         * @brief
+         */
+        virtual ~RHIDomainShader() = default;
+    };
+
+    class RHI_API RHIComputeShader : public RHIResource
+    {
+    public:
+        /**
+         * @brief
+         */
+        RHIComputeShader() : RHIResource(RRT_ComputeShader) {}
+        /**
+         * @brief
+         */
+        virtual ~RHIComputeShader() = default;
     };
 } // namespace RHI

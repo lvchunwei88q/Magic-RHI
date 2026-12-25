@@ -142,9 +142,7 @@ namespace RHI
     public:
         VertexShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), VS_Module (ShaderModule), EntryPoint(EntryPoint)
-#if RHI_ENABLE_DEBUG_INFO
             , m_SPIRV (spirv)
-#endif
         {}
         ~VertexShaderVulKan () override {
             // Parameter (device,ShaderModule,Allocator)
@@ -152,9 +150,7 @@ namespace RHI
                 vkDestroyShaderModule (*m_Device, VS_Module, nullptr);
             }
         };
-#if RHI_ENABLE_DEBUG_INFO
         const std::vector<uint32_t>& GetSPIRV() const { return m_SPIRV; }
-#endif
         const VkShaderModule& GetShaderModule () const { return VS_Module; }
         const std::string& GetEntryPoint () const { return EntryPoint; }
     private:
@@ -162,9 +158,7 @@ namespace RHI
         const VkDevice* m_Device;
         VkShaderModule VS_Module;
         std::string EntryPoint = "main";
-#if RHI_ENABLE_DEBUG_INFO
         std::vector<uint32_t> m_SPIRV;
-#endif
     };
 
     class PixelShaderVulKan : public RHIPixelShader
@@ -172,9 +166,7 @@ namespace RHI
     public:
         PixelShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), PS_Module (ShaderModule), EntryPoint(EntryPoint)
-#if RHI_ENABLE_DEBUG_INFO
             , m_SPIRV (spirv)
-#endif
         {}
         ~PixelShaderVulKan () override {
             // Parameter (device,ShaderModule,Allocator)
@@ -182,9 +174,7 @@ namespace RHI
                 vkDestroyShaderModule (*m_Device, PS_Module, nullptr);
             }
         };
-#if RHI_ENABLE_DEBUG_INFO
         const std::vector<uint32_t>& GetSPIRV () const { return m_SPIRV; }
-#endif
         const VkShaderModule& GetShaderModule () const { return PS_Module; }
         const std::string& GetEntryPoint () const { return EntryPoint; }
     private:
@@ -192,9 +182,7 @@ namespace RHI
         const VkDevice* m_Device;
         VkShaderModule PS_Module;
         std::string EntryPoint = "main";
-#if RHI_ENABLE_DEBUG_INFO
         std::vector<uint32_t> m_SPIRV;
-#endif
     };
 
     class GeometryShaderVulKan : public RHIGeometryShader
@@ -202,9 +190,7 @@ namespace RHI
     public:
         GeometryShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), GS_Module (ShaderModule), EntryPoint(EntryPoint)
-#if RHI_ENABLE_DEBUG_INFO
             , m_SPIRV (spirv)
-#endif
         {}
         ~GeometryShaderVulKan() override {
             // Parameter (device,ShaderModule,Allocator)
@@ -212,9 +198,7 @@ namespace RHI
                 vkDestroyShaderModule (*m_Device, GS_Module, nullptr);
             }
         };
-#if RHI_ENABLE_DEBUG_INFO
         const std::vector<uint32_t>& GetSPIRV () const { return m_SPIRV; }
-#endif
         const VkShaderModule& GetShaderModule () const { return GS_Module; }
         const std::string& GetEntryPoint () const { return EntryPoint; }
     private:
@@ -222,9 +206,7 @@ namespace RHI
         const VkDevice* m_Device;
         VkShaderModule GS_Module;
         std::string EntryPoint = "main";
-#if RHI_ENABLE_DEBUG_INFO
         std::vector<uint32_t> m_SPIRV;
-#endif
     };
 
     class HullShaderVulKan : public RHIHullShader
@@ -232,9 +214,7 @@ namespace RHI
     public:
         HullShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), HS_Module (ShaderModule), EntryPoint(EntryPoint)
-#if RHI_ENABLE_DEBUG_INFO
             , m_SPIRV (spirv)
-#endif
         {}
         ~HullShaderVulKan() override {
             // Parameter (device,ShaderModule,Allocator)
@@ -242,9 +222,7 @@ namespace RHI
                 vkDestroyShaderModule (*m_Device, HS_Module, nullptr);
             }
         };
-#if RHI_ENABLE_DEBUG_INFO
         const std::vector<uint32_t>& GetSPIRV () const { return m_SPIRV; }
-#endif
         const VkShaderModule& GetShaderModule () const { return HS_Module; }
         const std::string& GetEntryPoint () const { return EntryPoint; }
     private:
@@ -252,9 +230,7 @@ namespace RHI
         const VkDevice* m_Device;
         VkShaderModule HS_Module;
         std::string EntryPoint = "main";
-#if RHI_ENABLE_DEBUG_INFO
         std::vector<uint32_t> m_SPIRV;
-#endif
     };
 
     class DomainShaderVulKan : public RHIDomainShader
@@ -262,9 +238,7 @@ namespace RHI
     public:
         DomainShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), DS_Module (ShaderModule), EntryPoint(EntryPoint)
-#if RHI_ENABLE_DEBUG_INFO
             , m_SPIRV (spirv)
-#endif
         {}
         ~DomainShaderVulKan() override {
             // Parameter (device,ShaderModule,Allocator)
@@ -272,9 +246,7 @@ namespace RHI
                 vkDestroyShaderModule (*m_Device, DS_Module, nullptr);
             }
         };
-#if RHI_ENABLE_DEBUG_INFO
         const std::vector<uint32_t>& GetSPIRV () const { return m_SPIRV; }
-#endif
         const VkShaderModule& GetShaderModule () const { return DS_Module; }
         const std::string& GetEntryPoint () const { return EntryPoint; }
     private:
@@ -282,9 +254,7 @@ namespace RHI
         const VkDevice* m_Device;
         VkShaderModule DS_Module;
         std::string EntryPoint = "main";
-#if RHI_ENABLE_DEBUG_INFO
         std::vector<uint32_t> m_SPIRV;
-#endif
     };
 
     class ComputeShaderVulKan : public RHIComputeShader
@@ -292,9 +262,7 @@ namespace RHI
     public:
         ComputeShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), CS_Module (ShaderModule), EntryPoint(EntryPoint)
-#if RHI_ENABLE_DEBUG_INFO
             , m_SPIRV (spirv)
-#endif
         {}
         ~ComputeShaderVulKan() override {
             // Parameter (device,ShaderModule,Allocator)
@@ -302,9 +270,7 @@ namespace RHI
                 vkDestroyShaderModule (*m_Device, CS_Module, nullptr);
             }
         };
-#if RHI_ENABLE_DEBUG_INFO
         const std::vector<uint32_t>& GetSPIRV () const { return m_SPIRV; }
-#endif
         const VkShaderModule& GetShaderModule () const { return CS_Module; }
         const std::string& GetEntryPoint () const { return EntryPoint; }
     private:
@@ -312,8 +278,6 @@ namespace RHI
         const VkDevice* m_Device;
         VkShaderModule CS_Module;
         std::string EntryPoint = "main";
-#if RHI_ENABLE_DEBUG_INFO
         std::vector<uint32_t> m_SPIRV;
-#endif
     };
 }
