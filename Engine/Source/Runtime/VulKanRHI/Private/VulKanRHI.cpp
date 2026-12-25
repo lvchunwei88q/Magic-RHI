@@ -1,7 +1,7 @@
-// ========== VulKanRHI/Private/VulKanRHI.cpp ==========
+// ========== VulkanRHI/Private/VulkanRHI.cpp ==========
 
 #include <RHIDynamicLoader.h>
-#include "RHIVulKan.h"
+#include "RHIVulkan.h"
 
 namespace RHI
 {
@@ -11,7 +11,7 @@ namespace RHI
         // GetRHIModuleEntry below, so they carry no export decoration of their own.
         CreateDevice_Function
         {
-            auto device = std::make_unique<DeviceVulKan>();
+            auto device = std::make_unique<DeviceVulkan>();
             if (device) {
                 return device;
             }
@@ -20,7 +20,7 @@ namespace RHI
 
         CreateSwapChain_Function
         {
-            auto swapChain = std::make_unique<SwapChainVulKan>();
+            auto swapChain = std::make_unique<SwapChainVulkan>();
             if (swapChain) {
                 return swapChain;
             }
@@ -29,7 +29,7 @@ namespace RHI
 
         CreateShaderCompilerBackend_Function
         {
-            auto shaderCompilerBackend = std::make_unique<ShaderCompilerBackendVulKan>();
+            auto shaderCompilerBackend = std::make_unique<ShaderCompilerBackendVulkan>();
             if (shaderCompilerBackend) {
                 return shaderCompilerBackend;
             }
@@ -38,7 +38,7 @@ namespace RHI
 
         GetRHIType_Function
         {
-            return RHIType::VulKan;
+            return RHIType::Vulkan;
         }
 
         // One table, one exported symbol. Adding an entry point means adding a field here and in

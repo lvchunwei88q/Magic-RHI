@@ -232,9 +232,9 @@ int testCount = 0;
 RHI::RHIType type = RHI::GetBestAvailableRHI();
 void TestDeviceAndSwapChainVulkan()
 {
-    if (EnumHasAnyFlags (type, RHI::RHIType::VulKan)) {
+    if (EnumHasAnyFlags (type, RHI::RHIType::Vulkan)) {
         std::cout << "Running SwapChain Test with Vulkan..." << std::endl;
-        RunTestDeviceAndSwapChain (RHI::RHIType::VulKan, "Vulkan SwapChain Test");
+        RunTestDeviceAndSwapChain (RHI::RHIType::Vulkan, "Vulkan SwapChain Test");
         testCount++;
     }
 

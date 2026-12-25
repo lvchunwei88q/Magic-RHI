@@ -410,7 +410,7 @@ void TestShaderCompilation()
         bool allBackendsPassed = true;
         const std::array<RHI::RHIType, 2> backendTypes = {
             RHI::RHIType::D3D12,
-            RHI::RHIType::VulKan
+            RHI::RHIType::Vulkan
         };
         for (RHI::RHIType backendType : backendTypes)
         {

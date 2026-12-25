@@ -1,5 +1,5 @@
-#include "RHIVulKan.h"
-#include "RHIResourceVulKan.h"
+#include "RHIVulkan.h"
+#include "RHIResourceVulkan.h"
 
 namespace RHI
 {
@@ -71,12 +71,12 @@ namespace RHI
         }
 
         template<typename ShaderType>
-        std::unique_ptr<ShaderType> CreateShaderInternal(DeviceVulKan* device,const CreateShaderDesc& desc)
+        std::unique_ptr<ShaderType> CreateShaderInternal(DeviceVulkan* device,const CreateShaderDesc& desc)
         {
             const VkDevice* Vk_device = device->GetDevice();
             // Check Vk_device
             if (!Vk_device) {
-                ThrowErrorMessage ("CompileShaderInternal:Failed to get VK device!");
+                ThrowErrorMessage ("CompileShaderInternal:Failed to get Vulkan device!");
             }
 
             // Check if the shader byte code is empty
@@ -96,37 +96,37 @@ namespace RHI
      * ======================================================================
      * Create a shader using the given shader bytecode descriptor
      */
-    std::unique_ptr<RHIVertexShader> DeviceVulKan::CreateVertexShader(const CreateShaderDesc& desc)
+    std::unique_ptr<RHIVertexShader> DeviceVulkan::CreateVertexShader(const CreateShaderDesc& desc)
     {
-        return CreateShaderInternal<VertexShaderVulKan>(this, desc);
+        return CreateShaderInternal<VertexShaderVulkan>(this, desc);
     }
 
-    std::unique_ptr<RHIPixelShader> DeviceVulKan::CreatePixelShader(const CreateShaderDesc& desc)
+    std::unique_ptr<RHIPixelShader> DeviceVulkan::CreatePixelShader(const CreateShaderDesc& desc)
     {
-        return CreateShaderInternal<PixelShaderVulKan>(this, desc);
+        return CreateShaderInternal<PixelShaderVulkan>(this, desc);
     }
 
-    std::unique_ptr<RHIGeometryShader> DeviceVulKan::CreateGeometryShader(const CreateShaderDesc& desc)
+    std::unique_ptr<RHIGeometryShader> DeviceVulkan::CreateGeometryShader(const CreateShaderDesc& desc)
     {
-        return CreateShaderInternal<GeometryShaderVulKan>(this, desc);
+        return CreateShaderInternal<GeometryShaderVulkan>(this, desc);
     }
 
-    std::unique_ptr<RHIHullShader> DeviceVulKan::CreateHullShader(const CreateShaderDesc& desc)
+    std::unique_ptr<RHIHullShader> DeviceVulkan::CreateHullShader(const CreateShaderDesc& desc)
     {
-        return CreateShaderInternal<HullShaderVulKan>(this, desc);
+        return CreateShaderInternal<HullShaderVulkan>(this, desc);
     }
 
-    std::unique_ptr<RHIDomainShader> DeviceVulKan::CreateDomainShader(const CreateShaderDesc& desc)
+    std::unique_ptr<RHIDomainShader> DeviceVulkan::CreateDomainShader(const CreateShaderDesc& desc)
     {
-        return CreateShaderInternal<DomainShaderVulKan>(this, desc);
+        return CreateShaderInternal<DomainShaderVulkan>(this, desc);
     }
 
-    std::unique_ptr<RHIComputeShader> DeviceVulKan::CreateComputeShader(const CreateShaderDesc& desc)
+    std::unique_ptr<RHIComputeShader> DeviceVulkan::CreateComputeShader(const CreateShaderDesc& desc)
     {
-        return CreateShaderInternal<ComputeShaderVulKan>(this, desc);
+        return CreateShaderInternal<ComputeShaderVulkan>(this, desc);
     }
 
-    ShaderModelVersion DeviceVulKan::GetShaderModelVersion() const
+    ShaderModelVersion DeviceVulkan::GetShaderModelVersion() const
     {
         return GetHighestSupportedShaderModel(m_PhysicalDevice);
     }

@@ -47,7 +47,7 @@ namespace
             Request.options.optimize         = true;
             Request.options.debugInfo        = true;
             Request.options.includePaths.push_back(TestPaths::WithTrailingSeparator(ShaderDirectory));
-            if (Backend == RHI::RHIType::VulKan)
+            if (Backend == RHI::RHIType::Vulkan)
             {
                 // Vulkan maps root constants onto push constants, so the shader needs a different
                 // declaration for the same block.
@@ -97,7 +97,7 @@ void TestFeiCuiLiuJin()
 {
     // Prefer D3D12 and fall back to Vulkan.
     const RHI::RHIType Backend =
-        EnumHasAnyFlags(RHI::GetBestAvailableRHI(), RHI::RHIType::D3D12) ? RHI::RHIType::D3D12 : RHI::RHIType::VulKan;
+        EnumHasAnyFlags(RHI::GetBestAvailableRHI(), RHI::RHIType::D3D12) ? RHI::RHIType::D3D12 : RHI::RHIType::Vulkan;
     std::cout << "Backend: " << RHITypeToString(Backend) << std::endl;
 
     Core::SubsystemControl::Init();

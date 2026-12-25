@@ -496,7 +496,7 @@ namespace
         const auto available = RHI::GetBestAvailableRHI();
         bool tested = false;
 
-        for (auto backend : {RHI::RHIType::D3D12, RHI::RHIType::VulKan})
+        for (auto backend : {RHI::RHIType::D3D12, RHI::RHIType::Vulkan})
         {
             if (EnumHasAnyFlags(available, backend))
             {

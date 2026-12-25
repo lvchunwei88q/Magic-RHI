@@ -18,7 +18,7 @@ std::string GetRHIWindowName(RHI::RHIType type)
         return "RHI None Window";
     }else if (EnumHasAnyFlags(type, RHI::RHIType::D3D12)) {
         return "RHI D3D12 Window";
-    }else if (EnumHasAnyFlags(type, RHI::RHIType::VulKan)) {
+    }else if (EnumHasAnyFlags(type, RHI::RHIType::Vulkan)) {
         return "RHI Vulkan Window";
     }else if (EnumHasAnyFlags(type, RHI::RHIType::Unknown)) {
         return "RHI Unknown Window";
@@ -430,9 +430,9 @@ RHI::RHIType AvailableRHIType = RHI::GetBestAvailableRHI();
 
 void TestHelloTriangleVulkan()
 {
-    if (EnumHasAnyFlags(AvailableRHIType, RHI::RHIType::VulKan)) {
+    if (EnumHasAnyFlags(AvailableRHIType, RHI::RHIType::Vulkan)) {
         std::cout << "========== Running HelloTriangle Test with Vulkan ==========" << std::endl;
-        RunHelloTriangleTest(RHI::RHIType::VulKan);
+        RunHelloTriangleTest(RHI::RHIType::Vulkan);
         TestCount++;
     }
 }
