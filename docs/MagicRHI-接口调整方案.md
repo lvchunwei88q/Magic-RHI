@@ -138,7 +138,7 @@
 
 ## 6. Barrier
 
-保留 `RHIResourceState` 的 D3D12 语义命名（`PRESENT` / `RENDER_TARGET` / `DEPTH_WRITE` / `DEPTH_READ` / `PIXEL_SHADER_RESOURCE` / `COPY_SOURCE` / `COPY_DEST` …）。Vulkan 侧的翻译已经集中到 `Internal/VulkanStateConversion.h`（`ConvertToVkImageLayout` / `ConvertToVkAccessFlags` / `ConvertToVkPipelineStageFlags` / `GetImageAspectMask`），任何新状态只在这一个文件里加映射。
+保留 `RHIResourceState` 的 D3D12 语义命名（`PRESENT` / `RENDER_TARGET` / `DEPTH_WRITE` / `DEPTH_READ` / `PIXEL_SHADER_RESOURCE` / `COPY_SOURCE` / `COPY_DEST` …）。Vulkan 侧的翻译已经集中到 `Internal/StateConversionVulkan.h`（`ConvertToVkImageLayout` / `ConvertToVkAccessFlags` / `ConvertToVkPipelineStageFlags` / `GetImageAspectMask`），任何新状态只在这一个文件里加映射。
 
 `RHIResourceState::Undefined` 已按这条约定加入（layout→`VK_IMAGE_LAYOUT_UNDEFINED`、access→0、stage→`TOP_OF_PIPE`，D3D12 映射为 `COMMON`），用于"内容可丢弃"的路径。交换链 acquire 之后不再预录 transition 命令缓冲，后缓冲第一次使用时由调用方声明从 `Undefined` 出发。`TextureDesc::InitialState` 也已落地：D3D12 按它设置资源初始状态并校验 Usage，Vulkan 创建图像后设置初始布局；注意当前 Vulkan 创建路径会把初始布局直接转到目标布局，纹理上传流程先用 `Common` 或 `CopyDest`，不要用 `Undefined`。
 

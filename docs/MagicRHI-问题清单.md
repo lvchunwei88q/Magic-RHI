@@ -22,25 +22,25 @@
 |---|---|---|---|---|
 | P1-1 | 功能缺失 | `CommandListVulkan_RootSignature.cpp` 六个 `Set*Root{ConstantBuffer,ShaderResource,UnorderedAccess}View` | 函数体全是 `// TODO` | 根描述符调用不发出绑定；`BufferVulkan::GetGPUVirtualAddress` 恒 0 |
 | P1-2 | 功能缺失 | `CommandListD3D12_RootSignature.cpp::SetDescriptorHeaps / SetGraphicsRootDescriptorTable / SetComputeRootDescriptorTable`；`CommandListVulkan_RootSignature.cpp::SetGraphicsRootDescriptorTable / SetComputeRootDescriptorTable` | 两端函数体均为空实现（注释为 "reworked with the new heap/allocator interface"） | 任何描述符表绑定都是 no-op，CBV/SRV/UAV 描述符建了也绑不到 shader |
-| P1-7 | 逻辑错误 | `RHIPipelineStateD3D12.cpp::Initialize(Graphics)`、`RHIPipelineStateVulkan.cpp::Initialize(Graphics)` | 拓扑类型写死三角形、SampleCount 写死 1；Vulkan PATCH 无 tessellation state | 点/线/细分拓扑与 MSAA 不可用；与 `IASetPrimitiveTopology` 不一致时校验层报错 |
-| P1-9 | 内存安全 | `RHIResourceD3D12.cpp::DeviceD3D12::CreateBuffer`、`RHIResourceVulkan.cpp::DeviceVulkan::CreateBuffer` | 256 对齐后改写 `desc.SizeInBytes`，`memcpy` 仍用对齐后尺寸拷 `InitialData` | 调用方按原尺寸分配 → **越界读**（两后端同源） |
-| P1-10 | 逻辑错误 | `RHIRootSignatureVulkan.cpp::Initialize`（保存 `PushRangeIndex`）、`CommandListVulkan_RootSignature.cpp`（消费） | push-constant range 下标在合并前保存、合并后使用；`PushConstantBaseOffset32` 恒 0 | 多个 `Constants` 参数时偏移/范围错位，常量互相覆盖 |
-| P1-12 | 逻辑错误 | `RHIResourceVulkan.cpp::ToVulkanBufferUsageFlags`、`RHIDescriptorHeapVulkan.cpp::WriteBufferDescriptor` | `ShaderResource` 只加 `STORAGE_TEXEL_BUFFER_BIT / UNIFORM_TEXEL_BUFFER_BIT`，没加 `STORAGE_BUFFER_BIT`；buffer SRV 却写成 `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER` | 仅带 `ShaderResource` 的 buffer 在真正绑定/采样时违反 usage/descriptor 匹配；现有测试用例 buffer 同时带 `UnorderedAccess`，因此暂时测不出 |
+| P1-7 | 逻辑错误 | `PipelineStateD3D12.cpp::Initialize(Graphics)`、`PipelineStateVulkan.cpp::Initialize(Graphics)` | 拓扑类型写死三角形、SampleCount 写死 1；Vulkan PATCH 无 tessellation state | 点/线/细分拓扑与 MSAA 不可用；与 `IASetPrimitiveTopology` 不一致时校验层报错 |
+| P1-9 | 内存安全 | `ResourceD3D12.cpp::DeviceD3D12::CreateBuffer`、`ResourceVulkan.cpp::DeviceVulkan::CreateBuffer` | 256 对齐后改写 `desc.SizeInBytes`，`memcpy` 仍用对齐后尺寸拷 `InitialData` | 调用方按原尺寸分配 → **越界读**（两后端同源） |
+| P1-10 | 逻辑错误 | `RootSignatureVulkan.cpp::Initialize`（保存 `PushRangeIndex`）、`CommandListVulkan_RootSignature.cpp`（消费） | push-constant range 下标在合并前保存、合并后使用；`PushConstantBaseOffset32` 恒 0 | 多个 `Constants` 参数时偏移/范围错位，常量互相覆盖 |
+| P1-12 | 逻辑错误 | `ResourceVulkan.cpp::ToVulkanBufferUsageFlags`、`DescriptorHeapVulkan.cpp::WriteBufferDescriptor` | `ShaderResource` 只加 `STORAGE_TEXEL_BUFFER_BIT / UNIFORM_TEXEL_BUFFER_BIT`，没加 `STORAGE_BUFFER_BIT`；buffer SRV 却写成 `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER` | 仅带 `ShaderResource` 的 buffer 在真正绑定/采样时违反 usage/descriptor 匹配；现有测试用例 buffer 同时带 `UnorderedAccess`，因此暂时测不出 |
 | P1-14 | 正确性 | `CommandListD3D12_Resource.cpp::CommandListD3D12::CopyResource` | 对 `RHIResource*` 直接 `static_cast<BufferD3D12*>`，无类型校验 | 传纹理进去即 UB |
-| P1-17 | 逻辑错误 | `RHIResourceD3D12.cpp::DeviceD3D12::CreateBuffer`（`isConstantBuffer` lambda） | 判 `flag == BufferBindFlag::ConstantBuffer`，组合标志会漏 | CB + 其他标志组合时不对齐，CBV 无效；Vulkan 侧用 `EnumHasAnyFlags`，是对的 |
+| P1-17 | 逻辑错误 | `ResourceD3D12.cpp::DeviceD3D12::CreateBuffer`（`isConstantBuffer` lambda） | 判 `flag == BufferBindFlag::ConstantBuffer`，组合标志会漏 | CB + 其他标志组合时不对齐，CBV 无效；Vulkan 侧用 `EnumHasAnyFlags`，是对的 |
 | P1-19 | 正确性 | `RHIShaderCompiler/RHISPIRVGenerationReflection.cpp`（push constant 循环） | 把 push constant 当普通 descriptor 读 `DescriptorSet` / `Binding` decoration | 缺省拿到 0/0，混进 `resourcesBySet[0]` 与真实资源冲突 |
-| P1-20 | 逻辑错误 | `RHIDescriptorHeapVulkan.cpp` 构造函数、`RHIRootSignatureVulkan.cpp::Initialize` | 描述符堆自建一个按配额类型排 binding 的 `VkDescriptorSetLayout` + 全局 set；根签名又按每个 `DescriptorTable` 建自己的 layout 并交给 pipeline layout | 两套 layout 互不匹配，后续表绑定接线时无法直接 `vkCmdBindDescriptorSets`，必须先统一方案 |
-| P2-3 | 语义隐患 | `RHICommandListD3D12.cpp::ExecuteCommandLists / EndFrame` | 提交时写 `m_FrameFenceValues[m_CurrentFrameIndex]`，槽号到 `EndFrame` 才更新 | 记进数组的是上一帧槽位，能跑但语义错 |
-| P2-4 | 性能 | `RHIResourceD3D12.cpp::DeviceD3D12::CreateBuffer`、`RHIResourceVulkan.cpp::DeviceVulkan::CreateBuffer` | 带 `InitialData` 时内部直接 `WaitForGPU`（`:209` / `CopyQueue->WaitForGPU()`） | 加载期完全同步，无异步上传 |
-| P2-7 | 健壮性 | `RHICommandListVulkan.cpp::GraphicsCommandQueueVulkan::Present`、`RHICommandListD3D12.cpp::GraphicsCommandQueueD3D12::Present` | Present 返回过期/遮挡时仍不重建；Vulkan 只打警告，D3D12 只判 `DEVICE_REMOVED/RESET` | Present 持续返回异常时不会自愈 |
-| P2-8 | 性能 | `RHICommandListVulkan.cpp::DeviceVulkan::CreateCommandList`、`Internal/RHICommandListVulkan.h`（析构） | 每次调用都 `vkAllocateCommandBuffers(1)`，析构不释放（靠 pool 连带回收） | 调用方按帧新建命令列表时分配开销照付 |
-| P2-10 | 生命周期 | `RHIVulkan.cpp::DeviceVulkan::Shutdown` | 先 reset 描述符堆与队列，之后才 `vkDeviceWaitIdle` | 已提交命令仍引用这些 set / 资源时销毁，违反 Vulkan 生命周期 |
-| P2-11 | 生命周期 | `RHID3D12.cpp::DeviceD3D12::Shutdown`、`RHICommandListD3D12.cpp::GraphicsCommandQueueD3D12::~GraphicsCommandQueueD3D12` | `Shutdown` 先 reset 描述符堆和队列，队列析构里的 `WaitForGPU` 才发生 | 堆先于 GPU 完成销毁，同步责任错位 |
-| P2-12 | 内存泄漏 | `RHIRootSignatureD3D12.cpp::TranslateRanges` | `new[]` 后序列化完不 `delete[]` | 每建一次根签名泄漏 range 数组 |
-| P2-13 | 语义错误 | `RHIResourceD3D12.cpp::BufferD3D12::Unmap` | Upload 与 Readback 的 `Unmap` 仍传 `D3D12_RANGE(0, 0)`（零字节写入） | CPU 写入范围无法如实交给驱动 |
+| P1-20 | 逻辑错误 | `DescriptorHeapVulkan.cpp` 构造函数、`RootSignatureVulkan.cpp::Initialize` | 描述符堆自建一个按配额类型排 binding 的 `VkDescriptorSetLayout` + 全局 set；根签名又按每个 `DescriptorTable` 建自己的 layout 并交给 pipeline layout | 两套 layout 互不匹配，后续表绑定接线时无法直接 `vkCmdBindDescriptorSets`，必须先统一方案 |
+| P2-3 | 语义隐患 | `CommandListD3D12.cpp::ExecuteCommandLists / EndFrame` | 提交时写 `m_FrameFenceValues[m_CurrentFrameIndex]`，槽号到 `EndFrame` 才更新 | 记进数组的是上一帧槽位，能跑但语义错 |
+| P2-4 | 性能 | `ResourceD3D12.cpp::DeviceD3D12::CreateBuffer`、`ResourceVulkan.cpp::DeviceVulkan::CreateBuffer` | 带 `InitialData` 时内部直接 `WaitForGPU`（`:209` / `CopyQueue->WaitForGPU()`） | 加载期完全同步，无异步上传 |
+| P2-7 | 健壮性 | `CommandListVulkan.cpp::GraphicsCommandQueueVulkan::Present`、`CommandListD3D12.cpp::GraphicsCommandQueueD3D12::Present` | Present 返回过期/遮挡时仍不重建；Vulkan 只打警告，D3D12 只判 `DEVICE_REMOVED/RESET` | Present 持续返回异常时不会自愈 |
+| P2-8 | 性能 | `CommandListVulkan.cpp::DeviceVulkan::CreateCommandList`、`Internal/CommandListVulkan.h`（析构） | 每次调用都 `vkAllocateCommandBuffers(1)`，析构不释放（靠 pool 连带回收） | 调用方按帧新建命令列表时分配开销照付 |
+| P2-10 | 生命周期 | `DeviceVulkan.cpp::DeviceVulkan::Shutdown` | 先 reset 描述符堆与队列，之后才 `vkDeviceWaitIdle` | 已提交命令仍引用这些 set / 资源时销毁，违反 Vulkan 生命周期 |
+| P2-11 | 生命周期 | `DeviceD3D12.cpp::DeviceD3D12::Shutdown`、`CommandListD3D12.cpp::GraphicsCommandQueueD3D12::~GraphicsCommandQueueD3D12` | `Shutdown` 先 reset 描述符堆和队列，队列析构里的 `WaitForGPU` 才发生 | 堆先于 GPU 完成销毁，同步责任错位 |
+| P2-12 | 内存泄漏 | `RootSignatureD3D12.cpp::TranslateRanges` | `new[]` 后序列化完不 `delete[]` | 每建一次根签名泄漏 range 数组 |
+| P2-13 | 语义错误 | `ResourceD3D12.cpp::BufferD3D12::Unmap` | Upload 与 Readback 的 `Unmap` 仍传 `D3D12_RANGE(0, 0)`（零字节写入） | CPU 写入范围无法如实交给驱动 |
 | P2-15 | 正确性 | `Core/Private/Jobsystem/JobSystem.cpp::Uninstall / Wait / WorkerLoop` | 置 `running=false` 后 join，工作线程最多再跑 1 个任务，队列剩余无人消费 | 等待这些任务句柄的 `Wait` 永久空转（`yield` 死循环） |
 | P2-16 | 死锁 | `Core/Private/Jobsystem/JobSystem.cpp::ScheduleBatch` | 持 `queueMutex` 时调用用户工厂 `factory(i)` | 工厂内再 `Schedule` 即重入非递归锁 → 死锁 |
-| P3-1 | 构建隐患 | `VulkanRHI` 多个头（`RHIVulkan.h`、`RHICommandListVulkan.h`、`RHIResourceVulkan.h`、`RHIFormatVulkan.h` 等） | `VK_USE_PLATFORM_WIN32_KHR` / `VK_USE_PLATFORM_WAYLAND_KHR` 用 `#define` 写在 `#include <vulkan/vulkan.h>` **之后** | 靠显式 include 平台头兜住，能编过；`vulkan.h` 自身平台分支未启用，包含顺序仍敏感 |
+| P3-1 | 构建隐患 | `VulkanRHI` 多个头（`DeviceVulkan.h`、`CommandListVulkan.h`、`ResourceVulkan.h`、`FormatVulkan.h` 等） | `VK_USE_PLATFORM_WIN32_KHR` / `VK_USE_PLATFORM_WAYLAND_KHR` 用 `#define` 写在 `#include <vulkan/vulkan.h>` **之后** | 靠显式 include 平台头兜住，能编过；`vulkan.h` 自身平台分支未启用，包含顺序仍敏感 |
 | P3-2 | 可维护性 | `CommandListVulkan_*` 全体 | 失败路径混用「静默 `return`」和 `ThrowErrorMessage` | 半成品不报错，只能靠校验层兜底 |
 | P3-4 | 测试 | `Tests/TestHelloTriangle/TestHelloTriangle.cpp` | 断言依赖 `graphicsPSO->IsValid()`，未按后端或能力差异给出可读原因 | 后端能力不足时失败点远离真因 |
 
@@ -48,14 +48,14 @@
 
 | 编号 | 位置 | 问题 | 后果 |
 |---|---|---|---|
-| N2 | `RHIPipelineStateVulkan.cpp::Initialize(Compute)` | 局部 `VkPipelineLayoutCreateInfo`（`setLayoutCount=0`、`pushConstantRangeCount=0`）从未使用，实际传的是 `rootSig->GetPipelineLayout()` | 死代码，易误读为"计算管线用了独立 layout" |
-| N3 | `RHIResourceVulkan.cpp::BufferVulkan::GetGPUVirtualAddress` | 恒返回 0（Vulkan 没有公共的 buffer GPU 虚拟地址概念）；旧视图类的同名误导实现已随类删除 | 根描述符路径拿不到地址，短期内应明确 Vulkan 不支持 root descriptor |
-| N7 | `RHICommandListD3D12.cpp` / `RHICommandListVulkan.cpp` `GraphicsCommandQueue*::SetGraphicsQueueRequirements` | 第一句就是 `if (Info->GetType() != ...)`，`Info == nullptr` 崩在虚调用上；紧接着的 `SafeCast` 判空说明本意要判 | 接口收裸指针，调用方传空即崩 |
+| N2 | `PipelineStateVulkan.cpp::Initialize(Compute)` | 局部 `VkPipelineLayoutCreateInfo`（`setLayoutCount=0`、`pushConstantRangeCount=0`）从未使用，实际传的是 `rootSig->GetPipelineLayout()` | 死代码，易误读为"计算管线用了独立 layout" |
+| N3 | `ResourceVulkan.cpp::BufferVulkan::GetGPUVirtualAddress` | 恒返回 0（Vulkan 没有公共的 buffer GPU 虚拟地址概念）；旧视图类的同名误导实现已随类删除 | 根描述符路径拿不到地址，短期内应明确 Vulkan 不支持 root descriptor |
+| N7 | `CommandListD3D12.cpp` / `CommandListVulkan.cpp` `GraphicsCommandQueue*::SetGraphicsQueueRequirements` | 第一句就是 `if (Info->GetType() != ...)`，`Info == nullptr` 崩在虚调用上；紧接着的 `SafeCast` 判空说明本意要判 | 接口收裸指针，调用方传空即崩 |
 | N8 | `SwapChainD3D12.cpp` / `SwapChainVulkan.cpp` `::GetGraphicsQueueRequirements` | 每次调用 `std::make_unique`，而 `TestHelloTriangle` / `TestSwapChain` / `FeiCuiLiuJin` 在帧循环里每帧调一次，随后 `SetGraphicsQueueRequirements` 又整份拷贝 | 一帧一次 new/delete 的纯冗余；结构只有几个字段，生命周期就是本帧 |
 | N9 | `RHIInterface.h` `Device::CreateBuffer` | 形参是 `BufferDesc&` 而非 `const BufferDesc&`，后端借机就地改写调用方对象 | 调用方 desc 被静默改大，`const` 语义丢失，无法传临时对象 |
 | N13 | `SwapChainVulkan.cpp`（`SwapChainFormat_RHI` 全局） | RHI 格式是可变全局，与 `ChooseSwapSurfaceFormat` 实际选中的 `VkFormat` 无绑定 | 走到"取第一个可用格式"兜底时，image 与 PSO 再次静默错位，sRGB 编解码也会丢 |
-| N14 | `RHIVulkan.cpp`（`appInfo.apiVersion`） | 声明 1.2，而 DXC 默认产 SPIR-V 1.6，校验层每次 `vkCreateShaderModule` 报版本不匹配 | 驱动宽容则能出图，严格实现可能创建失败 |
-| N17 | `RHIDescriptorHeap.h`（quota 枚举）、`RHIDescriptorHeapD3D12.cpp` / `RHIDescriptorHeapVulkan.cpp` 的 SRV/UAV 工厂 | `UniformTexelBuffer / StorageTexelBuffer` 配额可以分配槽位，但 SRV/UAV 描述结构没有 Format 字段，工厂遇到 texel 槽位直接拒绝（"texel buffers are not supported yet"） | 枚举/配额对外承诺了 texel buffer，实际不可用；要么补 Format + typed buffer 视图实现，要么暂时从公共配额枚举里拿掉 |
+| N14 | `DeviceVulkan.cpp`（`appInfo.apiVersion`） | 声明 1.2，而 DXC 默认产 SPIR-V 1.6，校验层每次 `vkCreateShaderModule` 报版本不匹配 | 驱动宽容则能出图，严格实现可能创建失败 |
+| N17 | `RHIDescriptorHeap.h`（quota 枚举）、`DescriptorHeapD3D12.cpp` / `DescriptorHeapVulkan.cpp` 的 SRV/UAV 工厂 | `UniformTexelBuffer / StorageTexelBuffer` 配额可以分配槽位，但 SRV/UAV 描述结构没有 Format 字段，工厂遇到 texel 槽位直接拒绝（"texel buffers are not supported yet"） | 枚举/配额对外承诺了 texel buffer，实际不可用；要么补 Format + typed buffer 视图实现，要么暂时从公共配额枚举里拿掉 |
 
 ---
 
@@ -87,7 +87,7 @@ D3D12 的 `psoDesc.PrimitiveTopologyType` 恒为 `D3D12_PRIMITIVE_TOPOLOGY_TYPE_
 
 ### P1-9 常量缓冲区初始化越界读（两后端同源）
 
-`CreateBuffer` 先按常量缓冲区规则把 `desc.SizeInBytes` 对齐到 256——这一步改的是**引用传入的调用方 desc**；随后又用这个已放大的尺寸 `memcpy` `InitialData`（D3D12 `RHIResourceD3D12.cpp:123`，Vulkan `RHIResourceVulkan.cpp:218`）。调用方只按原尺寸分配，于是最多多读 255 字节，属堆越界读（UB，调试运行时不保证复现）。
+`CreateBuffer` 先按常量缓冲区规则把 `desc.SizeInBytes` 对齐到 256——这一步改的是**引用传入的调用方 desc**；随后又用这个已放大的尺寸 `memcpy` `InitialData`（D3D12 `ResourceD3D12.cpp:123`，Vulkan `ResourceVulkan.cpp:218`）。调用方只按原尺寸分配，于是最多多读 255 字节，属堆越界读（UB，调试运行时不保证复现）。
 
 修法：进函数先存 `const uint64_t providedBytes = desc.SizeInBytes;`，对齐只用于**资源创建尺寸**；同时把接口改成 `const BufferDesc&`（见 N9）；`memcpy` 用 `providedBytes`，对齐出来的尾部 `memset` 0。两端都要改。
 
@@ -143,7 +143,7 @@ D3D12 的 `psoDesc.PrimitiveTopologyType` 恒为 `D3D12_PRIMITIVE_TOPOLOGY_TYPE_
 
 ### P2-4 资源创建内部同步等待 GPU
 
-两端 `CreateBuffer` 带 `InitialData` 时都是「建 staging → 录拷贝 → 提交 → `WaitForGPU()`」：D3D12 在 `RHIResourceD3D12.cpp` 里调 `m_CopyQueue->WaitForGPU()`，Vulkan 在 `RHIResourceVulkan.cpp` 里调 `GetBasicCommandQueue(RHICmdType::Copy)->WaitForGPU()`。加载期每建一个大 buffer 就全局串行一次。
+两端 `CreateBuffer` 带 `InitialData` 时都是「建 staging → 录拷贝 → 提交 → `WaitForGPU()`」：D3D12 在 `ResourceD3D12.cpp` 里调 `m_CopyQueue->WaitForGPU()`，Vulkan 在 `ResourceVulkan.cpp` 里调 `GetBasicCommandQueue(RHICmdType::Copy)->WaitForGPU()`。加载期每建一个大 buffer 就全局串行一次。
 
 修法：拆两段——`CreateBuffer` 只建资源并返回上传请求句柄，拷贝在帧内统一的 upload pass 里批量录进同一个 copy command list，帧末一次等 fence（staging ring + deferred upload）。
 
@@ -172,7 +172,7 @@ D3D12 的 `psoDesc.PrimitiveTopologyType` 恒为 `D3D12_PRIMITIVE_TOPOLOGY_TYPE_
 
 ### P2-12 根签名 range 数组泄漏
 
-`RHIRootSignatureD3D12.cpp::TranslateRanges` 里 `new D3D12_DESCRIPTOR_RANGE[count]`，全文件无 `delete[]`（`Initialize` 的 `rootParam.DescriptorTable.pDescriptorRanges = TranslateRanges(...)`）。D3D12 的序列化是立即拷贝、不持有指针，可以安全释放。
+`RootSignatureD3D12.cpp::TranslateRanges` 里 `new D3D12_DESCRIPTOR_RANGE[count]`，全文件无 `delete[]`（`Initialize` 的 `rootParam.DescriptorTable.pDescriptorRanges = TranslateRanges(...)`）。D3D12 的序列化是立即拷贝、不持有指针，可以安全释放。
 
 修法：`std::vector<D3D12_DESCRIPTOR_RANGE>` 或 `unique_ptr<T[]>`。
 
@@ -194,7 +194,7 @@ D3D12 的 `psoDesc.PrimitiveTopologyType` 恒为 `D3D12_PRIMITIVE_TOPOLOGY_TYPE_
 
 ### P3-1 平台宏定义在 include 之后
 
-`VK_USE_PLATFORM_WIN32_KHR` / `VK_USE_PLATFORM_WAYLAND_KHR` 在 `#include <vulkan/vulkan.h>` 之后才 `#define`（`RHIVulkan.h` 等）。现状靠显式 include `vulkan_win32.h` / `vulkan_wayland.h` 兜住，能编过；但 `vulkan.h` 自身的平台分支没被启用，换个 TU 顺序仍可能出问题。
+`VK_USE_PLATFORM_WIN32_KHR` / `VK_USE_PLATFORM_WAYLAND_KHR` 在 `#include <vulkan/vulkan.h>` 之后才 `#define`（`DeviceVulkan.h` 等）。现状靠显式 include `vulkan_win32.h` / `vulkan_wayland.h` 兜住，能编过；但 `vulkan.h` 自身的平台分支没被启用，换个 TU 顺序仍可能出问题。
 
 修法：移到 `VulkanRHI/CMakeLists.txt`：
 
@@ -252,7 +252,7 @@ target_compile_definitions(VulkanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 
 ## 5. 审查范围与假设
 
-**已逐行读过（2026-12-21 复核涉及项，2026-12-25 复核更新测试范围）**：`RHI` 公共层（`RHIInterface.h`、`RHIDescriptorHeap.h`、`RHIDescriptorView.h`、`RHIResource.h`、`RHICommandList.h`、`RHIRootSignature.h`、`RHIPipelineState.h`、`Common/RHIDefinitions.h`、`RHILoader.cpp`、`RHIPlatformDetection.cpp`、`RHIShaderCompiler/RHISPIRVGenerationReflection.cpp`）；`D3D12RHI` 与 `VulkanRHI` 的 `RHIDescriptorHeap*.cpp/.h`、两端 `CommandList*_RootSignature.cpp`、`RHIResource*.cpp`、`RHIRootSignature*.cpp`、`RHIPipelineState*.cpp`、`RHICommandList*.cpp`、`RHID3D12.cpp`、`RHIVulkan.cpp`、`SwapChainD3D12.cpp`、`SwapChainVulkan.cpp`；`Core` 的 `JobSystem.cpp`；`Tests` 的测试目标。
+**已逐行读过（2026-12-21 复核涉及项，2026-12-25 复核更新测试范围）**：`RHI` 公共层（`RHIInterface.h`、`RHIDescriptorHeap.h`、`RHIDescriptorView.h`、`RHIResource.h`、`RHICommandList.h`、`RHIRootSignature.h`、`RHIPipelineState.h`、`Common/RHIDefinitions.h`、`RHILoader.cpp`、`RHIPlatformDetection.cpp`、`RHIShaderCompiler/RHISPIRVGenerationReflection.cpp`）；`D3D12RHI` 与 `VulkanRHI` 的 `RHIDescriptorHeap*.cpp/.h`、两端 `CommandList*_RootSignature.cpp`、`RHIResource*.cpp`、`RHIRootSignature*.cpp`、`RHIPipelineState*.cpp`、`RHICommandList*.cpp`、`DeviceD3D12.cpp`、`DeviceVulkan.cpp`、`SwapChainD3D12.cpp`、`SwapChainVulkan.cpp`；`Core` 的 `JobSystem.cpp`；`Tests` 的测试目标。
 
 **未展开**：`Core` 其余部分（日志捕获、断言宏、`SubsystemControl`）、`SPIRV-Cross` 与 `DirectXShaderCompiler` 第三方、`SingleHeaderInit*`、`ThirdParty` 全部。
 
