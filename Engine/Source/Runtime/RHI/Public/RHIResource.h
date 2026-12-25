@@ -80,8 +80,8 @@ namespace RHI
          * @param InDesc
          * @param InType
          */
-        RHIBuffer(const BufferDesc& InDesc, RHIResourceType InType)
-            : RHIResource(InType)
+        RHIBuffer(const BufferDesc& InDesc)
+            : RHIResource(RRT_Buffer)
             , SizeInBytes(InDesc.SizeInBytes)
             , Stride(InDesc.Stride)
             , MemoryType(InDesc.MemoryType)
@@ -124,10 +124,25 @@ namespace RHI
         RHIMemoryHeapType MemoryType;
     };
 
+    // Type alias
     using RHIVertexBuffer = RHIBuffer;
     using RHIIndexBuffer = RHIBuffer;
-    using RHIConstantBuffer = RHIBuffer;
-    using RHIStorageBuffer = RHIBuffer;
+
+    class RHIUploadBuffer : public RHIBuffer
+    {
+    public:
+        // CPU writes, submits it for GPU to read
+        virtual void* MapWrite(uint64_t offset = 0, uint64_t size = 0) = 0;
+        virtual void  UnmapWrite(uint64_t offset = 0, uint64_t size = 0) = 0;
+    };
+
+    class RHIReadbackBuffer : public RHIBuffer
+    {
+    public:
+        // After the GPU writes, the CPU reads
+        virtual const void* MapRead(uint64_t offset = 0, uint64_t size = 0) = 0;
+        virtual void UnmapRead(uint64_t offset = 0, uint64_t size = 0) = 0;
+    };
 
     /**
      * @brief What a texture will be used for over its whole lifetime.

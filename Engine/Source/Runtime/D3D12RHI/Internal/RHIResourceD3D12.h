@@ -19,7 +19,7 @@ namespace RHI
                     D3D12MA::Allocation* pAllocation,
                     const BufferDesc& InDesc,
                     ID3D12Device* InDevice)
-            : RHIBuffer(InDesc, RRT_Buffer)
+            : RHIBuffer(InDesc)
             , m_pResource(pResource)
             , m_Allocation(pAllocation)
             , m_Device(InDevice)

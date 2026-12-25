@@ -17,7 +17,7 @@ namespace RHI
                      VmaAllocator allocator,
                      const BufferDesc& desc,
                      const VkDevice* device)
-            : RHIBuffer(desc, RRT_Buffer)
+            : RHIBuffer(desc)
             , m_Buffer(buffer)
             , m_Allocation(allocation)
             , m_Allocator(allocator)
