@@ -1,8 +1,8 @@
 #include <Common/Checker.h>
 #include <Common/RHIFeatureLevel.h>
 #include "CheckExtensionsAreSupportedVulkan.h"
-#include "RHICommandListVulkan.h"
-#include "RHIVulkan.h"
+#include "CommandListVulkan.h"
+#include "DeviceVulkan.h"
 #include <IO.h>
 #include <algorithm>
 #include <set>

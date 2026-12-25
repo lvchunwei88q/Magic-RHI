@@ -6,10 +6,10 @@
 #include <Common/Checker.h>
 #include <Common/RHIConfig.h>
 #include <RHICommandList.h>
-#include "RHIResourceVulkan.h"
-#include "RHIRootSignatureVulkan.h"
-#include "RHIPipelineStateVulkan.h"
-#include "RHIVulkan.h"
+#include "ResourceVulkan.h"
+#include "RootSignatureVulkan.h"
+#include "PipelineStateVulkan.h"
+#include "DeviceVulkan.h"
 
 #define DEFINE_QUEUE_DEVICE_GETTERS(Device,m_PhysicalDevice,m_Queue)    \
     const VkDevice GetDevice() const {                                  \

@@ -11,7 +11,7 @@
 #include <vector>
 
 #include <RHICommandList.h>
-#include "RHIResourceD3D12.h"
+#include "ResourceD3D12.h"
 #include <wrl.h>
 
 using Microsoft::WRL::ComPtr;

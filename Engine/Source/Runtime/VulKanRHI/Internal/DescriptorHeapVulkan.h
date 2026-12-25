@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHIResourceVulkan.h"
+#include "ResourceVulkan.h"
 #include <RHIDescriptorHeap.h>
 
 #include <array>

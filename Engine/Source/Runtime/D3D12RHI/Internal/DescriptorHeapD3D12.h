@@ -1,6 +1,6 @@
 #pragma once
 
-#include <RHIResourceD3D12.h>
+#include "ResourceD3D12.h"
 #include <RHIDescriptorHeap.h>
 
 #include <array>

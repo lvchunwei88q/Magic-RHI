@@ -1,7 +1,7 @@
 // ========== D3D12RHI/Private/D3D12RHI.cpp ==========
 
 #include <RHIDynamicLoader.h>
-#include "RHID3D12.h"
+#include "DeviceD3D12.h"
 
 namespace RHI
 {

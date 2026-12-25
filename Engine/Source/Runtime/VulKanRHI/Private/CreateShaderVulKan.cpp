@@ -1,5 +1,5 @@
-#include "RHIVulkan.h"
-#include "RHIResourceVulkan.h"
+#include "DeviceVulkan.h"
+#include "ResourceVulkan.h"
 
 namespace RHI
 {

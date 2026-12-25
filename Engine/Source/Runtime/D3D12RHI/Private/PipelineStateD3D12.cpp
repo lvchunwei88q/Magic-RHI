@@ -1,9 +1,9 @@
 
-#include "RHID3D12.h"
-#include "RHIResourceD3D12.h"
-#include "RHIPipelineStateD3D12.h"
-#include "RHIRootSignatureD3D12.h"
-#include "RHIFormatD3D12.h"
+#include "DeviceD3D12.h"
+#include "ResourceD3D12.h"
+#include "PipelineStateD3D12.h"
+#include "RootSignatureD3D12.h"
+#include "FormatD3D12.h"
 
 namespace RHI
 {

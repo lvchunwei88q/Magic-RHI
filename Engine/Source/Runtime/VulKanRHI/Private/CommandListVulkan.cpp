@@ -1,6 +1,6 @@
-#include "RHICommandListVulkan.h"
+#include "CommandListVulkan.h"
 #include "CoreMinimal.h"
-#include "RHIVulkan.h"
+#include "DeviceVulkan.h"
 
 #define EXTRACT_VULKAN_COMMAND_BUFFERS(outBuffers, inCmdLists)                                          \
     do {                                                                                            \

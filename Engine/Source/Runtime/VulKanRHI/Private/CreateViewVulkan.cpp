@@ -1,6 +1,6 @@
-#include "RHIVulkan.h"
-#include "RHIResourceVulkan.h"
-#include "VulkanStateConversion.h"
+#include "DeviceVulkan.h"
+#include "ResourceVulkan.h"
+#include "StateConversionVulkan.h"
 
 #include <Common/Checker.h>
 

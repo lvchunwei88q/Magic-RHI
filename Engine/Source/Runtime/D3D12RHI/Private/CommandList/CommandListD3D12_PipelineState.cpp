@@ -1,5 +1,5 @@
-#include "RHICommandListD3D12.h"
-#include "RHIPipelineStateD3D12.h"
+#include "CommandListD3D12.h"
+#include "PipelineStateD3D12.h"
 
 namespace RHI
 {

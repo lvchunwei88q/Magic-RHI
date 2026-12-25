@@ -1,5 +1,5 @@
-#include "RHID3D12.h"
-#include "RHIResourceD3D12.h"
+#include "DeviceD3D12.h"
+#include "ResourceD3D12.h"
 
 #include <Common/Checker.h>
 

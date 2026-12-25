@@ -1,5 +1,5 @@
 #include <Common/Checker.h>
-#include "RHIResourceVulkan.h"
+#include "ResourceVulkan.h"
 
 namespace RHI
 {

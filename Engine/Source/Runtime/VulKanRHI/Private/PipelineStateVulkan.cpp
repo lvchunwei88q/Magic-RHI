@@ -1,7 +1,7 @@
-#include "RHIPipelineStateVulkan.h"
-#include "RHIRootSignatureVulkan.h"
-#include "RHIVulkan.h"
-#include "RHIFormatVulkan.h"
+#include "PipelineStateVulkan.h"
+#include "RootSignatureVulkan.h"
+#include "DeviceVulkan.h"
+#include "FormatVulkan.h"
 
 #include <Common/Checker.h>
 

@@ -3,9 +3,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include "RHICommandListVulkan.h"
-#include "RHIVulkan.h"
-#include "VulkanStateConversion.h"
+#include "CommandListVulkan.h"
+#include "DeviceVulkan.h"
+#include "StateConversionVulkan.h"
 
 #undef max
 #undef min

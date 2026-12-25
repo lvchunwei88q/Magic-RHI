@@ -1,9 +1,9 @@
 #include <Common/Checker.h>
 #include <cstring>
-#include "RHICommandListVulkan.h"
-#include "RHIVulkan.h"
-#include "RHIFormatVulkan.h"
-#include "VulkanStateConversion.h"
+#include "CommandListVulkan.h"
+#include "DeviceVulkan.h"
+#include "FormatVulkan.h"
+#include "StateConversionVulkan.h"
 
 namespace RHI
 {

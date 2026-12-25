@@ -1,5 +1,5 @@
-#include "RHICommandListVulkan.h"
-#include "RHIDescriptorHeapVulkan.h"
+#include "CommandListVulkan.h"
+#include "DescriptorHeapVulkan.h"
 
 #define ROOT_SIGNATURE_SET(pRootSignature,targetRS)                                                        \
     if (pRootSignature == nullptr)                                                                         \

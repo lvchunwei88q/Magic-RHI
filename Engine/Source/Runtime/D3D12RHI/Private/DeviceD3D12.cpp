@@ -6,9 +6,9 @@
 #include <Common/RHIFeatureLevel.h>
 #include <algorithm>
 #include "CoreMinimal.h"
-#include "RHIRootSignatureD3D12.h"
-#include "RHICommandListD3D12.h"
-#include "RHID3D12.h"
+#include "RootSignatureD3D12.h"
+#include "CommandListD3D12.h"
+#include "DeviceD3D12.h"
 
 #include <chrono>
 

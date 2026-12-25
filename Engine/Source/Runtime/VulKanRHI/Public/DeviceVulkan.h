@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common/VULKANRHI_API.h"
+#include "Common/VulkanRHI_API.h"
 #include <RHIInterface.h>
 #include <RHIResource.h>
 #include <cstdint>
@@ -18,11 +18,11 @@
     #include <vulkan/vulkan_wayland.h>
 #endif
 
-#include "RHIFormatVulkan.h"
+#include "FormatVulkan.h"
 // DescriptorHeap
-#include "RHIDescriptorHeapVulkan.h"
+#include "DescriptorHeapVulkan.h"
 // MemoryPool
-#include "RHIMemoryPoolVulkan.h"
+#include "MemoryPoolVulkan.h"
 // VulkanMemoryAllocator
 #include <vk_mem_alloc.h>
 

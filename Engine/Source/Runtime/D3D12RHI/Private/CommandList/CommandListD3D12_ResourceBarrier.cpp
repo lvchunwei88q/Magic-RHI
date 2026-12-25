@@ -1,6 +1,6 @@
 #include <CoreMinimal.h>
-#include "RHICommandListD3D12.h"
-#include "D3D12StateConversion.h"
+#include "CommandListD3D12.h"
+#include "StateConversionD3D12.h"
 
 namespace RHI
 {

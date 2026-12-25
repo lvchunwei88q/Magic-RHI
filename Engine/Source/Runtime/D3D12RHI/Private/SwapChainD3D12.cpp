@@ -5,8 +5,8 @@
 #include <Common/Checker.h>
 #include <cstdint>
 #include "CoreMinimal.h"
-#include "RHICommandListD3D12.h"
-#include "RHID3D12.h"
+#include "CommandListD3D12.h"
+#include "DeviceD3D12.h"
 
 namespace RHI
 {

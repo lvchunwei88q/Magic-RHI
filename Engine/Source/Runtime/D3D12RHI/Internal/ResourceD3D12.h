@@ -5,7 +5,7 @@
 #include <Common/Checker.h>
 #include <RHIResource.h>
 #include <D3D12MemAlloc.h>
-#include "RHIViewDescriptorPoolD3D12.h"
+#include "ViewDescriptorPoolD3D12.h"
 #include <wrl.h> // ComPtr
 using Microsoft::WRL::ComPtr;
 

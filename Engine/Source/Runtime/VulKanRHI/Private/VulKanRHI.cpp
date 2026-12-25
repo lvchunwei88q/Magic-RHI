@@ -1,7 +1,7 @@
 // ========== VulkanRHI/Private/VulkanRHI.cpp ==========
 
 #include <RHIDynamicLoader.h>
-#include "RHIVulkan.h"
+#include "DeviceVulkan.h"
 
 namespace RHI
 {

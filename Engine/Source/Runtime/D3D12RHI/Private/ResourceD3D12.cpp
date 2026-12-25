@@ -1,5 +1,5 @@
 #include <Common/Checker.h>
-#include "RHIResourceD3D12.h"
+#include "ResourceD3D12.h"
 
 namespace RHI
 {

@@ -1,6 +1,6 @@
-#include "RHICommandListD3D12.h"
+#include "CommandListD3D12.h"
 #include "CoreMinimal.h"
-#include "RHID3D12.h"
+#include "DeviceD3D12.h"
 
 #define MAKE_D3D12_COMMAND_LISTS(_d3dCmdLists,cmdLists)                                 \
     ([&]() {                                                                            \

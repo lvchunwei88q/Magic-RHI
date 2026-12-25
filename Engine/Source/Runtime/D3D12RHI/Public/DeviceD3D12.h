@@ -4,14 +4,14 @@
 #include <RHIInterface.h>
 #include <d3d12.h>
 #include <dxgi1_6.h>
-#include "RHIFormatD3D12.h"
+#include "FormatD3D12.h"
 
 // DescriptorHeap
-#include "RHIDescriptorHeapD3D12.h"
+#include "DescriptorHeapD3D12.h"
 // RTV/DSV DescriptorPool
-#include "RHIViewDescriptorPoolD3D12.h"
+#include "ViewDescriptorPoolD3D12.h"
 // MemoryPool
-#include "RHIMemoryPoolD3D12.h"
+#include "MemoryPoolD3D12.h"
 // D3D12MemoryAllocator
 #include <D3D12MemAlloc.h>
 

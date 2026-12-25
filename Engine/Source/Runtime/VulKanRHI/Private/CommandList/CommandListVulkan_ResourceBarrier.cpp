@@ -1,6 +1,6 @@
 #include <CoreMinimal.h>
-#include "RHICommandListVulkan.h"
-#include "VulkanStateConversion.h"
+#include "CommandListVulkan.h"
+#include "StateConversionVulkan.h"
 
 namespace RHI
 {

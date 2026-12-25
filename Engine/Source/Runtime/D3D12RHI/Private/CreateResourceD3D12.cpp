@@ -3,11 +3,11 @@
  * we need to include the header file with the implementation first.
  */
 #include <Common/Checker.h>
-#include "RHICommandListD3D12.h"
-#include "RHIResourceD3D12.h"
-#include "RHID3D12.h"
-#include "RHIFormatD3D12.h"
-#include "D3D12StateConversion.h"
+#include "CommandListD3D12.h"
+#include "ResourceD3D12.h"
+#include "DeviceD3D12.h"
+#include "FormatD3D12.h"
+#include "StateConversionD3D12.h"
 
 namespace RHI
 {

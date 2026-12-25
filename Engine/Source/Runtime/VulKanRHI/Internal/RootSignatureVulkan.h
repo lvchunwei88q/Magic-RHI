@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common/VULKANRHI_API.h"
+#include "Common/VulkanRHI_API.h"
 #include <RHIRootSignature.h>
 #include <vulkan/vulkan.h>
 #include <vector>

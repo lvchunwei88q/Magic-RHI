@@ -1,4 +1,4 @@
-#include "RHIMemoryPoolD3D12.h"
+#include "MemoryPoolD3D12.h"
 
 #include <Common/Checker.h>
 

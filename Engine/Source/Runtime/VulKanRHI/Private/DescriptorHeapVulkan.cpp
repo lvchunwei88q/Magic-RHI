@@ -1,7 +1,7 @@
-#include "RHIDescriptorHeapVulkan.h"
+#include "DescriptorHeapVulkan.h"
 
 #include "CoreMinimal.h"
-#include "VulkanStateConversion.h"
+#include "StateConversionVulkan.h"
 
 #include <array>
 #include <string>

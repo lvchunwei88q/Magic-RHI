@@ -1,6 +1,6 @@
-#include "RHIRootSignatureVulkan.h"
+#include "RootSignatureVulkan.h"
 #include "CoreMinimal.h"
-#include "RHIVulkan.h"
+#include "DeviceVulkan.h"
 
 #include <Common/Checker.h>
 #include <map>

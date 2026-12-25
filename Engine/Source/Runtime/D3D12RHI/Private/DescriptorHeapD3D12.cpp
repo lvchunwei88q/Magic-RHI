@@ -1,7 +1,7 @@
-#include "RHIDescriptorHeapD3D12.h"
+#include "DescriptorHeapD3D12.h"
 
 #include <CoreMinimal.h>
-#include "RHIFormatD3D12.h"
+#include "FormatD3D12.h"
 
 #include <string>
 
