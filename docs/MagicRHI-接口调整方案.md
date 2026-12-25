@@ -12,7 +12,7 @@
 离屏 RTV/DSV、`TextureViewDesc`、PSO 附件格式校验已落地。12-25 复核后，尚未闭合的摩擦点收敛为四处：
 
 1. **纹理上传通路缺失。** `TextureDesc` 没有 `InitialData`，`RHICommandList` 没有 `CopyBufferToTexture` / `CopyTextureToBuffer`；`CreateTexture` 不能写入 CPU 像素。D3D12 `CopyResource` 仍只按 buffer 处理，Vulkan 虽有 Buffer↔Texture 分支但只覆盖整图/mip0/单层且依赖调用方手动转布局，不适合直接当公共上传接口。
-2. **描述符绑定还没有统一落点。** D3D12/Vulkan 的 `Set*RootDescriptorTable` 都是空实现，D3D12 `SetDescriptorHeaps` 也是空实现；Vulkan 的 `DescriptorHeapVulKan` 自建了一套按配额类型排 binding 的 `VkDescriptorSetLayout`，而 `RHIRootSignatureVulKan` 又按每个 `DescriptorTable` 建了一套 layout，二者尚未统一。根描述符在 Vulkan 上仍无实现（六个入口为 `TODO`）。
+2. **描述符绑定还没有统一落点。** D3D12/Vulkan 的 `Set*RootDescriptorTable` 都是空实现，D3D12 `SetDescriptorHeaps` 也是空实现；Vulkan 的 `DescriptorHeapVulkan` 自建了一套按配额类型排 binding 的 `VkDescriptorSetLayout`，而 `RHIRootSignatureVulkan` 又按每个 `DescriptorTable` 建了一套 layout，二者尚未统一。根描述符在 Vulkan 上仍无实现（六个入口为 `TODO`）。
 3. **纹理视图仍有边界项。** `TextureViewDesc` 已覆盖 format/mip/layer/aspect 并用于 SRV/UAV/RTV/DSV；剩余 texel buffer（`Format` / typed buffer / `VkBufferView`）以及 1D/Cube 资源与视图类型。
 4. **动态状态的边界只在命令层面闭合，PSO 静态状态还有硬编码。** 固定功能状态已是值语义且删掉了空的 `RHIRasterizerState` 类；命令级拓扑切换已可用，但两端 PSO 的拓扑类型、MSAA sample count 仍写死，Vulkan PATCH 缺 tessellation state。
 
@@ -34,8 +34,8 @@
 
 | 项目 | 现状 | 调整方向 |
 |---|---|---|
-| 描述符堆与根签名的绑定关系 | 两端 `Set*RootDescriptorTable` 与 D3D12 `SetDescriptorHeaps` 都是空实现；VK 堆 layout 与根签名 per-table layout 两套未统一 | 先定 layout 归属与映射，再补两端绑定；`RHIDescriptorSlot` 的 `Type/Index` 必须能定位到表内 GPU handle / `vkCmdBindDescriptorSets` 的 set 与 binding+offset |
-| 根 CBV/SRV/UAV | VK 六个入口仍是 `TODO`，`BufferVulKan::GetGPUVirtualAddress` 恒 0 | 三选一：每 root 参数一个 1-binding set；`VK_KHR_push_descriptors`；或统一降到 table + 32bit constants 并立约束（短期推荐） |
+| 描述符堆与根签名的绑定关系 | 两端 `Set*RootDescriptorTable` 与 D3D12 `SetDescriptorHeaps` 都是空实现；Vulkan 堆 layout 与根签名 per-table layout 两套未统一 | 先定 layout 归属与映射，再补两端绑定；`RHIDescriptorSlot` 的 `Type/Index` 必须能定位到表内 GPU handle / `vkCmdBindDescriptorSets` 的 set 与 binding+offset |
+| 根 CBV/SRV/UAV | Vulkan 六个入口仍是 `TODO`，`BufferVulkan::GetGPUVirtualAddress` 恒 0 | 三选一：每 root 参数一个 1-binding set；`VK_KHR_push_descriptors`；或统一降到 table + 32bit constants 并立约束（短期推荐） |
 | 纹理上传 | `CreateTexture` 只能创建资源；`RHICommandList` 无 Buffer↔Texture 拷贝入口 | 补 `CopyBufferToTexture` / `CopyTextureToBuffer`、共享 footprint/RowPitch/SlicePitch 计算与 `TestTextureUpload` 读回；便捷 `UploadTexture` 后续再加（见 7.1） |
 | 纹理视图剩余项 | `TextureViewDesc` 已用于 SRV/UAV/RTV/DSV；texel buffer 配额仍被工厂拒绝；1D/Cube 资源未支持 | SRV/UAV 描述补齐 texel buffer 的 Format 与 D3D12 typed buffer / Vulkan `VkBufferView`，或先收掉 texel 配额；1D/Cube 视资源扩展再补 |
 | 动态状态 / PSO | 命令级拓扑已可用；PSO 拓扑类型与 MSAA sample count 仍写死，Vulkan 缺 tessellation state | 拓扑类型（point/line/triangle/patch）和 sample count 进 PSO 描述；PATCH 配 `VkPipelineTessellationStateCreateInfo` |
@@ -95,8 +95,8 @@
 两端命令列表的 `SetGraphicsRootDescriptorTable` / `SetComputeRootDescriptorTable` 目前是空函数体；D3D12 的 `SetDescriptorHeaps` 也是空函数体。需要做的三件事：
 
 1. **D3D12**：把 `RHIDescriptorHeap` 背后的 native resource heap / sampler heap 通过 `ID3D12GraphicsCommandList::SetDescriptorHeaps` 绑定（去重、按类型拆分）；表绑定时按 `RHIDescriptorSlot` 的 `Type` 与 `offsetInDescriptorsFromTableStart` 计算起始槽位，用 `GetGPUHandle` 得到 `D3D12_GPU_DESCRIPTOR_HANDLE` 并调用 `SetGraphicsRootDescriptorTable / SetComputeRootDescriptorTable`；
-2. **Vulkan**：先解决 `DescriptorHeapVulKan` 与 `RHIRootSignatureVulKan` 的 layout 统一。两种可行方向：
-   - **方向 A（推荐，改动小）**：根签名不再为每个 `DescriptorTable` 自建 layout，而是从 `DescriptorHeapVulKan` 的全局 set layout 派生/复用（`DescriptorTable` 只声明它使用哪一段 binding + 参数可见性），绑定时用 `vkCmdBindDescriptorSets` 绑定堆的全局 `VkDescriptorSet` 并按 table 偏移映射 set 内的 binding；
+2. **Vulkan**：先解决 `DescriptorHeapVulkan` 与 `RHIRootSignatureVulkan` 的 layout 统一。两种可行方向：
+   - **方向 A（推荐，改动小）**：根签名不再为每个 `DescriptorTable` 自建 layout，而是从 `DescriptorHeapVulkan` 的全局 set layout 派生/复用（`DescriptorTable` 只声明它使用哪一段 binding + 参数可见性），绑定时用 `vkCmdBindDescriptorSets` 绑定堆的全局 `VkDescriptorSet` 并按 table 偏移映射 set 内的 binding；
    - **方向 B**：保留根签名 per-table layout，让描述符堆按根签名的 layout 分配 set/写入描述符，`RHIDescriptorSlot` 增加 set/binding 映射。代价是描述符堆需要知道自己被哪些 PSO/根签名使用，分配生命周期更复杂。
 3. **两端都要校验** `offsetInDescriptorsFromTableStart` 不越界、表参数类型与槽位类型匹配；不匹配抛异常并点名字段。
 
@@ -110,7 +110,7 @@
 | `VK_KHR_push_descriptors` | 零分配、绑定即命令，需设备支持并在 pipeline layout 加 `PUSH_DESCRIPTOR` 位 | 推荐方向（长期） |
 | 统一降到 table + 32bit constants | 公共层最干净，但改变上层写法 | 想彻底统一语义时（短期推荐先立约束） |
 
-无论选哪个，都要同时解决"buffer 拿不到 GPU 地址"——Vulkan 没有这个概念，`BufferVulKan::GetGPUVirtualAddress` 返回 0。短期先在公共头写清"Vulkan 后端不保证 GPU 虚拟地址有效"，避免上层拿它做算术。
+无论选哪个，都要同时解决"buffer 拿不到 GPU 地址"——Vulkan 没有这个概念，`BufferVulkan::GetGPUVirtualAddress` 返回 0。短期先在公共头写清"Vulkan 后端不保证 GPU 虚拟地址有效"，避免上层拿它做算术。
 
 ---
 
@@ -222,7 +222,7 @@ virtual void CopyTextureToBuffer(RHIBuffer* pDstBuffer, RHITexture* pSrcTexture,
 |---|---|---|
 | M2 余项 | 离屏 RTV/DSV、PSO 附件格式校验已完成；余拓扑类型/MSAA/tessellation 进 PSO | 点/线/patch/MSAA 管线通过两端校验层 |
 | M3 余项 | CBV/SRV/UAV/Sampler 工厂、`TextureViewDesc`、离屏 RTV/DSV 已完成；余纹理上传（`CopyBufferToTexture` / `CopyTextureToBuffer` + footprint + staging）、`TestTextureUpload` 读回、采样闭环、texel buffer | 贴图能上传、读回一致并被采样，能当 UAV 写，两端逐像素一致 |
-| M4 | 两端描述符表绑定接线：先定 Vulkan 堆 layout 与根签名 layout 的方案，再补 `Set*RootDescriptorTable` / `SetDescriptorHeaps`；根描述符方案定案 | 一个 PSO 带两个表（第二个带非零偏移）能绑对，VK 无 layout 校验错误 |
+| M4 | 两端描述符表绑定接线：先定 Vulkan 堆 layout 与根签名 layout 的方案，再补 `Set*RootDescriptorTable` / `SetDescriptorHeaps`；根描述符方案定案 | 一个 PSO 带两个表（第二个带非零偏移）能绑对，Vulkan 无 layout 校验错误 |
 | M5 | 子资源 barrier、Map 范围、`BufferDesc` const 化；`TextureDesc::InitialState` 已完成 | 上传/回读/子资源语义一致，ASan 无越界 |
 | M6 | 描述符堆/池生命周期、关闭顺序、多交换链、Present 自愈（VMA/D3D12MA 分配与多帧 fence 已完成：Vulkan `MAX_FRAMES_IN_FLIGHT = 2`，信号量与 fence 已按帧/按图拆开） | 敢放进长时间运行的程序 |
 

@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | `Engine/Source/Runtime/RHI` | 37 | 5,083 |
 | `Engine/Source/Runtime/D3D12RHI` | 33 | 4,847 |
-| `Engine/Source/Runtime/VulKanRHI` | 33 | 6,573 |
+| `Engine/Source/Runtime/VulkanRHI` | 33 | 6,573 |
 | `Tests`（`.cpp/.h/.hpp`，不含 HLSL） | 11 | 2,411 |
 | **合计** | **114** | **18,914** |
 
@@ -47,7 +47,7 @@
 
 1. **纹理上传通路缺失。** `TextureDesc` 没有 `InitialData`，`RHICommandList` 没有 `CopyBufferToTexture` / `CopyTextureToBuffer`；`CreateTexture` 只能创建资源，不能写入 CPU 像素。D3D12 `CopyResource` 仍只按 buffer 处理；Vulkan 虽已有 Buffer↔Texture 拷贝分支，但只覆盖整图/mip0/单层且依赖调用方手动转布局，不能作为公共上传接口。
 2. **描述符绑定尚未接线。** `CommandListD3D12::SetDescriptorHeaps`、两端的 `SetGraphicsRootDescriptorTable / SetComputeRootDescriptorTable` 都是空实现；Vulkan 的六个 `Set*Root{ConstantBuffer,ShaderResource,UnorderedAccess}View` 仍是 `TODO`。描述符建出来了，但还不能通过根签名绑到 shader。
-3. **Vulkan 存在两套 descriptor set layout。** `DescriptorHeapVulKan` 自建一套按配额类型顺序分配 binding 的 layout 和全局 set；`RHIRootSignatureVulKan` 又按每个 `DescriptorTable` 参数建立一套 layout 并交给 pipeline layout。二者尚未统一，表绑定接线时需要先定映射方案。
+3. **Vulkan 存在两套 descriptor set layout。** `DescriptorHeapVulkan` 自建一套按配额类型顺序分配 binding 的 layout 和全局 set；`RHIRootSignatureVulkan` 又按每个 `DescriptorTable` 参数建立一套 layout 并交给 pipeline layout。二者尚未统一，表绑定接线时需要先定映射方案。
 4. **PSO 收尾与高级特性未做。** PSO 拓扑类型在两端仍写死三角形、采样数写死 1、Vulkan 没有 tessellation state；MSAA resolve、mipmap 生成、间接绘制、多交换链都还没有。
 5. **纹理视图仍有边界项。** texel buffer 的 `Format` / typed buffer / `VkBufferView` 尚未实现；1D/Cube 资源与视图类型也还没扩展。
 6. **早期正确性问题仍在。** `CreateBuffer` 对常量缓冲区的对齐仍会改写调用方 desc 并导致 `InitialData` 越界读；D3D12 `CopyResource` 无类型校验；Vulkan `ToVulkanBufferUsageFlags` 的 ShaderResource 没加 `STORAGE_BUFFER_BIT`；push constant 合并索引、SPIR-V 反射、关闭顺序、JobSystem 等问题见《MagicRHI-问题清单》。
@@ -78,24 +78,24 @@
 | --- | --- | --- | --- |
 | Vulkan `Default` | 3 | 555 | 中位，4 轮交替 |
 | Vulkan `ExtraBuffer` | 4 | 630 | +13%，波动 ±1.6% |
-| D3D12（忽略期望） | 3 | 654 | 与 VK 4 张差 3.7% |
+| D3D12（忽略期望） | 3 | 654 | 与 Vulkan 4 张差 3.7% |
 
-`TestHelloTriangle`（几何极少，CPU 提交压力大）：VK 3 张约 3,383 fps、D3D12 约 4,370 fps；VK 加到 4 张约 3,607 fps。
+`TestHelloTriangle`（几何极少，CPU 提交压力大）：Vulkan 3 张约 3,383 fps、D3D12 约 4,370 fps；Vulkan 加到 4 张约 3,607 fps。
 
-结论：VK 与 D3D12 的固定差距几乎全部来自 `vkAcquireNextImageKHR` 的 WSI 往返（流体场景实测 184 µs/帧，D3D12 对应步骤为 0）；加到 4 张后差距从 16% 收敛到 4% 左右。D3D12 加第 4 张没有收益。
+结论：Vulkan 与 D3D12 的固定差距几乎全部来自 `vkAcquireNextImageKHR` 的 WSI 往返（流体场景实测 184 µs/帧，D3D12 对应步骤为 0）；加到 4 张后差距从 16% 收敛到 4% 左右。D3D12 加第 4 张没有收益。
 
 ## 待办（复核后的口径）
 
 | 缺口 | 预估行数 | 做完能验证什么 |
 | --- | --- | --- |
 | 纹理上传通路：`CopyBufferToTexture` / `CopyTextureToBuffer`、共享 footprint/RowPitch/SlicePitch 计算、staging buffer + 显式 barrier、`TestTextureUpload` 像素读回 | 350 | CPU 像素上传到纹理并可读回逐像素一致 |
-| 描述符绑定接线：D3D12 `SetDescriptorHeaps` + `Set*RootDescriptorTable`；Vulkan `Set*RootDescriptorTable` + 六个 root descriptor 入口；先统一 VK 描述符堆 layout 与根签名 table layout 的映射方案 | 600 | 一个 PSO 能通过描述符表绑定 CBV/SRV/UAV 并在 shader 中读到数据 |
+| 描述符绑定接线：D3D12 `SetDescriptorHeaps` + `Set*RootDescriptorTable`；Vulkan `Set*RootDescriptorTable` + 六个 root descriptor 入口；先统一 Vulkan 描述符堆 layout 与根签名 table layout 的映射方案 | 600 | 一个 PSO 能通过描述符表绑定 CBV/SRV/UAV 并在 shader 中读到数据 |
 | 纹理视图完善：texel buffer 的 Format / typed buffer / `VkBufferView`，1D/Cube 视情况扩展 | 200 | 指定 mip/layer/format/aspect 的视图可用，texel buffer 可用或收掉配额 |
 | PSO 收尾：拓扑类型进 PSO、PATCH 的 tessellation state、MSAA sample count、多 viewport | 150 | 点/线/patch/MRT/MSAA 配置可用 |
 | MSAA resolve + mipmap 生成 | 250 | 抗锯齿与 mip 链可用 |
 | 间接绘制 / 间接 dispatch | 150 | GPU 驱动的批处理路径 |
 | 多交换链（`Present(SwapChain*)` 或每链 requirements）+ Present 过期/遮挡自愈 | 300 | 多窗口呈现、长时间运行能自愈 |
-| 正确性/工程化：`CreateBuffer` 的 const 与越界读、VK SRV buffer usage、push constant 合并索引、SPIR-V 反射分类、D3D12 CopyResource 类型校验、CB flag 判断、根签名 range 泄漏、关闭顺序、JobSystem 等 | 700 | 校验层/ASan 干净，长时间运行不崩 |
+| 正确性/工程化：`CreateBuffer` 的 const 与越界读、Vulkan SRV buffer usage、push constant 合并索引、SPIR-V 反射分类、D3D12 CopyResource 类型校验、CB flag 判断、根签名 range 泄漏、关闭顺序、JobSystem 等 | 700 | 校验层/ASan 干净，长时间运行不崩 |
 | 新增测试：纹理上传读回、描述符绑定（两表+非零偏移）、纹理采样、texel buffer、间接绘制、多交换链 | 600 | 上述每条都有回归保护 |
 | **合计** | **≈3,300** | |
 
@@ -103,7 +103,7 @@
 
 - 剩余代码占比：`3,300 / (22,208 + 3,300) ≈ 13%`，即代码量完成度约 **87%**。
 - 功能可用性约 **65%**：最小三角形/清屏/拷贝/着色器编译/PSO/交换链/离屏 RTV/DSV 与 PSO 附件校验可用；但纹理上传与采样、描述符绑定、MSAA/mip/间接/多交换链尚未闭环。
-- 当前两个硬点：**纹理上传通路**、**描述符绑定接线（含 VK 两套 layout 统一）**；其后是 PSO 静态状态与高级特性。
+- 当前两个硬点：**纹理上传通路**、**描述符绑定接线（含 Vulkan 两套 layout 统一）**；其后是 PSO 静态状态与高级特性。
 
 ## 建议顺序
 
