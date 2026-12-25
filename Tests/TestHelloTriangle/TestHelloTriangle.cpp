@@ -5,7 +5,7 @@
 #include <string>
 
 #include <CoreMinimal.h>
-#include <RHI.hpp>
+#include <RHI.h>
 #include <IO.h>
 
 #include "../Common/TestFramework.h"

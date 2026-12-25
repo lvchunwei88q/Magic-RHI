@@ -17,7 +17,7 @@
 #include <plfw3.h>
 #include <plfw3native.h>
 
-#include <RHI.hpp>
+#include <RHI.h>
 
 namespace TestWindow
 {

@@ -1,6 +1,6 @@
 #include <Subsystem/Subsystem.h>
 #include <CoreMinimal.h>
-#include <RHI.hpp>
+#include <RHI.h>
 #include <IO.h>
 #include "../Common/TestFramework.h"
 #include "../Common/TestPaths.h"

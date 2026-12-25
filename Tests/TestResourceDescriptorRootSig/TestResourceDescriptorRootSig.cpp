@@ -2,7 +2,7 @@
 #include <vector>
 
 #include <CoreMinimal.h>
-#include <RHI.hpp>
+#include <RHI.h>
 #include <Subsystem/Subsystem.h>
 
 #include "../Common/TestFramework.h"
