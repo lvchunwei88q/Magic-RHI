@@ -20,9 +20,9 @@
 
 #include "RHIFormatVulkan.h"
 // DescriptorHeap
-#include "RHIDescriptorHeapVulKan.h"
+#include "RHIDescriptorHeapVulkan.h"
 // MemoryPool
-#include "RHIMemoryPoolVulKan.h"
+#include "RHIMemoryPoolVulkan.h"
 // VulkanMemoryAllocator
 #include <vk_mem_alloc.h>
 
@@ -36,9 +36,9 @@
 
 namespace RHI
 {
-    class GraphicsCommandQueueVulKan;
-    class ComputeCommandQueueVulKan;
-    class CopyCommandQueueVulKan;
+    class GraphicsCommandQueueVulkan;
+    class ComputeCommandQueueVulkan;
+    class CopyCommandQueueVulkan;
 
 	struct VulkanLoaclSharedContext
 	{
@@ -62,19 +62,19 @@ namespace RHI
     // Local Vulkan Shared Context Statement
 	extern VulkanLoaclSharedContext SharedVulkanContextLoacl;
 
-    class VULKANRHI_API DeviceVulKan : public Device
+    class VULKANRHI_API DeviceVulkan : public Device
     {
     public:
-        DeviceVulKan();
-        ~DeviceVulKan() override;
-        DeviceVulKan(const DeviceVulKan&) = delete;
-        DeviceVulKan& operator=(const DeviceVulKan&) = delete;
+        DeviceVulkan();
+        ~DeviceVulkan() override;
+        DeviceVulkan(const DeviceVulkan&) = delete;
+        DeviceVulkan& operator=(const DeviceVulkan&) = delete;
 
         bool Initialize() override;
         void Shutdown() override;
         bool IsValid() const override;
         
-        RHIType GetType() const override { return RHIType::VulKan; }
+        RHIType GetType() const override { return RHIType::Vulkan; }
         const std::wstring& GetAdapterName() const override { return m_AdapterName; }
         FeatureLevel GetFeatureLevel() const override;
         
@@ -166,12 +166,12 @@ namespace RHI
         uint32_t m_ComputeQueueFamilyIndex = UINT32_MAX;
         uint32_t m_CopyQueueFamilyIndex = UINT32_MAX;
 
-        std::unique_ptr<GraphicsCommandQueueVulKan> m_GraphicsQueue;
-        std::unique_ptr<ComputeCommandQueueVulKan>  m_ComputeQueue;
-        std::unique_ptr<CopyCommandQueueVulKan>     m_CopyQueue;
+        std::unique_ptr<GraphicsCommandQueueVulkan> m_GraphicsQueue;
+        std::unique_ptr<ComputeCommandQueueVulkan>  m_ComputeQueue;
+        std::unique_ptr<CopyCommandQueueVulkan>     m_CopyQueue;
 
-        std::unique_ptr<DescriptorHeapVulKan> m_pStandardHeap;
-        std::unique_ptr<DescriptorHeapVulKan> m_pSamplerHeap;
+        std::unique_ptr<DescriptorHeapVulkan> m_pStandardHeap;
+        std::unique_ptr<DescriptorHeapVulkan> m_pSamplerHeap;
         
         // Dynamic rendering is required; on the Vulkan 1.2 path it is provided by VK_KHR_dynamic_rendering.
         PFN_vkCmdBeginRenderingKHR pfnCmdBeginRenderingKHR = nullptr;
@@ -190,13 +190,13 @@ namespace RHI
         PFN_vkCmdSetScissorWithCountEXT  pfnCmdSetScissorWithCountEXT = nullptr;
     };
 
-    class VULKANRHI_API SwapChainVulKan : public SwapChain
+    class VULKANRHI_API SwapChainVulkan : public SwapChain
     {
     public:
-        SwapChainVulKan();
-        ~SwapChainVulKan() override;
-        SwapChainVulKan(const SwapChainVulKan&) = delete;
-        SwapChainVulKan& operator=(const SwapChainVulKan&) = delete;
+        SwapChainVulkan();
+        ~SwapChainVulkan() override;
+        SwapChainVulkan(const SwapChainVulkan&) = delete;
+        SwapChainVulkan& operator=(const SwapChainVulkan&) = delete;
 
         bool Initialize(Device* device, const SwapChainDesc& desc) override;
         void Shutdown() override;
@@ -234,7 +234,7 @@ namespace RHI
         VkPresentModeKHR ChooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes);
         VkExtent2D ChooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities);
 
-        DeviceVulKan* m_pRHI = nullptr;
+        DeviceVulkan* m_pRHI = nullptr;
         SwapChainDesc m_desc;
         InitialState m_Initialization = InitialState::Shutdown;
 
@@ -257,11 +257,11 @@ namespace RHI
         uint32_t m_AvailableSwapChainImageIndex = 0;
     };
 
-    class VULKANRHI_API ShaderCompilerBackendVulKan : public ShaderCompilerBackend
+    class VULKANRHI_API ShaderCompilerBackendVulkan : public ShaderCompilerBackend
     {
     public:
-        ShaderCompilerBackendVulKan() {};
-        ~ShaderCompilerBackendVulKan() override { Shutdown(); };
+        ShaderCompilerBackendVulkan() {};
+        ~ShaderCompilerBackendVulkan() override { Shutdown(); };
         bool Initialize() override;
         void Shutdown() override;
         bool IsValid() const override;

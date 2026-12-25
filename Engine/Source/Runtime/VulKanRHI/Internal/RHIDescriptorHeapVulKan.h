@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHIResourceVulKan.h"
+#include "RHIResourceVulkan.h"
 #include <RHIDescriptorHeap.h>
 
 #include <array>
@@ -16,13 +16,13 @@ namespace RHI
      * per present descriptor type, one array of descriptors per binding), and
      * one global VkDescriptorSet allocated from the pool.
      */
-    class DescriptorHeapVulKan : public RHIDescriptorHeap
+    class DescriptorHeapVulkan : public RHIDescriptorHeap
     {
     public:
-        DescriptorHeapVulKan(const VkDevice* InDevice,
+        DescriptorHeapVulkan(const VkDevice* InDevice,
                              const VkPhysicalDevice* InPhysicalDevice,
                              const DescriptorPoolCreateInfo& InCreateInfo);
-        ~DescriptorHeapVulKan() override;
+        ~DescriptorHeapVulkan() override;
 
         VkDescriptorPool GetPool() const { return m_Pool; }
         VkDescriptorSetLayout GetSetLayout() const { return m_SetLayout; }
@@ -50,10 +50,10 @@ namespace RHI
 
         // Validate the byte range and alignment, then write one uniform / storage buffer descriptor.
         bool WriteBufferDescriptor(const char* FunctionName, const RHIDescriptorSlot& Slot,
-                                   const BufferVulKan* Buffer, uint64_t Offset, uint64_t SizeInBytes);
+                                   const BufferVulkan* Buffer, uint64_t Offset, uint64_t SizeInBytes);
 
         // 校验纹理和视图描述，并为请求的范围创建对应的 VkImageView。
-        bool CreateTextureImageView(const char* FunctionName, const TextureVulKan* Texture,
+        bool CreateTextureImageView(const char* FunctionName, const TextureVulkan* Texture,
                                     const TextureViewDesc& ViewDesc, bool bStorageView,
                                     VkImageView& OutImageView) const;
 

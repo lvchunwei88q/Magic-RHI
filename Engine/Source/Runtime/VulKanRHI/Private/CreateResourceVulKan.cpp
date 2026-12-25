@@ -1,7 +1,7 @@
 #include <Common/Checker.h>
 #include <cstring>
-#include "RHICommandListVulKan.h"
-#include "RHIVulKan.h"
+#include "RHICommandListVulkan.h"
+#include "RHIVulkan.h"
 #include "RHIFormatVulkan.h"
 #include "VulkanStateConversion.h"
 
@@ -20,7 +20,7 @@ namespace RHI
                 ThrowIf(pool->GetMemoryHeapType() != type,
                     "CreateBuffer: pool memory type does not match BufferDesc.MemoryType");
 
-                allocationInfo.pool = static_cast<MemoryPoolVulKan*>(pool)->GetPool();
+                allocationInfo.pool = static_cast<MemoryPoolVulkan*>(pool)->GetPool();
             }
             else
             {
@@ -140,7 +140,7 @@ namespace RHI
         * done right where the image is created. It costs one submit per creation; correctness and a
         * contract without hidden first-use cases are worth more than that for now.
         */
-        void InitializeImageLayoutsNow(DeviceVulKan& device, const std::vector<VkImage>& images,
+        void InitializeImageLayoutsNow(DeviceVulkan& device, const std::vector<VkImage>& images,
                                 RHITextureFormat format, RHIResourceState targetState)
         {
             if (images.empty())
@@ -148,13 +148,13 @@ namespace RHI
 
             auto cmdPool = device.CreateCommandPool(RHICmdType::Graphics);
             auto cmdList = device.CreateCommandList(cmdPool);
-            auto* vulkanList = SafeCast<CommandListVulKan>(cmdList.get());
+            auto* vulkanList = SafeCast<CommandListVulkan>(cmdList.get());
             ThrowIf(vulkanList == nullptr, "InitializeImageLayoutsNow requires a Vulkan command list");
 
             // Graphic stage masks are used (COLOR_ATTACHMENT_OUTPUT for a render target, and so on), so
             // the barrier has to run on the graphics queue: a copy-only queue family cannot execute it,
             // and an EXCLUSIVE image would need an ownership transfer for the privilege.
-            auto* pQueue = SafeCast<GraphicsCommandQueueVulKan>(device.GetFrameCommandQueue());
+            auto* pQueue = SafeCast<GraphicsCommandQueueVulkan>(device.GetFrameCommandQueue());
             ThrowIf(pQueue == nullptr, "InitializeImageLayoutsNow requires the Vulkan graphics queue");
 
             const VkImageAspectFlags aspectMask = GetImageAspectMask(format);
@@ -181,7 +181,7 @@ namespace RHI
 
     // =====================================================================
     // device methods
-    std::shared_ptr<RHIBuffer> DeviceVulKan::CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool)
+    std::shared_ptr<RHIBuffer> DeviceVulkan::CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool)
     {
         // Constant buffers need 256-byte alignment on Vulkan (minUniformBufferOffsetAlignment typically)
         auto isConstantBuffer = [](BufferBindFlag flag) -> bool {
@@ -217,11 +217,11 @@ namespace RHI
             if (mappedData != nullptr) {
                 memcpy(mappedData, desc.InitialData, desc.SizeInBytes);
             }else{
-                ThrowErrorMessage("BufferVulKan: Failed to map buffer memory");
+                ThrowErrorMessage("BufferVulkan: Failed to map buffer memory");
             }
         };
 
-        std::shared_ptr<BufferVulKan> buffer = std::make_shared<BufferVulKan>(
+        std::shared_ptr<BufferVulkan> buffer = std::make_shared<BufferVulkan>(
             bufferHandle, allocation, allocator, desc, GetDevice());
 
         // Default heap with initial data: need to stage through an upload buffer
@@ -248,7 +248,7 @@ namespace RHI
             void* pMapped = nullptr;
             if (vmaMapMemory(allocator, uploadAllocation, &pMapped) != VK_SUCCESS)
             {
-                ThrowErrorMessage("BufferVulKan: Failed to map upload buffer memory");
+                ThrowErrorMessage("BufferVulkan: Failed to map upload buffer memory");
                 vmaDestroyBuffer(allocator, uploadBufferHandle, uploadAllocation);
                 return nullptr;
             }
@@ -257,7 +257,7 @@ namespace RHI
 
             BufferDesc uploadDesc = desc;
             uploadDesc.MemoryType = RHIMemoryHeapType::Upload;
-            std::shared_ptr<BufferVulKan> uploadBuffer = std::make_shared<BufferVulKan>(
+            std::shared_ptr<BufferVulkan> uploadBuffer = std::make_shared<BufferVulkan>(
                 uploadBufferHandle, uploadAllocation, allocator, uploadDesc, GetDevice());
 
             // Use the copy queue to copy from upload to default heap
@@ -291,7 +291,7 @@ namespace RHI
             void* pMapped = nullptr;
             if (vmaMapMemory(allocator, allocation, &pMapped) != VK_SUCCESS)
             {
-                ThrowErrorMessage("BufferVulKan: Failed to map buffer memory for initial data");
+                ThrowErrorMessage("BufferVulkan: Failed to map buffer memory for initial data");
             }
             else
             {
@@ -303,18 +303,18 @@ namespace RHI
         return buffer;
     }
 
-    void DeviceVulKan::DeleteBuffer(std::shared_ptr<RHIBuffer>& buffer)
+    void DeviceVulkan::DeleteBuffer(std::shared_ptr<RHIBuffer>& buffer)
     {
         if (!buffer)
             return;
 
         // Descriptor slot recycling moves to the new allocator.
 
-        // Release the buffer resource (BufferVulKan destructor handles vkDestroyBuffer/vkFreeMemory)
+        // Release the buffer resource (BufferVulkan destructor handles vkDestroyBuffer/vkFreeMemory)
         buffer.reset();
     }
 
-    std::shared_ptr<RHITexture> DeviceVulKan::CreateTexture(const TextureDesc& desc, RHIMemoryPool* pool)
+    std::shared_ptr<RHITexture> DeviceVulkan::CreateTexture(const TextureDesc& desc, RHIMemoryPool* pool)
     {
         // Same contract as the D3D12 backend - any rule only one backend enforced would make the
         // same description work on one platform and fail on the other.
@@ -393,7 +393,7 @@ namespace RHI
         {
             ThrowIf(pool->GetMemoryHeapType() != RHIMemoryHeapType::Default,
                 "CreateTexture: textures require a device-local (Default) memory pool");
-            allocationInfo.pool = static_cast<MemoryPoolVulKan*>(pool)->GetPool();
+            allocationInfo.pool = static_cast<MemoryPoolVulkan*>(pool)->GetPool();
 
             // Reject a texture larger than the pool block size up front instead of waiting for backend allocation to fail.
             const uint64_t requiredSize = GetTextureSizeInBytes(desc);
@@ -424,12 +424,12 @@ namespace RHI
         InitializeImageLayoutsNow(*this, {image}, desc.Format, desc.InitialState);
 
         // Default config: this class owns the image and its allocation, so its destructor releases both.
-        TextureVulKan::VkTextureClassConfig config;
-        return std::make_shared<TextureVulKan>(
+        TextureVulkan::VkTextureClassConfig config;
+        return std::make_shared<TextureVulkan>(
             image, allocation, allocator, format, desc, config, GetDevice());
     }
 
-    void DeviceVulKan::DeleteTexture(std::shared_ptr<RHITexture>& texture)
+    void DeviceVulkan::DeleteTexture(std::shared_ptr<RHITexture>& texture)
     {
         if (!texture)
             return;

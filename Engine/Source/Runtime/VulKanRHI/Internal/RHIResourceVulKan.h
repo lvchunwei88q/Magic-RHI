@@ -9,10 +9,10 @@
 namespace RHI
 {
     // ==================================================== Buffer
-    class BufferVulKan : public RHIBuffer
+    class BufferVulkan : public RHIBuffer
     {
     public:
-        BufferVulKan(VkBuffer buffer,
+        BufferVulkan(VkBuffer buffer,
                      VmaAllocation allocation,
                      VmaAllocator allocator,
                      const BufferDesc& desc,
@@ -25,7 +25,7 @@ namespace RHI
         {
         }
 
-        ~BufferVulKan() override;
+        ~BufferVulkan() override;
 
         VkBuffer GetBuffer() const { return m_Buffer; }
 
@@ -46,17 +46,17 @@ namespace RHI
     };
 
     // ==================================================== Texture
-    class TextureVulKan : public RHITexture
+    class TextureVulkan : public RHITexture
     {
     public:
         struct VkTextureClassConfig
         {
-            // Indicates whether the TextureVulKan class should destroy the VkImage when destructed.
+            // Indicates whether the TextureVulkan class should destroy the VkImage when destructed.
             // Set to false if the swap chain manages the image memory.
             bool DeconstructingDestructionImages = true;
         };
 
-        TextureVulKan(VkImage image,
+        TextureVulkan(VkImage image,
                       VmaAllocation allocation,
                       VmaAllocator allocator,
                       VkFormat format,
@@ -72,7 +72,7 @@ namespace RHI
             , m_Config(config)
         {
         }
-        ~TextureVulKan() override;
+        ~TextureVulkan() override;
 
         uint64_t GetSize() const override;
 
@@ -96,15 +96,15 @@ namespace RHI
     };
 
     // ==================================================== View
-    class RenderTargetViewVulKan : public RHIRenderTargetView
+    class RenderTargetViewVulkan : public RHIRenderTargetView
     {
     public:
-        RenderTargetViewVulKan(VkImageView imageView, uint32_t width, uint32_t height, const VkDevice* device,
+        RenderTargetViewVulkan(VkImageView imageView, uint32_t width, uint32_t height, const VkDevice* device,
             RHITextureFormat format, RHIImageAspect aspect, bool bSwapChainBackBuffer = false)
             : RHIRenderTargetView(width, height, format, aspect, bSwapChainBackBuffer)
             , m_ImageView(imageView)
             , m_Device(device) {}
-        ~RenderTargetViewVulKan() override;
+        ~RenderTargetViewVulkan() override;
 
         VkImageView GetImageView() const { return m_ImageView; }
 
@@ -116,15 +116,15 @@ namespace RHI
         const VkDevice* m_Device;
     };
 
-    class DepthStencilViewVulKan : public RHIDepthStencilView
+    class DepthStencilViewVulkan : public RHIDepthStencilView
     {
     public:
-        DepthStencilViewVulKan(VkImageView imageView, uint32_t width, uint32_t height, const VkDevice* device,
+        DepthStencilViewVulkan(VkImageView imageView, uint32_t width, uint32_t height, const VkDevice* device,
             RHITextureFormat format, RHIImageAspect aspect)
             : RHIDepthStencilView(width, height, format, aspect)
             , m_ImageView(imageView)
             , m_Device(device) {}
-        ~DepthStencilViewVulKan() override;
+        ~DepthStencilViewVulkan() override;
 
         VkImageView GetImageView() const { return m_ImageView; }
 
@@ -137,14 +137,14 @@ namespace RHI
     };
 
     // ==================================================== Shader
-    class VertexShaderVulKan : public RHIVertexShader
+    class VertexShaderVulkan : public RHIVertexShader
     {
     public:
-        VertexShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
+        VertexShaderVulkan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), VS_Module (ShaderModule), EntryPoint(EntryPoint)
             , m_SPIRV (spirv)
         {}
-        ~VertexShaderVulKan () override {
+        ~VertexShaderVulkan () override {
             // Parameter (device,ShaderModule,Allocator)
             if(VS_Module && m_Device){
                 vkDestroyShaderModule (*m_Device, VS_Module, nullptr);
@@ -161,14 +161,14 @@ namespace RHI
         std::vector<uint32_t> m_SPIRV;
     };
 
-    class PixelShaderVulKan : public RHIPixelShader
+    class PixelShaderVulkan : public RHIPixelShader
     {
     public:
-        PixelShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
+        PixelShaderVulkan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), PS_Module (ShaderModule), EntryPoint(EntryPoint)
             , m_SPIRV (spirv)
         {}
-        ~PixelShaderVulKan () override {
+        ~PixelShaderVulkan () override {
             // Parameter (device,ShaderModule,Allocator)
             if (PS_Module && m_Device) {
                 vkDestroyShaderModule (*m_Device, PS_Module, nullptr);
@@ -185,14 +185,14 @@ namespace RHI
         std::vector<uint32_t> m_SPIRV;
     };
 
-    class GeometryShaderVulKan : public RHIGeometryShader
+    class GeometryShaderVulkan : public RHIGeometryShader
     {
     public:
-        GeometryShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
+        GeometryShaderVulkan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), GS_Module (ShaderModule), EntryPoint(EntryPoint)
             , m_SPIRV (spirv)
         {}
-        ~GeometryShaderVulKan() override {
+        ~GeometryShaderVulkan() override {
             // Parameter (device,ShaderModule,Allocator)
             if (GS_Module && m_Device) {
                 vkDestroyShaderModule (*m_Device, GS_Module, nullptr);
@@ -209,14 +209,14 @@ namespace RHI
         std::vector<uint32_t> m_SPIRV;
     };
 
-    class HullShaderVulKan : public RHIHullShader
+    class HullShaderVulkan : public RHIHullShader
     {
     public:
-        HullShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
+        HullShaderVulkan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), HS_Module (ShaderModule), EntryPoint(EntryPoint)
             , m_SPIRV (spirv)
         {}
-        ~HullShaderVulKan() override {
+        ~HullShaderVulkan() override {
             // Parameter (device,ShaderModule,Allocator)
             if (HS_Module && m_Device) {
                 vkDestroyShaderModule (*m_Device, HS_Module, nullptr);
@@ -233,14 +233,14 @@ namespace RHI
         std::vector<uint32_t> m_SPIRV;
     };
 
-    class DomainShaderVulKan : public RHIDomainShader
+    class DomainShaderVulkan : public RHIDomainShader
     {
     public:
-        DomainShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
+        DomainShaderVulkan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), DS_Module (ShaderModule), EntryPoint(EntryPoint)
             , m_SPIRV (spirv)
         {}
-        ~DomainShaderVulKan() override {
+        ~DomainShaderVulkan() override {
             // Parameter (device,ShaderModule,Allocator)
             if (DS_Module && m_Device) {
                 vkDestroyShaderModule (*m_Device, DS_Module, nullptr);
@@ -257,14 +257,14 @@ namespace RHI
         std::vector<uint32_t> m_SPIRV;
     };
 
-    class ComputeShaderVulKan : public RHIComputeShader
+    class ComputeShaderVulkan : public RHIComputeShader
     {
     public:
-        ComputeShaderVulKan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
+        ComputeShaderVulkan(const VkDevice* device, VkShaderModule ShaderModule, std::string EntryPoint, const std::vector<uint32_t>& spirv) 
         : m_Device (device), CS_Module (ShaderModule), EntryPoint(EntryPoint)
             , m_SPIRV (spirv)
         {}
-        ~ComputeShaderVulKan() override {
+        ~ComputeShaderVulkan() override {
             // Parameter (device,ShaderModule,Allocator)
             if (CS_Module && m_Device) {
                 vkDestroyShaderModule (*m_Device, CS_Module, nullptr);

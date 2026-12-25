@@ -11,11 +11,11 @@ namespace RHI
      * The allocator is owned by VulkanLoaclSharedContext; this object only borrows it
      * and is responsible for destroying the pool it creates.
      */
-    class MemoryPoolVulKan : public RHIMemoryPool
+    class MemoryPoolVulkan : public RHIMemoryPool
     {
     public:
-        MemoryPoolVulKan(VmaAllocator InAllocator, const RHIPoolDesc& InDesc);
-        ~MemoryPoolVulKan() override;
+        MemoryPoolVulkan(VmaAllocator InAllocator, const RHIPoolDesc& InDesc);
+        ~MemoryPoolVulkan() override;
 
         VmaPool GetPool() const { return m_Pool; }
 

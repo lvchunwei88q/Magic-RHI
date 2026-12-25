@@ -6,10 +6,10 @@
 #include <Common/Checker.h>
 #include <Common/RHIConfig.h>
 #include <RHICommandList.h>
-#include "RHIResourceVulKan.h"
-#include "RHIRootSignatureVulKan.h"
+#include "RHIResourceVulkan.h"
+#include "RHIRootSignatureVulkan.h"
 #include "RHIPipelineStateVulkan.h"
-#include "RHIVulKan.h"
+#include "RHIVulkan.h"
 
 #define DEFINE_QUEUE_DEVICE_GETTERS(Device,m_PhysicalDevice,m_Queue)    \
     const VkDevice GetDevice() const {                                  \
@@ -30,14 +30,14 @@
 
 namespace RHI
 {
-    class CommandPoolVulKan : public RHICommandPool
+    class CommandPoolVulkan : public RHICommandPool
     {
     public:
-        CommandPoolVulKan(RHICmdType type, VkCommandPool commandPool, const VkDevice* device)
+        CommandPoolVulkan(RHICmdType type, VkCommandPool commandPool, const VkDevice* device)
             : RHICommandPool(type)
             , m_Device(device)
             , m_CommandPool(commandPool) {}
-        virtual ~CommandPoolVulKan();
+        virtual ~CommandPoolVulkan();
 
         VkCommandPool GetCommandPool() const { return m_CommandPool; }
         // reset command pool memory
@@ -48,10 +48,10 @@ namespace RHI
         const VkDevice* m_Device = nullptr;
     };
 
-    class CommandListVulKan : public RHICommandList
+    class CommandListVulkan : public RHICommandList
     {
     public:
-        CommandListVulKan(
+        CommandListVulkan(
             RHICommandPoolPtr pCommandPool,
             VkCommandBuffer commandBuffer,
             PFN_vkCmdBeginRenderingKHR beginRendering,
@@ -62,7 +62,7 @@ namespace RHI
             , m_pfnCmdBeginRenderingKHR(beginRendering)
             , m_pfnCmdEndRenderingKHR(endRendering)
             , m_pfnCmdSetPrimitiveTopologyEXT(setPrimitiveTopology) {}
-        ~CommandListVulKan() override = default;
+        ~CommandListVulkan() override = default;
 
         void BeginRecording() override;
         void EndRecording() override;
@@ -145,28 +145,28 @@ namespace RHI
         PFN_vkCmdSetPrimitiveTopologyEXT m_pfnCmdSetPrimitiveTopologyEXT = nullptr;
 
         // Cache the current bound render target and its size info, you'll need this later when clearing the render target.
-        std::vector<RenderTargetViewVulKan*> m_CurrentRenderTargets;
+        std::vector<RenderTargetViewVulkan*> m_CurrentRenderTargets;
         VkRect2D m_CurrentRenderArea{};
 
         // A rendering instance has at most one depth-stencil attachment, so it is cached directly
         // instead of being looked up by index: vkCmdClearAttachments addresses it as attachment 0
         // with a DEPTH/STENCIL aspectMask. HasStencil mirrors RHIRenderingDesc.DepthStencil.HasStencil.
-        DepthStencilViewVulKan* m_CurrentDepthTarget = nullptr;
+        DepthStencilViewVulkan* m_CurrentDepthTarget = nullptr;
         bool m_CurrentDepthHasStencil = false;
 
         // Cached currently-bound root signatures (for vkCmdBindDescriptorSets / vkCmdPushConstants access)
-        RHIRootSignatureVulKan* m_pCurrentGraphicsRS = nullptr;
-        RHIRootSignatureVulKan* m_pCurrentComputeRS = nullptr;
+        RHIRootSignatureVulkan* m_pCurrentGraphicsRS = nullptr;
+        RHIRootSignatureVulkan* m_pCurrentComputeRS = nullptr;
     };
 
-    using GraphicsCommandListVulKan = CommandListVulKan;
-    using ComputeCommandListVulKan = CommandListVulKan;
-    using CopyCommandListVulKan = CommandListVulKan;
+    using GraphicsCommandListVulkan = CommandListVulkan;
+    using ComputeCommandListVulkan = CommandListVulkan;
+    using CopyCommandListVulkan = CommandListVulkan;
 
-    struct GraphicsQueueRequirementsVulKan : public GraphicsQueueRequirements
+    struct GraphicsQueueRequirementsVulkan : public GraphicsQueueRequirements
     {
         // Set the RHI type to Vulkan
-        RHIType GetType() const override { return RHIType::VulKan; }
+        RHIType GetType() const override { return RHIType::Vulkan; }
 
         VkSwapchainKHR SwapChain = VK_NULL_HANDLE;
         std::array<VkSemaphore, MAX_FRAMES_IN_FLIGHT> Semaphores;
@@ -175,13 +175,13 @@ namespace RHI
         uint32_t SwapChainBackBufferCount = 0;
         bool VSync = true;
 
-        GraphicsQueueRequirementsVulKan() : GraphicsQueueRequirements() {}
+        GraphicsQueueRequirementsVulkan() : GraphicsQueueRequirements() {}
     };
 
-    class GraphicsCommandQueueVulKan : public RHIFrameCommandQueue
+    class GraphicsCommandQueueVulkan : public RHIFrameCommandQueue
     {
     public:
-        GraphicsCommandQueueVulKan(RHICmdType InType, VkQueue queue, uint32_t queueFamilyIndex, const VkDevice* device, const VkPhysicalDevice* physicalDevice)
+        GraphicsCommandQueueVulkan(RHICmdType InType, VkQueue queue, uint32_t queueFamilyIndex, const VkDevice* device, const VkPhysicalDevice* physicalDevice)
             : RHIFrameCommandQueue(InType)
             , m_Queue(queue)
             , m_QueueFamilyIndex(queueFamilyIndex)
@@ -211,7 +211,7 @@ namespace RHI
                 //     }
                 // }
             }
-        ~GraphicsCommandQueueVulKan() override {
+        ~GraphicsCommandQueueVulkan() override {
             WaitForGPU(); // Wait for GPU to finish
 
             for (auto renderFinishedSemaphore : m_RenderFinishedSemaphores)
@@ -225,8 +225,8 @@ namespace RHI
             }
         };
         // No copying
-        GraphicsCommandQueueVulKan(const GraphicsCommandQueueVulKan&) = delete;
-        GraphicsCommandQueueVulKan& operator=(const GraphicsCommandQueueVulKan&) = delete;
+        GraphicsCommandQueueVulkan(const GraphicsCommandQueueVulkan&) = delete;
+        GraphicsCommandQueueVulkan& operator=(const GraphicsCommandQueueVulkan&) = delete;
 
         // Now the place where the frame starts will reset the fence,
         // so the frame start has to follow the commit, otherwise it will cause a deadlock.
@@ -255,13 +255,13 @@ namespace RHI
         std::array<VkFence, MAX_FRAMES_IN_FLIGHT> m_inFlightFences;
 
         // GraphicsQueue Requirements 
-        GraphicsQueueRequirementsVulKan m_Requirements;
+        GraphicsQueueRequirementsVulkan m_Requirements;
     };
 
-    class ComputeCommandQueueVulKan : public RHICommandQueue
+    class ComputeCommandQueueVulkan : public RHICommandQueue
     {
     public:
-        ComputeCommandQueueVulKan(RHICmdType InType, VkQueue queue, uint32_t queueFamilyIndex, const VkDevice* device, const VkPhysicalDevice* physicalDevice)
+        ComputeCommandQueueVulkan(RHICmdType InType, VkQueue queue, uint32_t queueFamilyIndex, const VkDevice* device, const VkPhysicalDevice* physicalDevice)
             : RHICommandQueue(InType)
             , m_Queue(queue)
             , m_QueueFamilyIndex(queueFamilyIndex)
@@ -274,7 +274,7 @@ namespace RHI
 
                 VkResult result = vkCreateFence (GetDevice(), &fenceInfo, nullptr, &m_ComputeFence);
             }
-        ~ComputeCommandQueueVulKan() override{
+        ~ComputeCommandQueueVulkan() override{
             WaitForGPU(); // Wait for GPU to finish
             vkDestroyFence (GetDevice(), m_ComputeFence, nullptr);
         };
@@ -296,10 +296,10 @@ namespace RHI
         VkFence m_ComputeFence = VK_NULL_HANDLE;
     };
 
-    class CopyCommandQueueVulKan : public RHICommandQueue
+    class CopyCommandQueueVulkan : public RHICommandQueue
     {  
     public:
-        CopyCommandQueueVulKan(RHICmdType InType, VkQueue queue, uint32_t queueFamilyIndex, const VkDevice* device, const VkPhysicalDevice* physicalDevice)
+        CopyCommandQueueVulkan(RHICmdType InType, VkQueue queue, uint32_t queueFamilyIndex, const VkDevice* device, const VkPhysicalDevice* physicalDevice)
             : RHICommandQueue(InType)
             , m_Queue(queue)
             , m_QueueFamilyIndex(queueFamilyIndex)
@@ -312,7 +312,7 @@ namespace RHI
 
                 VkResult result = vkCreateFence (GetDevice(), &fenceInfo, nullptr, &m_CopyFence);
             }
-        ~CopyCommandQueueVulKan() override{
+        ~CopyCommandQueueVulkan() override{
             WaitForGPU(); // Wait for GPU to finish
             vkDestroyFence (GetDevice(), m_CopyFence, nullptr);
         };

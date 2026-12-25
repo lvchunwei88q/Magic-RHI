@@ -44,11 +44,11 @@ namespace RHI
         uint32_t RootDescRegisterSpace = 0;
     };
 
-    class RHIRootSignatureVulKan : public RHIRootSignature
+    class RHIRootSignatureVulkan : public RHIRootSignature
     {
     public:
-        RHIRootSignatureVulKan();
-        ~RHIRootSignatureVulKan() override;
+        RHIRootSignatureVulkan();
+        ~RHIRootSignatureVulkan() override;
 
         bool Initialize(Device* device, const RootSignatureDesc& desc) override;
         void Shutdown() override;
