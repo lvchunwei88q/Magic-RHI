@@ -10,7 +10,7 @@ ThirdPartyCoreModule(PLFW)
 ThirdPartyCoreModule(D3D12MemoryAllocator)
 
 CoreModule(Core)
-RuntimeModule(VulKanRHI)
+RuntimeModule(VulkanRHI)
 RuntimeModule(D3D12RHI)
 RuntimeModule(RHI)
 

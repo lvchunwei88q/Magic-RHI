@@ -35,7 +35,7 @@ namespace RHI
     void ShaderCompilerBackendD3D12::PostProcessShader(const ShaderCompileOptions& options, const ShaderPostProcessArgs* postProcessArgs, 
         const ShaderCompileResult& in_result, ShaderCompileResult& out_result)
     {
-        // DX12 doesn't need post-processing
+        // D3D12 doesn't need post-processing
         if(postProcessArgs != nullptr){
             // ... Post-process shader
         }

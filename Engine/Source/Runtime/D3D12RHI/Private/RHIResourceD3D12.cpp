@@ -55,7 +55,7 @@ namespace RHI
 
         void* pData = nullptr;
 
-        // In DX12, the driver handles cache coherency automatically when you Map the resource.
+        // In D3D12, the driver handles cache coherency automatically when you Map the resource.
         // You just need to specify a non-empty readRange (size > 0) to tell the driver which part you intend to read.
         D3D12_RANGE readRange(0, GetMemoryType() == RHIMemoryHeapType::Readback
             ? static_cast<SIZE_T>(GetSize()) : 0);

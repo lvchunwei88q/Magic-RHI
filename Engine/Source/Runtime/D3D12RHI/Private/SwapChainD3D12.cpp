@@ -12,8 +12,8 @@ namespace RHI
 {
     namespace
     {
-        DXGI_FORMAT SwapChainBackBufferFormat_DX12 = DXGI_FORMAT_R8G8B8A8_UNORM; // Use sRGB format for correct color space
-        DXGI_FORMAT SwapChainRTVFormat_DX12 = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; // Use sRGB format for correct color space
+        DXGI_FORMAT SwapChainBackBufferFormat_D3D12 = DXGI_FORMAT_R8G8B8A8_UNORM; // Use sRGB format for correct color space
+        DXGI_FORMAT SwapChainRTVFormat_D3D12 = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; // Use sRGB format for correct color space
         RHITextureFormat SwapChainRTVFormat_RHI = RHITextureFormat::R8G8B8A8_SRGB; // Use sRGB format for correct color space
     }
 
@@ -48,7 +48,7 @@ namespace RHI
         swapChainDesc.BufferCount = RHI_MULTI_BUFFERING;
         swapChainDesc.Width = desc.Width;
         swapChainDesc.Height = desc.Height;
-        swapChainDesc.Format = SwapChainBackBufferFormat_DX12;
+        swapChainDesc.Format = SwapChainBackBufferFormat_D3D12;
         swapChainDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
         swapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
         swapChainDesc.SampleDesc.Count = 1;
@@ -122,7 +122,7 @@ namespace RHI
         
         // define the render target view description
         D3D12_RENDER_TARGET_VIEW_DESC rtvDesc = {};
-        rtvDesc.Format = SwapChainRTVFormat_DX12; // Use sRGB format for correct color space
+        rtvDesc.Format = SwapChainRTVFormat_D3D12; // Use sRGB format for correct color space
         rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
         rtvDesc.Texture2D.MipSlice = 0;
         rtvDesc.Texture2D.PlaneSlice = 0;
@@ -200,7 +200,7 @@ namespace RHI
             RHI_MULTI_BUFFERING,
             width,
             height,
-            SwapChainBackBufferFormat_DX12,
+            SwapChainBackBufferFormat_D3D12,
             m_bAllowTearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0
         ));
 

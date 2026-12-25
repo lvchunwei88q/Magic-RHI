@@ -12,8 +12,8 @@ namespace RHI
             return;
         }
 
-        auto* pDX12RootSignature = SafeCast<RHIRootSignatureD3D12>(pRootSignature);
-        m_pCommandList->SetGraphicsRootSignature(pDX12RootSignature->GetRootSignature());
+        auto* pD3D12RootSignature = SafeCast<RHIRootSignatureD3D12>(pRootSignature);
+        m_pCommandList->SetGraphicsRootSignature(pD3D12RootSignature->GetRootSignature());
     }
 
     void CommandListD3D12::SetComputeRootSignature(RHIRootSignature* pRootSignature)
@@ -24,8 +24,8 @@ namespace RHI
             return;
         }
 
-        auto* pDX12RootSignature = SafeCast<RHIRootSignatureD3D12>(pRootSignature);
-        m_pCommandList->SetComputeRootSignature(pDX12RootSignature->GetRootSignature());
+        auto* pD3D12RootSignature = SafeCast<RHIRootSignatureD3D12>(pRootSignature);
+        m_pCommandList->SetComputeRootSignature(pD3D12RootSignature->GetRootSignature());
     }
 
     void CommandListD3D12::SetDescriptorHeaps(uint32_t /*numHeaps*/, RHIDescriptorHeap* const* /*ppHeaps*/)

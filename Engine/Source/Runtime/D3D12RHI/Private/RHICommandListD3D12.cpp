@@ -194,7 +194,7 @@ namespace RHI
         m_pCommandPool->SetIsRecording(false);
     }
 
-    // ============================================================ GraphicsCommandQueueVulKan
+    // ============================================================ GraphicsCommandQueueD3D12
 
     GraphicsCommandQueueD3D12::~GraphicsCommandQueueD3D12()
     {
