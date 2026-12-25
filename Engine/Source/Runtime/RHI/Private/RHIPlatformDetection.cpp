@@ -56,7 +56,7 @@ namespace RHI
         if (IsD3D12Available()) bestRHI |= RHIType::D3D12;
 #endif
         // Vulkan is cross-platform, so we can check for it on all platforms
-        if (IsVulkanAvailable()) bestRHI |= RHIType::VulKan;
+        if (IsVulkanAvailable()) bestRHI |= RHIType::Vulkan;
 
         // If no RHI is available, return Unknown
         if (bestRHI == RHIType::None) 

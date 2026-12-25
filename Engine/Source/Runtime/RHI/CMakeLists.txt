@@ -9,8 +9,8 @@ add_engine_library(RHI SHARED
 )
 
 # Output RHI.modules.generated.h: the module file names RHILoader opens at runtime.
-# The name comes from the target itself, so its platform spelling (Magic-VulKanRHI.dll on Windows,
-# Magic-VulKanRHI.so elsewhere) and the "Magic-" prefix are never repeated here. A backend this build
+# The name comes from the target itself, so its platform spelling (Magic-VulkanRHI.dll on Windows,
+# Magic-VulkanRHI.so elsewhere) and the "Magic-" prefix are never repeated here. A backend this build
 # did not produce gets an empty name, which the loader reports as unsupported instead of opening a
 # module that does not exist.
 set(RHI_MODULES_CONTENT "#pragma once\n")
@@ -25,9 +25,9 @@ else()
         "#define RHI_D3D12_MODULE_FILE \"\"\n")
 endif()
 
-if(TARGET VulKanRHI)
+if(TARGET VulkanRHI)
     string(APPEND RHI_MODULES_CONTENT
-        "#define RHI_VULKAN_MODULE_FILE \"$<TARGET_FILE_NAME:VulKanRHI>\"\n")
+        "#define RHI_VULKAN_MODULE_FILE \"$<TARGET_FILE_NAME:VulkanRHI>\"\n")
 else()
     string(APPEND RHI_MODULES_CONTENT
         "#define RHI_VULKAN_MODULE_FILE \"\"\n")

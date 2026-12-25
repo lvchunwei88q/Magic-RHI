@@ -31,7 +31,7 @@ namespace RHI
 
         // Check each RHI type and append its string representation if it is set in the type bitmask
         if (EnumHasAnyFlags(type , RHIType::D3D12))  result += "D3D12 | ";
-        if (EnumHasAnyFlags(type , RHIType::VulKan)) result += "VulKan | ";
+        if (EnumHasAnyFlags(type , RHIType::Vulkan)) result += "Vulkan | ";
 
         if (result.length() > 10) // "RHIType: " is 10 characters long, so we check if there's anything after it
         {
@@ -54,7 +54,7 @@ namespace RHI
      * @return
      */
     inline bool IsMultiThreadingSupported(RHIType type) {
-        if(EnumHasAnyFlags(type, RHIType::D3D12 | RHIType::VulKan)) {
+        if(EnumHasAnyFlags(type, RHIType::D3D12 | RHIType::Vulkan)) {
             return true; // Modern APIs with native support for multi-threaded recording
         }
         else {

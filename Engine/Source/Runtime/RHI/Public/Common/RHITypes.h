@@ -11,7 +11,7 @@ enum class RHIType : uint8_t
 {
 	None = 0,
 	D3D12   = 1 <<  1,      // DirectX 12
-	VulKan  = 1 <<  2,      // Vulkan
+	Vulkan  = 1 <<  2,      // Vulkan
 	// More RHI types ...
 
 	Unknown = 0xFF,      // Unknown
