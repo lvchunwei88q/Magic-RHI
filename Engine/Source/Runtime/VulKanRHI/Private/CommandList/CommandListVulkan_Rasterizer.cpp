@@ -1,8 +1,8 @@
-#include "RHICommandListVulKan.h"
+#include "RHICommandListVulkan.h"
 
 namespace RHI
 {
-    void CommandListVulKan::RSSetViewports(uint32_t numViewports, const RHIViewport* pViewports)
+    void CommandListVulkan::RSSetViewports(uint32_t numViewports, const RHIViewport* pViewports)
     {
         ThrowIf(numViewports == 0 || pViewports == nullptr, "RSSetViewports: empty viewport array");
 
@@ -20,7 +20,7 @@ namespace RHI
         vkCmdSetViewport(m_CommandBuffer, 0, numViewports, viewports.data());
     }
 
-    void CommandListVulKan::RSSetScissorRects(uint32_t numRects, const RHIRect* pRects)
+    void CommandListVulkan::RSSetScissorRects(uint32_t numRects, const RHIRect* pRects)
     {
         ThrowIf(numRects == 0 || pRects == nullptr, "RSSetScissorRects: empty rect array");
 

@@ -1,8 +1,8 @@
-#include "RHICommandListVulKan.h"
+#include "RHICommandListVulkan.h"
 
 namespace RHI
 {
-    void CommandListVulKan::ValidateBoundPipelineState(const RHIPipelineState* pPipelineState) const
+    void CommandListVulkan::ValidateBoundPipelineState(const RHIPipelineState* pPipelineState) const
     {
         if (!pPipelineState)
             return;
@@ -19,7 +19,7 @@ namespace RHI
         ValidateBoundPipelineAttachments(*pPipelineState, colorCount, colorFormats, depthFormat);
     }
 
-    void CommandListVulKan::SetPipelineState(RHIPipelineState* pPipelineState,PipelineStateType stateType)
+    void CommandListVulkan::SetPipelineState(RHIPipelineState* pPipelineState,PipelineStateType stateType)
     {
         if (!pPipelineState)
         {

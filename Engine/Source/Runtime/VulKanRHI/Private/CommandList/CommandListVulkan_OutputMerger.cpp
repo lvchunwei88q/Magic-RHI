@@ -1,5 +1,5 @@
 #include "CoreMinimal.h"
-#include "RHICommandListVulKan.h"
+#include "RHICommandListVulkan.h"
 
 namespace RHI
 {
@@ -28,7 +28,7 @@ namespace RHI
         }
     }
 
-    void CommandListVulKan::BeginRendering(const RHIRenderingDesc& desc)
+    void CommandListVulkan::BeginRendering(const RHIRenderingDesc& desc)
     {
         // Validate instead of repairing: a contradictory description is a caller bug, and
         // silently fixing it here would hide the same bug on the other backend.
@@ -49,7 +49,7 @@ namespace RHI
             ThrowIf(attachmentDesc.pView == nullptr,
                 "RHIRenderingDesc.ColorAttachments contains a null view");
 
-            auto* renderTarget = SafeCast<RenderTargetViewVulKan>(attachmentDesc.pView);
+            auto* renderTarget = SafeCast<RenderTargetViewVulkan>(attachmentDesc.pView);
             ThrowIf(renderTarget == nullptr, "Render target view is not a Vulkan render target view");
             ThrowIf(renderTarget->GetImageView() == VK_NULL_HANDLE, "Render target image view is null");
 
@@ -92,7 +92,7 @@ namespace RHI
 
         if (depthDesc.pView != nullptr)
         {
-            auto* depthStencilView = SafeCast<DepthStencilViewVulKan>(depthDesc.pView);
+            auto* depthStencilView = SafeCast<DepthStencilViewVulkan>(depthDesc.pView);
             ThrowIf(depthStencilView == nullptr, "Depth stencil view is not a Vulkan depth stencil view");
             ThrowIf(depthStencilView->GetImageView() == VK_NULL_HANDLE, "Depth stencil image view is null");
 
@@ -175,11 +175,11 @@ namespace RHI
         m_CurrentRenderTargets.clear();
         m_CurrentRenderTargets.reserve(desc.NumColorAttachments);
         for (uint32_t i = 0; i < desc.NumColorAttachments; ++i)
-            m_CurrentRenderTargets.push_back(SafeCast<RenderTargetViewVulKan>(desc.ColorAttachments[i].pView));
+            m_CurrentRenderTargets.push_back(SafeCast<RenderTargetViewVulkan>(desc.ColorAttachments[i].pView));
         m_CurrentRenderArea = renderArea;
 
         m_CurrentDepthTarget = depthDesc.pView != nullptr
-            ? SafeCast<DepthStencilViewVulKan>(depthDesc.pView) : nullptr;
+            ? SafeCast<DepthStencilViewVulkan>(depthDesc.pView) : nullptr;
         m_CurrentDepthHasStencil = depthDesc.pView != nullptr && depthDesc.HasStencil;
 
         ThrowIf(m_pfnCmdBeginRenderingKHR == nullptr, "vkCmdBeginRenderingKHR was not loaded");
@@ -187,7 +187,7 @@ namespace RHI
         m_InProgressRendering = true;
     }
 
-    void CommandListVulKan::EndRendering()
+    void CommandListVulkan::EndRendering()
     {
         ThrowIf(!m_InProgressRendering,
             "EndRendering was called but no rendering scope is open");

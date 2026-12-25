@@ -1,15 +1,15 @@
-#include "RHICommandListVulKan.h"
+#include "RHICommandListVulkan.h"
 
 namespace RHI
 {
-    void CommandListVulKan::ClearRenderTargetView(RHIRenderTargetView* pView, const float* colorRGBA)
+    void CommandListVulkan::ClearRenderTargetView(RHIRenderTargetView* pView, const float* colorRGBA)
     {
         ThrowIf(pView == nullptr, "Render target view is null");
         ThrowIf(colorRGBA == nullptr, "Clear color is null");
         ThrowIf(!m_InProgressRendering,
             "ClearRenderTargetView requires an open rendering scope; call it between BeginRendering and EndRendering");
 
-        auto* renderTarget = SafeCast<RenderTargetViewVulKan>(pView);
+        auto* renderTarget = SafeCast<RenderTargetViewVulkan>(pView);
         ThrowIf(renderTarget == nullptr, "Render target view is not a Vulkan render target view");
 
         // Find the index of the render target in the current dynamic rendering scope
@@ -34,7 +34,7 @@ namespace RHI
         vkCmdClearAttachments(m_CommandBuffer, 1, &attachment, 1, &clearRect);
     }
 
-    void CommandListVulKan::ClearDepthStencilView(RHIDepthStencilView* pView, RHIClearFlags clearFlags, float depth, uint8_t stencil)
+    void CommandListVulkan::ClearDepthStencilView(RHIDepthStencilView* pView, RHIClearFlags clearFlags, float depth, uint8_t stencil)
     {
         ThrowIf(pView == nullptr, "Depth stencil view is null");
         // Vulkan has no depth-stencil clear outside a rendering instance: the attachment is only
@@ -43,7 +43,7 @@ namespace RHI
             "ClearDepthStencilView requires an open rendering scope; Vulkan has no depth-stencil clear outside one");
         ThrowIf(clearFlags == RHIClearFlags::None, "RHIClearFlags requests neither depth nor stencil");
 
-        auto* depthStencilView = SafeCast<DepthStencilViewVulKan>(pView);
+        auto* depthStencilView = SafeCast<DepthStencilViewVulkan>(pView);
         ThrowIf(depthStencilView == nullptr, "Depth stencil view is not a Vulkan depth stencil view");
         ThrowIf(depthStencilView != m_CurrentDepthTarget,
             "Depth stencil view is not bound to the current dynamic rendering scope");

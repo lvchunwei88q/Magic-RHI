@@ -1,4 +1,4 @@
-#include "RHICommandListVulKan.h"
+#include "RHICommandListVulkan.h"
 
 namespace RHI
 {
@@ -21,7 +21,7 @@ namespace RHI
         }
     }
 
-    void CommandListVulKan::CopyResource(RHIResource* pDstResource, RHIResource* pSrcResource)
+    void CommandListVulkan::CopyResource(RHIResource* pDstResource, RHIResource* pSrcResource)
     {
         if (!pDstResource || !pSrcResource)
             return;
@@ -34,8 +34,8 @@ namespace RHI
         // ------------------------------------------------------------
         if (dstType == RRT_Buffer && srcType == RRT_Buffer)
         {
-            BufferVulKan* dstBuffer = static_cast<BufferVulKan*>(pDstResource);
-            BufferVulKan* srcBuffer = static_cast<BufferVulKan*>(pSrcResource);
+            BufferVulkan* dstBuffer = static_cast<BufferVulkan*>(pDstResource);
+            BufferVulkan* srcBuffer = static_cast<BufferVulkan*>(pSrcResource);
 
             VkDeviceSize dstSize = (VkDeviceSize)dstBuffer->GetSize();
             VkDeviceSize srcSize = (VkDeviceSize)srcBuffer->GetSize();
@@ -59,8 +59,8 @@ namespace RHI
         // ------------------------------------------------------------
         if (dstType == RRT_Texture && srcType == RRT_Texture)
         {
-            TextureVulKan* dstTex = static_cast<TextureVulKan*>(pDstResource);
-            TextureVulKan* srcTex = static_cast<TextureVulKan*>(pSrcResource);
+            TextureVulkan* dstTex = static_cast<TextureVulkan*>(pDstResource);
+            TextureVulkan* srcTex = static_cast<TextureVulkan*>(pSrcResource);
 
             const TextureDesc& dstDesc = dstTex->GetDesc();
             const TextureDesc& srcDesc = srcTex->GetDesc();
@@ -103,8 +103,8 @@ namespace RHI
         // ------------------------------------------------------------
         if (dstType == RRT_Texture && srcType == RRT_Buffer)
         {
-            TextureVulKan* dstTex = static_cast<TextureVulKan*>(pDstResource);
-            BufferVulKan*  srcBuf = static_cast<BufferVulKan*>(pSrcResource);
+            TextureVulkan* dstTex = static_cast<TextureVulkan*>(pDstResource);
+            BufferVulkan*  srcBuf = static_cast<BufferVulkan*>(pSrcResource);
 
             const TextureDesc& dstDesc = dstTex->GetDesc();
             VkImageAspectFlags aspectMask = GetImageAspectMask(dstDesc.Format);
@@ -135,8 +135,8 @@ namespace RHI
         // ------------------------------------------------------------
         if (dstType == RRT_Buffer && srcType == RRT_Texture)
         {
-            BufferVulKan*  dstBuf = static_cast<BufferVulKan*>(pDstResource);
-            TextureVulKan* srcTex = static_cast<TextureVulKan*>(pSrcResource);
+            BufferVulkan*  dstBuf = static_cast<BufferVulkan*>(pDstResource);
+            TextureVulkan* srcTex = static_cast<TextureVulkan*>(pSrcResource);
 
             const TextureDesc& srcDesc = srcTex->GetDesc();
             VkImageAspectFlags aspectMask = GetImageAspectMask(srcDesc.Format);
@@ -162,16 +162,16 @@ namespace RHI
             return;
         }
 
-        ThrowErrorMessage("CommandListVulKan::CopyResource: Unsupported resource type combination");
+        ThrowErrorMessage("CommandListVulkan::CopyResource: Unsupported resource type combination");
     }
 
-    void CommandListVulKan::CopyBufferRegion(RHIBuffer* pDstBuffer, uint64_t dstOffset, RHIBuffer* pSrcBuffer, uint64_t srcOffset, uint64_t numBytes)
+    void CommandListVulkan::CopyBufferRegion(RHIBuffer* pDstBuffer, uint64_t dstOffset, RHIBuffer* pSrcBuffer, uint64_t srcOffset, uint64_t numBytes)
     {
         if (!pDstBuffer || !pSrcBuffer || numBytes == 0)
             return;
 
-        BufferVulKan* dxDstBuffer = static_cast<BufferVulKan*>(pDstBuffer);
-        BufferVulKan* dxSrcBuffer = static_cast<BufferVulKan*>(pSrcBuffer);
+        BufferVulkan* dxDstBuffer = static_cast<BufferVulkan*>(pDstBuffer);
+        BufferVulkan* dxSrcBuffer = static_cast<BufferVulkan*>(pSrcBuffer);
 
         VkBufferCopy copyRegion{};
         copyRegion.srcOffset = (VkDeviceSize)srcOffset;

@@ -1,10 +1,10 @@
 #include <CoreMinimal.h>
-#include "RHICommandListVulKan.h"
+#include "RHICommandListVulkan.h"
 #include "VulkanStateConversion.h"
 
 namespace RHI
 {
-    void CommandListVulKan::ResourceBarrier(uint32_t numBarriers, const BarrierDesc* pBarriers)
+    void CommandListVulkan::ResourceBarrier(uint32_t numBarriers, const BarrierDesc* pBarriers)
     {
         if (numBarriers == 0 || pBarriers == nullptr || m_CommandBuffer == VK_NULL_HANDLE)
             return;
@@ -37,7 +37,7 @@ namespace RHI
 
                 if (rhiBarrier.ResourceType == BarrierResourceType::Texture)
                 {
-                    TextureVulKan* pTexture = SafeCast<TextureVulKan>(trans.pResource);
+                    TextureVulkan* pTexture = SafeCast<TextureVulkan>(trans.pResource);
                     ThrowIf(pTexture == nullptr, "Barrier resource is not a Vulkan texture");
 
                     // The image was transitioned into a usable layout when it was created, so the
@@ -78,7 +78,7 @@ namespace RHI
                 {
                     VkBufferMemoryBarrier bufferBarrier{};
                     bufferBarrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
-                    bufferBarrier.buffer = SafeCast<BufferVulKan>(trans.pResource)->GetBuffer();
+                    bufferBarrier.buffer = SafeCast<BufferVulkan>(trans.pResource)->GetBuffer();
                     bufferBarrier.srcAccessMask = srcAccess;
                     bufferBarrier.dstAccessMask = dstAccess;
                     bufferBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;

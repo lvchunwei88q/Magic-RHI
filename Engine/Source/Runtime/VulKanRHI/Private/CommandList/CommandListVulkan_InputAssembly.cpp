@@ -1,4 +1,4 @@
-#include "RHICommandListVulKan.h"
+#include "RHICommandListVulkan.h"
 #include <Common/Checker.h>
 #include <string>
 
@@ -44,13 +44,13 @@ namespace RHI
         }
     }
 
-    void CommandListVulKan::IASetPrimitiveTopology(RHIPrimitiveTopology topology, uint32_t controlPointCount)
+    void CommandListVulkan::IASetPrimitiveTopology(RHIPrimitiveTopology topology, uint32_t controlPointCount)
     {
         if (topology == RHIPrimitiveTopology::ControlPointPatchList)
         {
             // PATCH_LIST also needs VkPipelineTessellationStateCreateInfo::patchControlPoints,
             // which is static (or dynamic via extended_dynamic_state2). Not wired up yet.
-            Core::WarningCapture::Capture("CommandListVulKan: ControlPointPatchList is not supported yet, topology ignored");
+            Core::WarningCapture::Capture("CommandListVulkan: ControlPointPatchList is not supported yet, topology ignored");
             return;
         }
 
@@ -58,7 +58,7 @@ namespace RHI
         {
             // Without VK_EXT_extended_dynamic_state the topology is baked into the pipeline object,
             // so it cannot change between draws on the same PSO.
-            Core::WarningCapture::Capture("CommandListVulKan: VK_EXT_extended_dynamic_state unavailable, IASetPrimitiveTopology ignored");
+            Core::WarningCapture::Capture("CommandListVulkan: VK_EXT_extended_dynamic_state unavailable, IASetPrimitiveTopology ignored");
             return;
         }
 
@@ -66,7 +66,7 @@ namespace RHI
         // m_CurrentTopology = topology;
     }
 
-    void CommandListVulKan::IASetVertexBuffers(uint32_t startSlot, uint32_t numBuffers, RHIVertexBuffer* const* ppBuffers, const uint64_t* pOffsets)
+    void CommandListVulkan::IASetVertexBuffers(uint32_t startSlot, uint32_t numBuffers, RHIVertexBuffer* const* ppBuffers, const uint64_t* pOffsets)
     {
         if (m_CommandBuffer == VK_NULL_HANDLE || ppBuffers == nullptr || numBuffers == 0)
             return;
@@ -75,7 +75,7 @@ namespace RHI
         // filled by slot position and never compacted (a hole stays VK_NULL_HANDLE = unbound).
         if (startSlot >= MAX_VERTEX_BUFFER_SLOTS || numBuffers > MAX_VERTEX_BUFFER_SLOTS - startSlot)
         {
-            Core::WarningCapture::Capture("CommandListVulKan: IASetVertexBuffers exceeds the supported vertex buffer slot count, ignored");
+            Core::WarningCapture::Capture("CommandListVulkan: IASetVertexBuffers exceeds the supported vertex buffer slot count, ignored");
             return;
         }
 
@@ -90,7 +90,7 @@ namespace RHI
 
             if (ppBuffers[i] != nullptr)
             {
-                vkBuffers[i] = SafeCast<BufferVulKan>(ppBuffers[i])->GetBuffer();
+                vkBuffers[i] = SafeCast<BufferVulkan>(ppBuffers[i])->GetBuffer();
             }
 
             if (vkBuffers[i] == VK_NULL_HANDLE)
@@ -104,12 +104,12 @@ namespace RHI
 
         if (nullSlots > 0)
         {
-            Core::WarningCapture::Capture("CommandListVulKan: IASetVertexBuffers received a null vertex buffer, that slot is left unbound");
+            Core::WarningCapture::Capture("CommandListVulkan: IASetVertexBuffers received a null vertex buffer, that slot is left unbound");
         }
 
         if (bindingCount == 0)
         {
-            Core::WarningCapture::Capture("CommandListVulKan: IASetVertexBuffers has no valid vertex buffer to bind, ignored");
+            Core::WarningCapture::Capture("CommandListVulkan: IASetVertexBuffers has no valid vertex buffer to bind, ignored");
             return;
         }
 
@@ -118,7 +118,7 @@ namespace RHI
         vkCmdBindVertexBuffers(m_CommandBuffer, startSlot, bindingCount, vkBuffers, vkOffsets);
     }
 
-    void CommandListVulKan::IASetIndexBuffer(RHIIndexBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset)
+    void CommandListVulkan::IASetIndexBuffer(RHIIndexBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset)
     {
         // There is no unbind in Vulkan, so a null buffer is a caller error instead of a reset.
         ThrowIf(m_CommandBuffer == VK_NULL_HANDLE, "Unable to bind an index buffer without an active command buffer");
@@ -133,7 +133,7 @@ namespace RHI
         ThrowIf(offset % indexSize != 0,
             "RHIIndexBuffer offset must be a multiple of the index size (" + std::to_string(indexSize) + " bytes)");
 
-        BufferVulKan* vkBuffer = SafeCast<BufferVulKan>(pIndexBuffer);
+        BufferVulkan* vkBuffer = SafeCast<BufferVulkan>(pIndexBuffer);
         ThrowIf(offset >= vkBuffer->GetSize(), "RHIIndexBuffer offset is outside the buffer");
 
         vkCmdBindIndexBuffer(m_CommandBuffer, vkBuffer->GetBuffer(), offset, indexType);

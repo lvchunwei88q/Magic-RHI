@@ -1,12 +1,12 @@
-#include "RHICommandListVulKan.h"
-#include "RHIDescriptorHeapVulKan.h"
+#include "RHICommandListVulkan.h"
+#include "RHIDescriptorHeapVulkan.h"
 
 #define ROOT_SIGNATURE_SET(pRootSignature,targetRS)                                                        \
     if (pRootSignature == nullptr)                                                                         \
     {targetRS = nullptr;return;}                                                                           \
-    auto* pVKRS = SafeCast<RHIRootSignatureVulKan>(pRootSignature);                                        \
-    if (pVKRS == nullptr || !pVKRS->IsValid())                                                             \
-    {ThrowErrorMessage("CommandListVulKan::Set" #targetRS " - invalid root signature");return;}
+    auto* pVulkanRS = SafeCast<RHIRootSignatureVulkan>(pRootSignature);                                        \
+    if (pVulkanRS == nullptr || !pVulkanRS->IsValid())                                                             \
+    {ThrowErrorMessage("CommandListVulkan::Set" #targetRS " - invalid root signature");return;}
 
 #define CHECK_BUFFER_TYPE(RootSignature,rootParameterIndex,targetType)                                 \
         if (RootSignature && rootParameterIndex < RootSignature->GetParamCount())                      \
@@ -40,25 +40,25 @@ namespace RHI
     // ====================================================================
     // Root signature & descriptor heap set
     // ====================================================================
-    void CommandListVulKan::SetGraphicsRootSignature(RHIRootSignature* pRootSignature)
+    void CommandListVulkan::SetGraphicsRootSignature(RHIRootSignature* pRootSignature)
     {
         ROOT_SIGNATURE_SET(pRootSignature,m_pCurrentGraphicsRS);
 
         // Vulkan has no explicit 'bind root signature' command.
         // We just cache the pointer so subsequent SetRoot* calls know the layout.
-        m_pCurrentGraphicsRS = pVKRS;
+        m_pCurrentGraphicsRS = pVulkanRS;
     }
 
-    void CommandListVulKan::SetComputeRootSignature(RHIRootSignature* pRootSignature)
+    void CommandListVulkan::SetComputeRootSignature(RHIRootSignature* pRootSignature)
     {
         ROOT_SIGNATURE_SET(pRootSignature,m_pCurrentComputeRS);
 
         // Vulkan has no explicit 'bind root signature' command.
         // We just cache the pointer so subsequent SetRoot* calls know the layout.
-        m_pCurrentComputeRS = pVKRS;
+        m_pCurrentComputeRS = pVulkanRS;
     }
 
-    void CommandListVulKan::SetDescriptorHeaps(uint32_t /*numHeaps*/, RHIDescriptorHeap* const* /*ppHeaps*/)
+    void CommandListVulkan::SetDescriptorHeaps(uint32_t /*numHeaps*/, RHIDescriptorHeap* const* /*ppHeaps*/)
     {
         // Vulkan doesn't need to bind descriptor heaps to a command list.
         // Descriptor sets (allocated from pools) are bound directly in
@@ -68,12 +68,12 @@ namespace RHI
     // ====================================================================
     // Graphics pipeline binding — DescriptorTable / RootDescriptors / Constants
     // ====================================================================
-    void CommandListVulKan::SetGraphicsRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
+    void CommandListVulkan::SetGraphicsRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
     {
         // Descriptor set binding is reworked with the new pool/allocator interface.
     }
 
-    void CommandListVulKan::SetGraphicsRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
+    void CommandListVulkan::SetGraphicsRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
 #if RHI_ENABLE_DEBUG_INFO
         CHECK_BUFFER_TYPE(m_pCurrentGraphicsRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
@@ -82,7 +82,7 @@ namespace RHI
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
 
-    void CommandListVulKan::SetGraphicsRootShaderResourceView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
+    void CommandListVulkan::SetGraphicsRootShaderResourceView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
 #if RHI_ENABLE_DEBUG_INFO
         CHECK_BUFFER_TYPE(m_pCurrentGraphicsRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
@@ -91,7 +91,7 @@ namespace RHI
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
 
-    void CommandListVulKan::SetGraphicsRootUnorderedAccessView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
+    void CommandListVulkan::SetGraphicsRootUnorderedAccessView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
 #if RHI_ENABLE_DEBUG_INFO
         CHECK_BUFFER_TYPE(m_pCurrentGraphicsRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
@@ -100,12 +100,12 @@ namespace RHI
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
 
-    void CommandListVulKan::SetGraphicsRoot32BitConstant(uint32_t rootParameterIndex,uint32_t value,uint32_t destOffsetIn32BitValues)
+    void CommandListVulkan::SetGraphicsRoot32BitConstant(uint32_t rootParameterIndex,uint32_t value,uint32_t destOffsetIn32BitValues)
     {
         SetGraphicsRoot32BitConstants(rootParameterIndex, 1u, &value, destOffsetIn32BitValues);
     }
 
-    void CommandListVulKan::SetGraphicsRoot32BitConstants(uint32_t rootParameterIndex,uint32_t num32BitValues,const void* pSrcData,uint32_t destOffsetIn32BitValues)
+    void CommandListVulkan::SetGraphicsRoot32BitConstants(uint32_t rootParameterIndex,uint32_t num32BitValues,const void* pSrcData,uint32_t destOffsetIn32BitValues)
     {
         if (m_pCurrentGraphicsRS == nullptr || pSrcData == nullptr || num32BitValues == 0) return;
         if (m_CommandBuffer == VK_NULL_HANDLE) return;
@@ -141,12 +141,12 @@ namespace RHI
     // ====================================================================
     // Compute pipeline binding — mirrors graphics but with PIPELINE_BIND_POINT_COMPUTE
     // ====================================================================
-    void CommandListVulKan::SetComputeRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
+    void CommandListVulkan::SetComputeRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
     {
         // Descriptor set binding is reworked with the new pool/allocator interface.
     }
 
-    void CommandListVulKan::SetComputeRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
+    void CommandListVulkan::SetComputeRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
 #if RHI_ENABLE_DEBUG_INFO
         CHECK_BUFFER_TYPE(m_pCurrentComputeRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
@@ -155,7 +155,7 @@ namespace RHI
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
 
-    void CommandListVulKan::SetComputeRootShaderResourceView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
+    void CommandListVulkan::SetComputeRootShaderResourceView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
 #if RHI_ENABLE_DEBUG_INFO
         CHECK_BUFFER_TYPE(m_pCurrentComputeRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
@@ -164,7 +164,7 @@ namespace RHI
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
 
-    void CommandListVulKan::SetComputeRootUnorderedAccessView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
+    void CommandListVulkan::SetComputeRootUnorderedAccessView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
 #if RHI_ENABLE_DEBUG_INFO
         CHECK_BUFFER_TYPE(m_pCurrentComputeRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
@@ -173,12 +173,12 @@ namespace RHI
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
 
-    void CommandListVulKan::SetComputeRoot32BitConstant(uint32_t rootParameterIndex,uint32_t value,uint32_t destOffsetIn32BitValues)
+    void CommandListVulkan::SetComputeRoot32BitConstant(uint32_t rootParameterIndex,uint32_t value,uint32_t destOffsetIn32BitValues)
     {
         SetComputeRoot32BitConstants(rootParameterIndex, 1u, &value, destOffsetIn32BitValues);
     }
 
-    void CommandListVulKan::SetComputeRoot32BitConstants(uint32_t rootParameterIndex,uint32_t num32BitValues,const void* pSrcData,uint32_t destOffsetIn32BitValues)
+    void CommandListVulkan::SetComputeRoot32BitConstants(uint32_t rootParameterIndex,uint32_t num32BitValues,const void* pSrcData,uint32_t destOffsetIn32BitValues)
     {
         if (m_pCurrentComputeRS == nullptr || pSrcData == nullptr || num32BitValues == 0) return;
         if (m_CommandBuffer == VK_NULL_HANDLE) return;
