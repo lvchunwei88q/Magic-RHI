@@ -78,8 +78,12 @@ namespace RHI
         const std::wstring& GetAdapterName() const override { return m_AdapterName; }
         FeatureLevel GetFeatureLevel() const override;
         
-        [[nodiscard]] std::shared_ptr<RHIBuffer> CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool) override;
-        void DeleteBuffer(std::shared_ptr<RHI::RHIBuffer>& buffer) override;
+        [[nodiscard]] std::shared_ptr<RHIDefaultBuffer> CreateDefaultBuffer(const BufferDesc& desc, RHIMemoryPool* pool) override;
+        [[nodiscard]] std::shared_ptr<RHIUploadBuffer> CreateUploadBuffer(const BufferDesc& desc, RHIMemoryPool* pool) override;
+        [[nodiscard]] std::shared_ptr<RHIReadbackBuffer> CreateReadbackBuffer(const BufferDesc& desc, RHIMemoryPool* pool) override;
+        void DeleteDefaultBuffer(std::shared_ptr<RHI::RHIDefaultBuffer>& buffer) override;
+        void DeleteUploadBuffer(std::shared_ptr<RHI::RHIUploadBuffer>& buffer) override;
+        void DeleteReadbackBuffer(std::shared_ptr<RHI::RHIReadbackBuffer>& buffer) override;
 
         [[nodiscard]] std::shared_ptr<RHITexture> CreateTexture(const TextureDesc& desc, RHIMemoryPool* pool) override;
         void DeleteTexture(std::shared_ptr<RHI::RHITexture>& texture) override;

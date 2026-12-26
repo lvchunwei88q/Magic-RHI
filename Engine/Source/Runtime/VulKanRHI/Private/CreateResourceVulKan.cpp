@@ -18,7 +18,7 @@ namespace RHI
             if (pool != nullptr)
             {
                 ThrowIf(pool->GetMemoryHeapType() != type,
-                    "CreateBuffer: pool memory type does not match BufferDesc.MemoryType");
+                    "Buffer pool memory type does not match the requested heap type");
 
                 allocationInfo.pool = static_cast<MemoryPoolVulkan*>(pool)->GetPool();
             }
@@ -122,13 +122,53 @@ namespace RHI
                 &outBuffer, &outAllocation, outAllocationInfo);
             if (result != VK_SUCCESS)
             {
-                Core::ErrorCapture::Capture("CreateBuffer: vmaCreateBuffer failed (VkResult=" + std::to_string(result) + ")");
+                Core::ErrorCapture::Capture("CreateVmaBuffer: vmaCreateBuffer failed (VkResult=" + std::to_string(result) + ")");
                 outBuffer = VK_NULL_HANDLE;
                 outAllocation = VK_NULL_HANDLE;
                 return false;
             }
 
             return true;
+        }
+
+        template <typename BufferT>
+        std::shared_ptr<BufferT> CreateBufferVulkan(RHIMemoryHeapType HeapType,
+                                                    const BufferDesc& InDesc,
+                                                    RHIMemoryPool* pool,
+                                                    const char* FunctionName,
+                                                    const VkDevice* pDevice)
+        {
+            // Constant buffers need 256-byte alignment on Vulkan (minUniformBufferOffsetAlignment typically).
+            BufferDesc desc = InDesc;
+            auto isConstantBuffer = [](BufferBindFlag flag) -> bool {
+                return EnumHasAnyFlags(flag, BufferBindFlag::ConstantBuffer);
+            };
+            desc.SizeInBytes = isConstantBuffer(desc.BindFlags) ? AlignUp(desc.SizeInBytes, 256) : desc.SizeInBytes;
+
+            VmaAllocator allocator = SharedVulkanContextLoacl.Allocator;
+            ThrowIf(allocator == VK_NULL_HANDLE, "VMA allocator is not initialized");
+
+            const VkBufferUsageFlags usage = ToVulkanBufferUsageFlags(desc.BindFlags);
+            const VmaAllocationCreateInfo allocationCreateInfo = ToVmaBufferAllocationInfo(HeapType, pool);
+
+            // Reject a buffer larger than the pool block size up front instead of waiting for backend allocation to fail.
+            if (pool != nullptr && pool->GetBlockSize() > 0 && desc.SizeInBytes > pool->GetBlockSize())
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": requested size " +
+                    std::to_string(desc.SizeInBytes) + " bytes exceeds pool block size " +
+                    std::to_string(pool->GetBlockSize()) + " bytes");
+                return nullptr;
+            }
+
+            VkBuffer bufferHandle = VK_NULL_HANDLE;
+            VmaAllocation allocation = VK_NULL_HANDLE;
+            if (!CreateVmaBuffer(allocator, desc.SizeInBytes, usage, allocationCreateInfo,
+                                 bufferHandle, allocation))
+            {
+                return nullptr;
+            }
+
+            return std::make_shared<BufferT>(bufferHandle, allocation, allocator, desc, pDevice);
         }
 
         /**
@@ -181,136 +221,36 @@ namespace RHI
 
     // =====================================================================
     // device methods
-    std::shared_ptr<RHIBuffer> DeviceVulkan::CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool)
+    std::shared_ptr<RHIDefaultBuffer> DeviceVulkan::CreateDefaultBuffer(const BufferDesc& desc, RHIMemoryPool* pool)
     {
-        // Constant buffers need 256-byte alignment on Vulkan (minUniformBufferOffsetAlignment typically)
-        auto isConstantBuffer = [](BufferBindFlag flag) -> bool {
-            return EnumHasAnyFlags(flag, BufferBindFlag::ConstantBuffer);
-        };
-
-        desc.SizeInBytes = isConstantBuffer(desc.BindFlags) ? AlignUp(desc.SizeInBytes, 256) : desc.SizeInBytes;
-
-        VmaAllocator allocator = SharedVulkanContextLoacl.Allocator;
-        ThrowIf(allocator == VK_NULL_HANDLE, "VMA allocator is not initialized");
-
-        VkBufferUsageFlags usage = ToVulkanBufferUsageFlags(desc.BindFlags);
-        VmaAllocationCreateInfo allocationCreateInfo = ToVmaBufferAllocationInfo(desc.MemoryType, pool);
-
-        // Reject a buffer larger than the pool block size up front instead of waiting for backend allocation to fail.
-        if (pool != nullptr && pool->GetBlockSize() > 0 && desc.SizeInBytes > pool->GetBlockSize())
-        {
-            Core::ErrorCapture::Capture("CreateBuffer: requested size " + std::to_string(desc.SizeInBytes) +
-                " bytes exceeds pool block size " + std::to_string(pool->GetBlockSize()) + " bytes");
-            return nullptr;
-        }
-
-        VkBuffer bufferHandle = VK_NULL_HANDLE;
-        VmaAllocation allocation = VK_NULL_HANDLE;
-
-        if (!CreateVmaBuffer(allocator, desc.SizeInBytes, usage, allocationCreateInfo,
-                             bufferHandle, allocation))
-        {
-            return nullptr;
-        }
-
-        auto InitBufferData = [&](void* mappedData) {
-            if (mappedData != nullptr) {
-                memcpy(mappedData, desc.InitialData, desc.SizeInBytes);
-            }else{
-                ThrowErrorMessage("BufferVulkan: Failed to map buffer memory");
-            }
-        };
-
-        std::shared_ptr<BufferVulkan> buffer = std::make_shared<BufferVulkan>(
-            bufferHandle, allocation, allocator, desc, GetDevice());
-
-        // Default heap with initial data: need to stage through an upload buffer
-        if (desc.MemoryType == RHIMemoryHeapType::Default && desc.InitialData != nullptr)
-        {
-            VkBuffer uploadBufferHandle = VK_NULL_HANDLE;
-            VmaAllocation uploadAllocation = VK_NULL_HANDLE;
-
-            VmaAllocationCreateInfo uploadAllocInfo{};
-            uploadAllocInfo.usage = VMA_MEMORY_USAGE_AUTO;
-            uploadAllocInfo.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
-
-            if (!CreateVmaBuffer(
-                allocator,
-                desc.SizeInBytes,
-                VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                uploadAllocInfo,
-                uploadBufferHandle, uploadAllocation))
-            {
-                return nullptr;
-            }
-
-            // Map and copy initial data to upload heap
-            void* pMapped = nullptr;
-            if (vmaMapMemory(allocator, uploadAllocation, &pMapped) != VK_SUCCESS)
-            {
-                ThrowErrorMessage("BufferVulkan: Failed to map upload buffer memory");
-                vmaDestroyBuffer(allocator, uploadBufferHandle, uploadAllocation);
-                return nullptr;
-            }
-            InitBufferData(pMapped);
-            vmaUnmapMemory(allocator, uploadAllocation);
-
-            BufferDesc uploadDesc = desc;
-            uploadDesc.MemoryType = RHIMemoryHeapType::Upload;
-            std::shared_ptr<BufferVulkan> uploadBuffer = std::make_shared<BufferVulkan>(
-                uploadBufferHandle, uploadAllocation, allocator, uploadDesc, GetDevice());
-
-            // Use the copy queue to copy from upload to default heap
-            auto cmdPool = CreateCommandPool(RHICmdType::Copy);
-            auto cmdList = CreateCommandList(cmdPool);
-            cmdList->BeginRecording();
-
-            cmdList->CopyBufferRegion(
-                buffer.get(),       // Target: Default heap buffer
-                0,                   // Target offset
-                uploadBuffer.get(), // Source: Upload heap buffer
-                0,                   // Source offset
-                desc.SizeInBytes      // Copy size
-            );
-
-            cmdList->EndRecording();
-
-            // Execute and wait for the copy to finish
-            GetBasicCommandQueue(RHICmdType::Copy)->ExecuteCommandLists({cmdList});
-            GetBasicCommandQueue(RHICmdType::Copy)->WaitForGPU();
-
-            // Upload buffer will be released automatically when it goes out of scope
-            return buffer;
-        }
-        else if (desc.MemoryType == RHIMemoryHeapType::Default && desc.InitialData == nullptr)
-            Core::InfoCapture::Capture("Note that there's no data in your heap right now. If you want to upload data to this buffer, you'll need to use a temporary buffer.");
-
-        // Upload / Readback heap with initial data: map and copy directly
-        if (desc.MemoryType != RHIMemoryHeapType::Default && desc.InitialData != nullptr)
-        {
-            void* pMapped = nullptr;
-            if (vmaMapMemory(allocator, allocation, &pMapped) != VK_SUCCESS)
-            {
-                ThrowErrorMessage("BufferVulkan: Failed to map buffer memory for initial data");
-            }
-            else
-            {
-                InitBufferData(pMapped);
-                vmaUnmapMemory(allocator, allocation);
-            }
-        }
-
-        return buffer;
+        return CreateBufferVulkan<DefaultBufferVulkan>(
+            RHIMemoryHeapType::Default, desc, pool, "CreateDefaultBuffer", GetDevice());
     }
 
-    void DeviceVulkan::DeleteBuffer(std::shared_ptr<RHIBuffer>& buffer)
+    std::shared_ptr<RHIUploadBuffer> DeviceVulkan::CreateUploadBuffer(const BufferDesc& desc, RHIMemoryPool* pool)
     {
-        if (!buffer)
-            return;
+        return CreateBufferVulkan<UploadBufferVulkan>(
+            RHIMemoryHeapType::Upload, desc, pool, "CreateUploadBuffer", GetDevice());
+    }
 
-        // Descriptor slot recycling moves to the new allocator.
+    std::shared_ptr<RHIReadbackBuffer> DeviceVulkan::CreateReadbackBuffer(const BufferDesc& desc, RHIMemoryPool* pool)
+    {
+        return CreateBufferVulkan<ReadbackBufferVulkan>(
+            RHIMemoryHeapType::Readback, desc, pool, "CreateReadbackBuffer", GetDevice());
+    }
 
-        // Release the buffer resource (BufferVulkan destructor handles vkDestroyBuffer/vkFreeMemory)
+    void DeviceVulkan::DeleteDefaultBuffer(std::shared_ptr<RHIDefaultBuffer>& buffer)
+    {
+        buffer.reset();
+    }
+
+    void DeviceVulkan::DeleteUploadBuffer(std::shared_ptr<RHIUploadBuffer>& buffer)
+    {
+        buffer.reset();
+    }
+
+    void DeviceVulkan::DeleteReadbackBuffer(std::shared_ptr<RHIReadbackBuffer>& buffer)
+    {
         buffer.reset();
     }
 

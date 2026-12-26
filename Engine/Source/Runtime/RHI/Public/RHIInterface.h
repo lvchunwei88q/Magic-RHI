@@ -95,18 +95,42 @@ namespace RHI
         virtual FeatureLevel GetFeatureLevel() const = 0;
 
         /**
-         * @brief
-         * @param desc
-         * @param pool Optional explicit memory pool to allocate from.
-         *             When nullptr, the backend allocator uses its default behavior.
-         * @return
+         * @brief Create a Default-heap (GPU-local) buffer.
+         * @param desc Buffer description.
+         * @param pool Optional explicit Default-heap memory pool to allocate from.
+         * @return The buffer, or nullptr if the backend could not create it.
          */
-        [[nodiscard]] virtual std::shared_ptr<RHIBuffer> CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool = nullptr) = 0;
+        [[nodiscard]] virtual std::shared_ptr<RHIDefaultBuffer> CreateDefaultBuffer(const BufferDesc& desc, RHIMemoryPool* pool = nullptr) = 0;
         /**
-         * @brief
-         * @param buffer
+         * @brief Create an Upload-heap (CPU-writable) buffer.
+         * @param desc Buffer description.
+         * @param pool Optional explicit Upload-heap memory pool to allocate from.
+         * @return The buffer, or nullptr if the backend could not create it.
          */
-        virtual void DeleteBuffer(std::shared_ptr<RHIBuffer>& buffer) = 0;
+        [[nodiscard]] virtual std::shared_ptr<RHIUploadBuffer> CreateUploadBuffer(const BufferDesc& desc, RHIMemoryPool* pool = nullptr) = 0;
+        /**
+         * @brief Create a Readback-heap (CPU-readable) buffer.
+         * @param desc Buffer description.
+         * @param pool Optional explicit Readback-heap memory pool to allocate from.
+         * @return The buffer, or nullptr if the backend could not create it.
+         */
+        [[nodiscard]] virtual std::shared_ptr<RHIReadbackBuffer> CreateReadbackBuffer(const BufferDesc& desc, RHIMemoryPool* pool = nullptr) = 0;
+
+        /**
+         * @brief Release a buffer created by CreateDefaultBuffer.
+         * @param buffer Buffer to release; reset to nullptr on return.
+         */
+        virtual void DeleteDefaultBuffer(std::shared_ptr<RHIDefaultBuffer>& buffer) = 0;
+        /**
+         * @brief Release a buffer created by CreateUploadBuffer.
+         * @param buffer Buffer to release; reset to nullptr on return.
+         */
+        virtual void DeleteUploadBuffer(std::shared_ptr<RHIUploadBuffer>& buffer) = 0;
+        /**
+         * @brief Release a buffer created by CreateReadbackBuffer.
+         * @param buffer Buffer to release; reset to nullptr on return.
+         */
+        virtual void DeleteReadbackBuffer(std::shared_ptr<RHIReadbackBuffer>& buffer) = 0;
 
         /**
          * @brief Create a GPU texture.

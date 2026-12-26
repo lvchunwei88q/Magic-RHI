@@ -80,153 +80,96 @@ namespace RHI
         {
             return value != 0 && (value & (value - 1)) == 0;
         }
-    }
 
-    std::shared_ptr<RHIBuffer> DeviceD3D12::CreateBuffer(BufferDesc& desc, RHIMemoryPool* pool)
-    {
-        D3D12MA::Allocator* allocator = SharedD3D12ContextLoacl.Allocator;
-        ThrowIf(allocator == nullptr, "D3D12MA allocator is not initialized");
-
-        auto isConstantBuffer = [](BufferBindFlag flag) -> bool {
-            return flag == BufferBindFlag::ConstantBuffer;
-        };
-
-        desc.SizeInBytes = isConstantBuffer(desc.BindFlags) ? AlignUp(desc.SizeInBytes, 256) : desc.SizeInBytes;
-
-        D3D12_RESOURCE_DESC resourceDesc = CD3DX12_RESOURCE_DESC::Buffer(
-            desc.SizeInBytes, ConvertBindFlagsToResourceFlags(desc.BindFlags));
-
-        D3D12MA::ALLOCATION_DESC allocationDesc{};
-        allocationDesc.ExtraHeapFlags = D3D12_HEAP_FLAG_NONE;
-        if (pool != nullptr)
+        template <typename BufferT>
+        std::shared_ptr<BufferT> CreateBufferD3D12(RHIMemoryHeapType HeapType,
+                                                   const BufferDesc& InDesc,
+                                                   RHIMemoryPool* pool,
+                                                   const char* FunctionName,
+                                                   ID3D12Device* pDevice)
         {
-            ThrowIf(pool->GetMemoryHeapType() != desc.MemoryType,
-                "CreateBuffer: pool memory type does not match BufferDesc.MemoryType");
-            allocationDesc.CustomPool = static_cast<MemoryPoolD3D12*>(pool)->GetPool();
+            D3D12MA::Allocator* allocator = SharedD3D12ContextLoacl.Allocator;
+            ThrowIf(allocator == nullptr, "D3D12MA allocator is not initialized");
 
-            // Reject a buffer larger than the pool block size up front instead of waiting for backend allocation to fail.
-            if (pool->GetBlockSize() > 0 && desc.SizeInBytes > pool->GetBlockSize())
+            BufferDesc desc = InDesc;
+            const bool isConstantBuffer = desc.BindFlags == BufferBindFlag::ConstantBuffer;
+            desc.SizeInBytes = isConstantBuffer ? AlignUp(desc.SizeInBytes, 256) : desc.SizeInBytes;
+
+            const D3D12_RESOURCE_DESC resourceDesc = CD3DX12_RESOURCE_DESC::Buffer(
+                desc.SizeInBytes, ConvertBindFlagsToResourceFlags(desc.BindFlags));
+
+            D3D12MA::ALLOCATION_DESC allocationDesc{};
+            allocationDesc.ExtraHeapFlags = D3D12_HEAP_FLAG_NONE;
+            if (pool != nullptr)
             {
-                Core::ErrorCapture::Capture("CreateBuffer: requested size " + std::to_string(desc.SizeInBytes) +
-                    " bytes exceeds pool block size " + std::to_string(pool->GetBlockSize()) + " bytes");
+                ThrowIf(pool->GetMemoryHeapType() != HeapType,
+                    std::string(FunctionName) + ": pool memory type does not match the buffer heap type");
+                allocationDesc.CustomPool = static_cast<MemoryPoolD3D12*>(pool)->GetPool();
+
+                // Reject a buffer larger than the pool block size up front instead of waiting for backend allocation to fail.
+                if (pool->GetBlockSize() > 0 && desc.SizeInBytes > pool->GetBlockSize())
+                {
+                    Core::ErrorCapture::Capture(std::string(FunctionName) + ": requested size " +
+                        std::to_string(desc.SizeInBytes) + " bytes exceeds pool block size " +
+                        std::to_string(pool->GetBlockSize()) + " bytes");
+                    return nullptr;
+                }
+            }
+            else
+            {
+                allocationDesc.HeapType = ToD3D12HeapType(HeapType);
+            }
+
+            ComPtr<D3D12MA::Allocation> allocation;
+            ComPtr<ID3D12Resource> pResource;
+            const HRESULT result = allocator->CreateResource(
+                &allocationDesc,
+                &resourceDesc,
+                ToD3D12InitialState(HeapType),
+                nullptr,
+                &allocation,
+                IID_PPV_ARGS(&pResource));
+            if (FAILED(result))
+            {
+                Core::ErrorCapture::Capture(std::string(FunctionName) + ": D3D12MA CreateResource failed (" +
+                    HrToString(result) + ")");
                 return nullptr;
             }
+
+            return std::make_shared<BufferT>(pResource.Get(), allocation.Get(), desc, pDevice);
         }
-        else
-        {
-            allocationDesc.HeapType = ToD3D12HeapType(desc.MemoryType);
-        }
-
-        auto InitBufferData = [&](ComPtr<ID3D12Resource>& pResource){
-            void* pData;
-            ThrowIfFailed(pResource->Map(0, nullptr, &pData));
-            memcpy(pData, desc.InitialData, desc.SizeInBytes);
-            pResource->Unmap(0, nullptr);
-        };
-
-        ComPtr<D3D12MA::Allocation> allocation;
-        ComPtr<ID3D12Resource> pResource;
-        const HRESULT result = allocator->CreateResource(
-            &allocationDesc,
-            &resourceDesc,
-            ToD3D12InitialState(desc.MemoryType),
-            nullptr,
-            &allocation,
-            IID_PPV_ARGS(&pResource));
-        if (FAILED(result))
-        {
-            Core::ErrorCapture::Capture("CreateBuffer: D3D12MA CreateResource failed (" + HrToString(result) + ")");
-            return nullptr;
-        }
-
-        std::shared_ptr<BufferD3D12> buffer = std::make_shared<BufferD3D12>(
-            pResource.Get(), allocation.Get(), desc, m_pDevice.Get());
-
-        if(desc.MemoryType == RHIMemoryHeapType::Default && desc.InitialData != nullptr){ // Need to copy data to Default heap
-            // Create the temporary upload staging buffer through D3D12MA.
-            D3D12_RESOURCE_DESC uploadResourceDesc = CD3DX12_RESOURCE_DESC::Buffer(
-                desc.SizeInBytes, D3D12_RESOURCE_FLAG_NONE);
-
-            D3D12MA::ALLOCATION_DESC uploadAllocationDesc{};
-            uploadAllocationDesc.HeapType = D3D12_HEAP_TYPE_UPLOAD;
-
-            ComPtr<D3D12MA::Allocation> uploadAllocation;
-            ComPtr<ID3D12Resource> pUploadBuffer;
-            ThrowIfFailed(allocator->CreateResource(
-                &uploadAllocationDesc,
-                &uploadResourceDesc,
-                D3D12_RESOURCE_STATE_GENERIC_READ,
-                nullptr,
-                &uploadAllocation,
-                IID_PPV_ARGS(&pUploadBuffer)));
-
-            // initial data to Upload heap
-            InitBufferData(pUploadBuffer);
-
-            BufferDesc uploadDesc = desc;
-            uploadDesc.MemoryType = RHIMemoryHeapType::Upload;
-            std::shared_ptr<BufferD3D12> uploadBuffer = std::make_shared<BufferD3D12>(
-                pUploadBuffer.Get(), uploadAllocation.Get(), uploadDesc, m_pDevice.Get());
-
-            auto cmdPool = CreateCommandPool(RHICmdType::Copy);
-            auto cmdList = CreateCommandList(cmdPool);
-            cmdList->BeginRecording();
-
-            // Default resource initial state is COMMON, need to transition to the COPY_DEST
-            RHI::BarrierDesc barrier = {};
-            barrier.Type                        = RHI::ResourceBarrierType::Transition;
-            barrier.ResourceType                = BarrierResourceType::Buffer;
-            barrier.Flags                       = RHI::ResourceBarrierFlags::None;
-            barrier.Transition.pResource        = buffer.get();
-            barrier.Transition.Subresource      = ~0u;  // All subresources
-            barrier.Transition.StateBefore      = RHIResourceState::Common;
-            barrier.Transition.StateAfter       = RHIResourceState::CopyDest;
-
-            cmdList->ResourceBarrier(1, &barrier);
-
-            cmdList->CopyBufferRegion(
-                buffer.get(),         // Target: Default heap buffer
-                0,                     // Target offset
-                uploadBuffer.get(),   // Source: Upload heap buffer
-                0,                     // Source offset
-                desc.SizeInBytes        // Copy size
-            );
-
-            RHI::BarrierDesc finalBarrier = {};
-            finalBarrier.Type                        = RHI::ResourceBarrierType::Transition;
-            finalBarrier.ResourceType                = BarrierResourceType::Buffer;
-            finalBarrier.Flags                       = RHI::ResourceBarrierFlags::None;
-            finalBarrier.Transition.pResource        = buffer.get();
-            finalBarrier.Transition.Subresource      = ~0u;  // All subresources
-            finalBarrier.Transition.StateBefore      = RHIResourceState::CopyDest;
-            finalBarrier.Transition.StateAfter       = RHIResourceState::Common;
-            cmdList->ResourceBarrier(1, &finalBarrier);
-
-            cmdList->EndRecording();
-
-            // run command list
-            m_CopyQueue.get()->ExecuteCommandLists({cmdList});
-            m_CopyQueue.get()->WaitForGPU();
-
-            // return buffer
-            return buffer;
-        }
-        else if (desc.MemoryType == RHIMemoryHeapType::Default && desc.InitialData == nullptr)
-            Core::InfoCapture::Capture("Note that there's no data in your heap right now. If you want to upload data to this buffer, you'll need to use a temporary buffer.");
-
-        if(desc.MemoryType != RHIMemoryHeapType::Default && desc.InitialData != nullptr){
-            // initial data to Upload heap
-            InitBufferData(pResource);
-        }
-
-        return buffer;
     }
 
-    void DeviceD3D12::DeleteBuffer(std::shared_ptr<RHIBuffer>& buffer)
+    std::shared_ptr<RHIDefaultBuffer> DeviceD3D12::CreateDefaultBuffer(const BufferDesc& desc, RHIMemoryPool* pool)
     {
-        // Descriptor slot recycling moves to the new allocator.
+        return CreateBufferD3D12<DefaultBufferD3D12>(
+            RHIMemoryHeapType::Default, desc, pool, "CreateDefaultBuffer", m_pDevice.Get());
+    }
 
-        // Release the buffer resource
+    std::shared_ptr<RHIUploadBuffer> DeviceD3D12::CreateUploadBuffer(const BufferDesc& desc, RHIMemoryPool* pool)
+    {
+        return CreateBufferD3D12<UploadBufferD3D12>(
+            RHIMemoryHeapType::Upload, desc, pool, "CreateUploadBuffer", m_pDevice.Get());
+    }
+
+    std::shared_ptr<RHIReadbackBuffer> DeviceD3D12::CreateReadbackBuffer(const BufferDesc& desc, RHIMemoryPool* pool)
+    {
+        return CreateBufferD3D12<ReadbackBufferD3D12>(
+            RHIMemoryHeapType::Readback, desc, pool, "CreateReadbackBuffer", m_pDevice.Get());
+    }
+
+    void DeviceD3D12::DeleteDefaultBuffer(std::shared_ptr<RHIDefaultBuffer>& buffer)
+    {
+        buffer.reset();
+    }
+
+    void DeviceD3D12::DeleteUploadBuffer(std::shared_ptr<RHIUploadBuffer>& buffer)
+    {
+        buffer.reset();
+    }
+
+    void DeviceD3D12::DeleteReadbackBuffer(std::shared_ptr<RHIReadbackBuffer>& buffer)
+    {
         buffer.reset();
     }
 
