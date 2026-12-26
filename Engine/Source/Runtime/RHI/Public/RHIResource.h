@@ -66,9 +66,6 @@ namespace RHI
     {
         uint64_t SizeInBytes = 0;
         uint32_t Stride = 0;
-        void* InitialData = nullptr;
-        // Buffer memory type.
-        RHIMemoryHeapType MemoryType = RHIMemoryHeapType::Default; // CPU 不可访问 默认
         BufferBindFlag BindFlags = BufferBindFlag::None;
     };
 
@@ -78,13 +75,13 @@ namespace RHI
         /**
          * @brief
          * @param InDesc
-         * @param InType
+         * @param InMemoryType
          */
-        RHIBuffer(const BufferDesc& InDesc)
+        RHIBuffer(const BufferDesc& InDesc, RHIMemoryHeapType InMemoryType)
             : RHIResource(RRT_Buffer)
             , SizeInBytes(InDesc.SizeInBytes)
             , Stride(InDesc.Stride)
-            , MemoryType(InDesc.MemoryType)
+            , MemoryType(InMemoryType)
         {
         }
         /**
@@ -108,16 +105,6 @@ namespace RHI
          */
         virtual RHIMemoryHeapType GetMemoryType() const { return MemoryType; }
 
-        /**
-         * @brief
-         * @return
-         */
-        virtual void* Map() = 0;
-        /**
-         * @brief
-         */
-        virtual void Unmap() = 0;
-
     protected:
         uint64_t SizeInBytes;
         uint32_t Stride;
@@ -128,17 +115,39 @@ namespace RHI
     using RHIVertexBuffer = RHIBuffer;
     using RHIIndexBuffer = RHIBuffer;
 
-    class RHIUploadBuffer : public RHIBuffer
+    class RHI_API RHIDefaultBuffer : public RHIBuffer
     {
     public:
+        /**
+         * @brief
+         * @param InDesc
+         */
+        RHIDefaultBuffer(const BufferDesc& InDesc) : RHIBuffer(InDesc, RHIMemoryHeapType::Default) {}
+    };
+
+    class RHI_API RHIUploadBuffer : public RHIBuffer
+    {
+    public:
+        /**
+         * @brief
+         * @param InDesc
+         */
+        RHIUploadBuffer(const BufferDesc& InDesc) : RHIBuffer(InDesc, RHIMemoryHeapType::Upload) {}
+
         // CPU writes, submits it for GPU to read
         virtual void* MapWrite(uint64_t offset = 0, uint64_t size = 0) = 0;
         virtual void  UnmapWrite(uint64_t offset = 0, uint64_t size = 0) = 0;
     };
 
-    class RHIReadbackBuffer : public RHIBuffer
+    class RHI_API RHIReadbackBuffer : public RHIBuffer
     {
     public:
+        /**
+         * @brief
+         * @param InDesc
+         */
+        RHIReadbackBuffer(const BufferDesc& InDesc) : RHIBuffer(InDesc, RHIMemoryHeapType::Readback) {}
+
         // After the GPU writes, the CPU reads
         virtual const void* MapRead(uint64_t offset = 0, uint64_t size = 0) = 0;
         virtual void UnmapRead(uint64_t offset = 0, uint64_t size = 0) = 0;
