@@ -136,8 +136,8 @@ namespace RHI
 
         const UINT indexSize = (format == RHIIndexFormat::Uint16) ? 2u : 4u;
         ThrowIf(offset % indexSize != 0,
-            "RHIIndexBuffer offset must be a multiple of the index size (" + std::to_string(indexSize) + " bytes)");
-        ThrowIf(offset >= pIndexBuffer->GetSize(), "RHIIndexBuffer offset is outside the buffer");
+            "Index buffer offset must be a multiple of the index size (" + std::to_string(indexSize) + " bytes)");
+        ThrowIf(offset >= pIndexBuffer->GetSize(), "Index buffer offset is outside the buffer");
 
         D3D12_INDEX_BUFFER_VIEW view = {};
         view.BufferLocation = pResource->GetGPUVirtualAddress() + offset;

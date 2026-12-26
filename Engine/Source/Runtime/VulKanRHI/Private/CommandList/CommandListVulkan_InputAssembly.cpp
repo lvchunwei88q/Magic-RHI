@@ -130,17 +130,17 @@ namespace RHI
             "Index buffers cannot use the readback heap");
 
         const VkIndexType indexType = ConvertToVkIndexType(format);
-        ThrowIf(indexType == VK_INDEX_TYPE_MAX_ENUM, "RHIIndexBuffer format is not a valid index format");
+        ThrowIf(indexType == VK_INDEX_TYPE_MAX_ENUM, "Index buffer format is not a valid index format");
 
         // Vulkan requires the offset to be a multiple of the index size; D3D12 is happy with any
         // 4-byte aligned location, so the stricter rule is the one the RHI exposes.
         const uint64_t indexSize = (indexType == VK_INDEX_TYPE_UINT16) ? 2ull : 4ull;
         ThrowIf(offset % indexSize != 0,
-            "RHIIndexBuffer offset must be a multiple of the index size (" + std::to_string(indexSize) + " bytes)");
+            "Index buffer offset must be a multiple of the index size (" + std::to_string(indexSize) + " bytes)");
 
         const VkBuffer vkBuffer = GetVulkanBufferHandle(pIndexBuffer);
         ThrowIf(vkBuffer == VK_NULL_HANDLE, "Index buffer is not a Vulkan buffer");
-        ThrowIf(offset >= pIndexBuffer->GetSize(), "RHIIndexBuffer offset is outside the buffer");
+        ThrowIf(offset >= pIndexBuffer->GetSize(), "Index buffer offset is outside the buffer");
 
         vkCmdBindIndexBuffer(m_CommandBuffer, vkBuffer, offset, indexType);
     }
