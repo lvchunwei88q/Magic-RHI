@@ -12,26 +12,77 @@ using Microsoft::WRL::ComPtr;
 namespace RHI
 {
     // ==================================================== Buffer
-    class BufferD3D12 : public RHIBuffer
+    class DefaultBufferD3D12 : public RHIDefaultBuffer
     {
     public:
-        BufferD3D12(ID3D12Resource* pResource,
-                    D3D12MA::Allocation* pAllocation,
-                    const BufferDesc& InDesc,
-                    ID3D12Device* InDevice)
-            : RHIBuffer(InDesc)
+        DefaultBufferD3D12(ID3D12Resource* pResource,
+                           D3D12MA::Allocation* pAllocation,
+                           const BufferDesc& InDesc,
+                           ID3D12Device* InDevice)
+            : RHIDefaultBuffer(InDesc)
             , m_pResource(pResource)
             , m_Allocation(pAllocation)
             , m_Device(InDevice)
         {
         }
 
-        ~BufferD3D12() override;
+        ~DefaultBufferD3D12() override;
 
         ID3D12Resource* GetResource() const { return m_pResource.Get(); }
 
-        void* Map() override;
-        void Unmap() override;
+    private:
+        ComPtr<ID3D12Resource>      m_pResource;
+        ComPtr<D3D12MA::Allocation> m_Allocation;
+        ID3D12Device* m_Device;
+    };
+
+    class UploadBufferD3D12 : public RHIUploadBuffer
+    {
+    public:
+        UploadBufferD3D12(ID3D12Resource* pResource,
+                          D3D12MA::Allocation* pAllocation,
+                          const BufferDesc& InDesc,
+                          ID3D12Device* InDevice)
+            : RHIUploadBuffer(InDesc)
+            , m_pResource(pResource)
+            , m_Allocation(pAllocation)
+            , m_Device(InDevice)
+        {
+        }
+
+        ~UploadBufferD3D12() override;
+
+        ID3D12Resource* GetResource() const { return m_pResource.Get(); }
+
+        void* MapWrite(uint64_t offset = 0, uint64_t size = 0) override;
+        void UnmapWrite(uint64_t offset = 0, uint64_t size = 0) override;
+
+    private:
+        ComPtr<ID3D12Resource>      m_pResource;
+        ComPtr<D3D12MA::Allocation> m_Allocation;
+        ID3D12Device* m_Device;
+    };
+
+    class ReadbackBufferD3D12 : public RHIReadbackBuffer
+    {
+    public:
+        ReadbackBufferD3D12(ID3D12Resource* pResource,
+                            D3D12MA::Allocation* pAllocation,
+                            const BufferDesc& InDesc,
+                            ID3D12Device* InDevice)
+            : RHIReadbackBuffer(InDesc)
+            , m_pResource(pResource)
+            , m_Allocation(pAllocation)
+            , m_Device(InDevice)
+        {
+        }
+
+        ~ReadbackBufferD3D12() override;
+
+        ID3D12Resource* GetResource() const { return m_pResource.Get(); }
+
+        const void* MapRead(uint64_t offset = 0, uint64_t size = 0) override;
+        void UnmapRead(uint64_t offset = 0, uint64_t size = 0) override;
 
     private:
         ComPtr<ID3D12Resource>      m_pResource;

@@ -3,68 +3,132 @@
 
 namespace RHI
 {
+    namespace
+    {
+        uint64_t ResolveBufferMapSize(const RHIBuffer& Buffer, uint64_t Offset, uint64_t Size)
+        {
+            const uint64_t BufferSize = Buffer.GetSize();
+            ThrowIf(Offset > BufferSize, "Buffer map offset is outside the buffer");
+            const uint64_t RemainingBytes = BufferSize - Offset;
+            const uint64_t MapSize = Size == 0 ? RemainingBytes : Size;
+            ThrowIf(MapSize > RemainingBytes, "Buffer map range is outside the buffer");
+            return MapSize;
+        }
+
+        void DestroyBufferVulkan(VmaAllocator Allocator, VkBuffer& Buffer, VmaAllocation& Allocation)
+        {
+            // vmaDestroyBuffer destroys the buffer and releases its allocation in one call.
+            if (Buffer != VK_NULL_HANDLE)
+            {
+                vmaDestroyBuffer(Allocator, Buffer, Allocation);
+                Buffer = VK_NULL_HANDLE;
+                Allocation = VK_NULL_HANDLE;
+            }
+        }
+    }
+
     // =====================================================================
-    // BufferVulkan
+    // Buffer
 
-    BufferVulkan::~BufferVulkan()
+    DefaultBufferVulkan::~DefaultBufferVulkan()
     {
-        if (m_MappedData)
-        {
-            Unmap();
-        }
-
-        // vmaDestroyBuffer destroys the buffer and releases its allocation in one call.
-        if (m_Buffer != VK_NULL_HANDLE)
-        {
-            vmaDestroyBuffer(m_Allocator, m_Buffer, m_Allocation);
-            m_Buffer = VK_NULL_HANDLE;
-            m_Allocation = VK_NULL_HANDLE;
-        }
+        DestroyBufferVulkan(m_Allocator, m_Buffer, m_Allocation);
     }
 
-    void* BufferVulkan::Map()
+    UploadBufferVulkan::~UploadBufferVulkan()
     {
-        if (GetMemoryType() != RHIMemoryHeapType::Default)
-        {
-            VkResult result = vmaMapMemory(m_Allocator, m_Allocation, &m_MappedData);
-            if (result != VK_SUCCESS)
-            {
-                m_MappedData = nullptr;
-                ThrowErrorMessage("BufferVulkan: Failed to map buffer memory");
-                return nullptr;
-            }
-            if (GetMemoryType() == RHIMemoryHeapType::Readback)
-            {
-                // Let VMA align the range to nonCoherentAtomSize and clamp it to the underlying
-                // memory block; a raw sub-allocation range is neither atom-aligned nor reaches the
-                // end of the VkDeviceMemory, which the validation layers reject.
-                VkResult invalidateResult = vmaInvalidateAllocation(m_Allocator, m_Allocation, 0, VK_WHOLE_SIZE);
-                if (invalidateResult != VK_SUCCESS)
-                {
-                    Unmap();
-                    ThrowErrorMessage("BufferVulkan: Failed to invalidate readback memory");
-                    return nullptr;
-                }
-            }
-            return m_MappedData;
-        }
-
-        ThrowErrorMessage("BufferVulkan: Cannot map default buffer");
-        return nullptr;
-    }
-
-    void BufferVulkan::Unmap()
-    {
-        if (m_MappedData && GetMemoryType() != RHIMemoryHeapType::Default)
+        if (m_MappedData != nullptr)
         {
             vmaUnmapMemory(m_Allocator, m_Allocation);
             m_MappedData = nullptr;
         }
+        DestroyBufferVulkan(m_Allocator, m_Buffer, m_Allocation);
     }
 
-    uint64_t BufferVulkan::GetGPUVirtualAddress() const
+    void* UploadBufferVulkan::MapWrite(uint64_t offset, uint64_t size)
     {
-        return 0;
+        ResolveBufferMapSize(*this, offset, size);
+
+        if (m_MappedData == nullptr)
+        {
+            const VkResult result = vmaMapMemory(m_Allocator, m_Allocation, &m_MappedData);
+            if (result != VK_SUCCESS)
+            {
+                m_MappedData = nullptr;
+                ThrowErrorMessage("UploadBufferVulkan: Failed to map buffer memory");
+                return nullptr;
+            }
+        }
+        return static_cast<uint8_t*>(m_MappedData) + offset;
+    }
+
+    void UploadBufferVulkan::UnmapWrite(uint64_t offset, uint64_t size)
+    {
+        if (m_MappedData == nullptr)
+        {
+            return;
+        }
+
+        const uint64_t mapSize = ResolveBufferMapSize(*this, offset, size);
+        const VkResult flushResult = vmaFlushAllocation(m_Allocator, m_Allocation,
+            static_cast<VkDeviceSize>(offset), static_cast<VkDeviceSize>(mapSize));
+        vmaUnmapMemory(m_Allocator, m_Allocation);
+        m_MappedData = nullptr;
+        if (flushResult != VK_SUCCESS)
+        {
+            ThrowErrorMessage("UploadBufferVulkan: Failed to flush upload buffer memory");
+        }
+    }
+
+    ReadbackBufferVulkan::~ReadbackBufferVulkan()
+    {
+        if (m_MappedData != nullptr)
+        {
+            vmaUnmapMemory(m_Allocator, m_Allocation);
+            m_MappedData = nullptr;
+        }
+        DestroyBufferVulkan(m_Allocator, m_Buffer, m_Allocation);
+    }
+
+    const void* ReadbackBufferVulkan::MapRead(uint64_t offset, uint64_t size)
+    {
+        const uint64_t mapSize = ResolveBufferMapSize(*this, offset, size);
+
+        if (m_MappedData == nullptr)
+        {
+            const VkResult result = vmaMapMemory(m_Allocator, m_Allocation, &m_MappedData);
+            if (result != VK_SUCCESS)
+            {
+                m_MappedData = nullptr;
+                ThrowErrorMessage("ReadbackBufferVulkan: Failed to map buffer memory");
+                return nullptr;
+            }
+        }
+
+        // Let VMA align the range to nonCoherentAtomSize and clamp it to the underlying
+        // memory block; a raw sub-allocation range is neither atom-aligned nor reaches the
+        // end of the VkDeviceMemory, which the validation layers reject.
+        const VkResult invalidateResult = vmaInvalidateAllocation(m_Allocator, m_Allocation,
+            static_cast<VkDeviceSize>(offset), static_cast<VkDeviceSize>(mapSize));
+        if (invalidateResult != VK_SUCCESS)
+        {
+            vmaUnmapMemory(m_Allocator, m_Allocation);
+            m_MappedData = nullptr;
+            ThrowErrorMessage("ReadbackBufferVulkan: Failed to invalidate readback memory");
+            return nullptr;
+        }
+        return static_cast<const uint8_t*>(m_MappedData) + offset;
+    }
+
+    void ReadbackBufferVulkan::UnmapRead(uint64_t offset, uint64_t size)
+    {
+        (void)offset;
+        (void)size;
+        if (m_MappedData != nullptr)
+        {
+            vmaUnmapMemory(m_Allocator, m_Allocation);
+            m_MappedData = nullptr;
+        }
     }
 
     // =====================================================================

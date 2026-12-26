@@ -3,6 +3,102 @@
 
 namespace RHI
 {
+    namespace
+    {
+        uint64_t ResolveBufferMapSize(const RHIBuffer& Buffer, uint64_t Offset, uint64_t Size)
+        {
+            const uint64_t BufferSize = Buffer.GetSize();
+            ThrowIf(Offset > BufferSize, "Buffer map offset is outside the buffer");
+            const uint64_t RemainingBytes = BufferSize - Offset;
+            const uint64_t MapSize = Size == 0 ? RemainingBytes : Size;
+            ThrowIf(MapSize > RemainingBytes, "Buffer map range is outside the buffer");
+            return MapSize;
+        }
+
+        void ReleaseBufferResources(ComPtr<ID3D12Resource>& Resource, ComPtr<D3D12MA::Allocation>& Allocation)
+        {
+            // Release the resource before the allocation backing it.
+            Resource.Reset();
+            Allocation.Reset();
+        }
+    }
+
+    // ==================================================== Buffer
+    DefaultBufferD3D12::~DefaultBufferD3D12()
+    {
+        ReleaseBufferResources(m_pResource, m_Allocation);
+    }
+
+    UploadBufferD3D12::~UploadBufferD3D12()
+    {
+        ReleaseBufferResources(m_pResource, m_Allocation);
+    }
+
+    void* UploadBufferD3D12::MapWrite(uint64_t offset, uint64_t size)
+    {
+        ResolveBufferMapSize(*this, offset, size);
+
+        // Upload buffers are write-only from the CPU's point of view.
+        D3D12_RANGE readRange(0, 0);
+        void* pData = nullptr;
+        const HRESULT hr = m_pResource->Map(0, &readRange, &pData);
+        if (FAILED(hr))
+        {
+            return nullptr;
+        }
+        return static_cast<uint8_t*>(pData) + offset;
+    }
+
+    void UploadBufferD3D12::UnmapWrite(uint64_t offset, uint64_t size)
+    {
+        const uint64_t mapSize = ResolveBufferMapSize(*this, offset, size);
+        D3D12_RANGE writeRange(static_cast<SIZE_T>(offset), static_cast<SIZE_T>(offset + mapSize));
+        m_pResource->Unmap(0, &writeRange);
+    }
+
+    ReadbackBufferD3D12::~ReadbackBufferD3D12()
+    {
+        ReleaseBufferResources(m_pResource, m_Allocation);
+    }
+
+    const void* ReadbackBufferD3D12::MapRead(uint64_t offset, uint64_t size)
+    {
+        const uint64_t mapSize = ResolveBufferMapSize(*this, offset, size);
+
+        D3D12_RANGE readRange(static_cast<SIZE_T>(offset), static_cast<SIZE_T>(offset + mapSize));
+        void* pData = nullptr;
+        const HRESULT hr = m_pResource->Map(0, &readRange, &pData);
+        if (FAILED(hr))
+        {
+            return nullptr;
+        }
+        return static_cast<const uint8_t*>(pData) + offset;
+    }
+
+    void ReadbackBufferD3D12::UnmapRead(uint64_t offset, uint64_t size)
+    {
+        (void)offset;
+        (void)size;
+
+        // Readback buffers are never written by the CPU.
+        D3D12_RANGE writeRange(0, 0);
+        m_pResource->Unmap(0, &writeRange);
+    }
+
+    // ==================================================== TextureD3D12
+    TextureD3D12::~TextureD3D12()
+    {
+        // Release the resource before the allocation backing it.
+        m_pResource.Reset();
+        m_Allocation.Reset();
+    }
+
+    uint64_t TextureD3D12::GetSize() const
+    {
+        return GetTextureSizeInBytes(GetDesc());
+    }
+
+    // ==================================================== View
     RenderTargetViewD3D12::~RenderTargetViewD3D12()
     {
         if (m_SlotPool != nullptr && m_Slot.IsValid())
@@ -19,66 +115,5 @@ namespace RHI
             m_SlotPool->Free(m_Slot);
             m_Slot = {};
         }
-    }
-
-    // ==================================================== TextureD3D12
-    TextureD3D12::~TextureD3D12()
-    {
-        // Release the resource before the allocation backing it.
-        m_pResource.Reset();
-        m_Allocation.Reset();
-    }
-
-    uint64_t TextureD3D12::GetSize() const
-    {
-        return GetTextureSizeInBytes(GetDesc());
-    }
-
-    // ==================================================== BufferD3D12
-    BufferD3D12::~BufferD3D12()
-    {
-        // Release the resource before the allocation backing it.
-        m_pResource.Reset();
-        m_Allocation.Reset();
-    }
-
-    void* BufferD3D12::Map()
-    {
-        if (GetMemoryType() == RHIMemoryHeapType::Default)
-        {
-#if RHI_ENABLE_RESOURCE_INFO
-            ThrowErrorMessage("Failed to map default buffer");
-#endif
-            Core::ErrorCapture::Capture("Failed to map default buffer");
-            return nullptr;
-        }
-
-        void* pData = nullptr;
-
-        // In D3D12, the driver handles cache coherency automatically when you Map the resource.
-        // You just need to specify a non-empty readRange (size > 0) to tell the driver which part you intend to read.
-        D3D12_RANGE readRange(0, GetMemoryType() == RHIMemoryHeapType::Readback
-            ? static_cast<SIZE_T>(GetSize()) : 0);
-        HRESULT hr = m_pResource->Map(0, &readRange, &pData);
-        if (FAILED(hr))
-        {
-            return nullptr;
-        }
-        return pData;
-    }
-
-    void BufferD3D12::Unmap()
-    {
-        if (GetMemoryType() == RHIMemoryHeapType::Default)
-        {
-#if RHI_ENABLE_RESOURCE_INFO
-            ThrowErrorMessage("Failed to unmap default buffer");
-#endif
-            Core::ErrorCapture::Capture("Failed to unmap default buffer");
-            return;
-        }
-
-        D3D12_RANGE writeRange(0, 0);
-        m_pResource->Unmap(0, &writeRange);
     }
 }

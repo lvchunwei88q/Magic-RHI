@@ -9,15 +9,15 @@
 namespace RHI
 {
     // ==================================================== Buffer
-    class BufferVulkan : public RHIBuffer
+    class DefaultBufferVulkan : public RHIDefaultBuffer
     {
     public:
-        BufferVulkan(VkBuffer buffer,
-                     VmaAllocation allocation,
-                     VmaAllocator allocator,
-                     const BufferDesc& desc,
-                     const VkDevice* device)
-            : RHIBuffer(desc)
+        DefaultBufferVulkan(VkBuffer buffer,
+                            VmaAllocation allocation,
+                            VmaAllocator allocator,
+                            const BufferDesc& desc,
+                            const VkDevice* device)
+            : RHIDefaultBuffer(desc)
             , m_Buffer(buffer)
             , m_Allocation(allocation)
             , m_Allocator(allocator)
@@ -25,19 +25,78 @@ namespace RHI
         {
         }
 
-        ~BufferVulkan() override;
+        ~DefaultBufferVulkan() override;
 
         VkBuffer GetBuffer() const { return m_Buffer; }
-
-        void* Map() override;
-        void Unmap() override;
-
-        uint64_t GetGPUVirtualAddress() const;
 
     private:
         VkDevice GetDevice() const { return *m_Device; }
     private:
-        VkDescriptorType m_DescriptorType = VK_DESCRIPTOR_TYPE_MAX_ENUM;
+        VkBuffer m_Buffer;
+        VmaAllocation m_Allocation = VK_NULL_HANDLE;
+        VmaAllocator m_Allocator = VK_NULL_HANDLE;
+        const VkDevice* m_Device;
+    };
+
+    class UploadBufferVulkan : public RHIUploadBuffer
+    {
+    public:
+        UploadBufferVulkan(VkBuffer buffer,
+                           VmaAllocation allocation,
+                           VmaAllocator allocator,
+                           const BufferDesc& desc,
+                           const VkDevice* device)
+            : RHIUploadBuffer(desc)
+            , m_Buffer(buffer)
+            , m_Allocation(allocation)
+            , m_Allocator(allocator)
+            , m_Device(device)
+        {
+        }
+
+        ~UploadBufferVulkan() override;
+
+        VkBuffer GetBuffer() const { return m_Buffer; }
+
+        void* MapWrite(uint64_t offset = 0, uint64_t size = 0) override;
+        void UnmapWrite(uint64_t offset = 0, uint64_t size = 0) override;
+
+    private:
+        VkDevice GetDevice() const { return *m_Device; }
+    private:
+        VkBuffer m_Buffer;
+        VmaAllocation m_Allocation = VK_NULL_HANDLE;
+        VmaAllocator m_Allocator = VK_NULL_HANDLE;
+        const VkDevice* m_Device;
+        void* m_MappedData = nullptr;
+    };
+
+    class ReadbackBufferVulkan : public RHIReadbackBuffer
+    {
+    public:
+        ReadbackBufferVulkan(VkBuffer buffer,
+                             VmaAllocation allocation,
+                             VmaAllocator allocator,
+                             const BufferDesc& desc,
+                             const VkDevice* device)
+            : RHIReadbackBuffer(desc)
+            , m_Buffer(buffer)
+            , m_Allocation(allocation)
+            , m_Allocator(allocator)
+            , m_Device(device)
+        {
+        }
+
+        ~ReadbackBufferVulkan() override;
+
+        VkBuffer GetBuffer() const { return m_Buffer; }
+
+        const void* MapRead(uint64_t offset = 0, uint64_t size = 0) override;
+        void UnmapRead(uint64_t offset = 0, uint64_t size = 0) override;
+
+    private:
+        VkDevice GetDevice() const { return *m_Device; }
+    private:
         VkBuffer m_Buffer;
         VmaAllocation m_Allocation = VK_NULL_HANDLE;
         VmaAllocator m_Allocator = VK_NULL_HANDLE;
