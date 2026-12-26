@@ -7,8 +7,8 @@
 #include <RHI.h>
 
 // Creates a Default-heap buffer and uploads its initial content through an explicit
-// Upload-heap staging buffer + copy queue submission. This replaces the old implicit
-// InitialData upload that CreateBuffer used to perform.
+// Upload-heap staging buffer + copy queue submission. This replaces the removed implicit
+// initial-data upload path that buffer creation used to perform.
 inline std::shared_ptr<RHI::RHIDefaultBuffer> CreateDefaultBufferWithData(
     RHI::Device* device,
     const RHI::BufferDesc& desc,
