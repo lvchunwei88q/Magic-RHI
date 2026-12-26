@@ -86,7 +86,7 @@ namespace RHI
         }
     }
 
-    void CommandListD3D12::IASetVertexBuffers(uint32_t startSlot, uint32_t numBuffers, RHIVertexBuffer* const* ppBuffers, const uint64_t* pOffsets)
+    void CommandListD3D12::IASetVertexBuffers(uint32_t startSlot, uint32_t numBuffers, RHIBuffer* const* ppBuffers, const uint64_t* pOffsets)
     {
         std::vector<D3D12_VERTEX_BUFFER_VIEW> vertexBufferViews;
         vertexBufferViews.reserve(numBuffers);
@@ -99,17 +99,23 @@ namespace RHI
 
         for (uint32_t i = 0; i < numBuffers; ++i)
         {
-            BufferD3D12* dxBuffer = static_cast<BufferD3D12*>(ppBuffers[i]);
+            RHIBuffer* pBuffer = ppBuffers[i];
+            ThrowIf(pBuffer == nullptr, "Vertex buffer is null");
+            ThrowIf(pBuffer->GetMemoryType() == RHIMemoryHeapType::Readback,
+                "Vertex buffers cannot use the readback heap");
+
+            ID3D12Resource* pResource = GetD3D12BufferResource(pBuffer);
+            ThrowIf(pResource == nullptr, "Vertex buffer is not a D3D12 buffer");
 
             // Get the GPU virtual address of the buffer resource
-            D3D12_GPU_VIRTUAL_ADDRESS baseAddress = SafeCast<ID3D12Resource>(dxBuffer->GetResource())->GetGPUVirtualAddress();
-            UINT64 totalSize = dxBuffer->GetSize();
+            D3D12_GPU_VIRTUAL_ADDRESS baseAddress = pResource->GetGPUVirtualAddress();
+            UINT64 totalSize = pBuffer->GetSize();
             UINT64 offset = (pOffsets != nullptr) ? pOffsets[i] : 0;
 
             D3D12_VERTEX_BUFFER_VIEW view = {};
             // Set the buffer location, stride, and size for the vertex buffer view
             view.BufferLocation = baseAddress + offset; // If an offset is specified, start reading from the offset
-            view.StrideInBytes = dxBuffer->GetStride();
+            view.StrideInBytes = pBuffer->GetStride();
             view.SizeInBytes = (UINT)(totalSize - offset);
             vertexBufferViews.push_back(view);
         }
@@ -117,23 +123,26 @@ namespace RHI
         m_pCommandList->IASetVertexBuffers(startSlot, numBuffers, vertexBufferViews.data());
     }
 
-    void CommandListD3D12::IASetIndexBuffer(RHIIndexBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset)
+    void CommandListD3D12::IASetIndexBuffer(RHIBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset)
     {
         // nullptr used to mean "unbind" here, which Vulkan has no equivalent for. The RHI therefore
         // has no unbind contract: binding nothing is a caller error on both backends.
         ThrowIf(pIndexBuffer == nullptr, "Index buffer is null");
+        ThrowIf(pIndexBuffer->GetMemoryType() == RHIMemoryHeapType::Readback,
+            "Index buffers cannot use the readback heap");
 
-        BufferD3D12* dxBuffer = SafeCast<BufferD3D12>(pIndexBuffer);
+        ID3D12Resource* pResource = GetD3D12BufferResource(pIndexBuffer);
+        ThrowIf(pResource == nullptr, "Index buffer is not a D3D12 buffer");
 
         const UINT indexSize = (format == RHIIndexFormat::Uint16) ? 2u : 4u;
         ThrowIf(offset % indexSize != 0,
             "RHIIndexBuffer offset must be a multiple of the index size (" + std::to_string(indexSize) + " bytes)");
-        ThrowIf(offset >= dxBuffer->GetSize(), "RHIIndexBuffer offset is outside the buffer");
+        ThrowIf(offset >= pIndexBuffer->GetSize(), "RHIIndexBuffer offset is outside the buffer");
 
         D3D12_INDEX_BUFFER_VIEW view = {};
-        view.BufferLocation = SafeCast<ID3D12Resource>(dxBuffer->GetResource())->GetGPUVirtualAddress() + offset;
+        view.BufferLocation = pResource->GetGPUVirtualAddress() + offset;
         view.Format = ConvertIndexFormat(format);
-        view.SizeInBytes = (UINT)(dxBuffer->GetSize() - offset);
+        view.SizeInBytes = (UINT)(pIndexBuffer->GetSize() - offset);
         m_pCommandList->IASetIndexBuffer(&view);
     }
 }

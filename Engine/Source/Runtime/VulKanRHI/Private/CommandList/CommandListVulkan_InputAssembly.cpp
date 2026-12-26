@@ -66,7 +66,7 @@ namespace RHI
         // m_CurrentTopology = topology;
     }
 
-    void CommandListVulkan::IASetVertexBuffers(uint32_t startSlot, uint32_t numBuffers, RHIVertexBuffer* const* ppBuffers, const uint64_t* pOffsets)
+    void CommandListVulkan::IASetVertexBuffers(uint32_t startSlot, uint32_t numBuffers, RHIBuffer* const* ppBuffers, const uint64_t* pOffsets)
     {
         if (m_CommandBuffer == VK_NULL_HANDLE || ppBuffers == nullptr || numBuffers == 0)
             return;
@@ -90,7 +90,10 @@ namespace RHI
 
             if (ppBuffers[i] != nullptr)
             {
-                vkBuffers[i] = SafeCast<BufferVulkan>(ppBuffers[i])->GetBuffer();
+                ThrowIf(ppBuffers[i]->GetMemoryType() == RHIMemoryHeapType::Readback,
+                    "Vertex buffers cannot use the readback heap");
+                vkBuffers[i] = GetVulkanBufferHandle(ppBuffers[i]);
+                ThrowIf(vkBuffers[i] == VK_NULL_HANDLE, "Vertex buffer is not a Vulkan buffer");
             }
 
             if (vkBuffers[i] == VK_NULL_HANDLE)
@@ -118,11 +121,13 @@ namespace RHI
         vkCmdBindVertexBuffers(m_CommandBuffer, startSlot, bindingCount, vkBuffers, vkOffsets);
     }
 
-    void CommandListVulkan::IASetIndexBuffer(RHIIndexBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset)
+    void CommandListVulkan::IASetIndexBuffer(RHIBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset)
     {
         // There is no unbind in Vulkan, so a null buffer is a caller error instead of a reset.
         ThrowIf(m_CommandBuffer == VK_NULL_HANDLE, "Unable to bind an index buffer without an active command buffer");
         ThrowIf(pIndexBuffer == nullptr, "Index buffer is null");
+        ThrowIf(pIndexBuffer->GetMemoryType() == RHIMemoryHeapType::Readback,
+            "Index buffers cannot use the readback heap");
 
         const VkIndexType indexType = ConvertToVkIndexType(format);
         ThrowIf(indexType == VK_INDEX_TYPE_MAX_ENUM, "RHIIndexBuffer format is not a valid index format");
@@ -133,9 +138,10 @@ namespace RHI
         ThrowIf(offset % indexSize != 0,
             "RHIIndexBuffer offset must be a multiple of the index size (" + std::to_string(indexSize) + " bytes)");
 
-        BufferVulkan* vkBuffer = SafeCast<BufferVulkan>(pIndexBuffer);
-        ThrowIf(offset >= vkBuffer->GetSize(), "RHIIndexBuffer offset is outside the buffer");
+        const VkBuffer vkBuffer = GetVulkanBufferHandle(pIndexBuffer);
+        ThrowIf(vkBuffer == VK_NULL_HANDLE, "Index buffer is not a Vulkan buffer");
+        ThrowIf(offset >= pIndexBuffer->GetSize(), "RHIIndexBuffer offset is outside the buffer");
 
-        vkCmdBindIndexBuffer(m_CommandBuffer, vkBuffer->GetBuffer(), offset, indexType);
+        vkCmdBindIndexBuffer(m_CommandBuffer, vkBuffer, offset, indexType);
     }
 }
