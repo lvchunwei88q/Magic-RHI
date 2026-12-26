@@ -34,6 +34,38 @@ namespace RHI
             return true;
         }
 
+        // Resolve the native resource of any typed D3D12 buffer.
+        ID3D12Resource* GetD3D12BufferResource(const RHIBuffer* Buffer)
+        {
+            if (Buffer == nullptr)
+            {
+                return nullptr;
+            }
+
+            switch (Buffer->GetMemoryType())
+            {
+            case RHIMemoryHeapType::Default:
+                if (const auto* DxBuffer = dynamic_cast<const DefaultBufferD3D12*>(Buffer))
+                {
+                    return DxBuffer->GetResource();
+                }
+                break;
+            case RHIMemoryHeapType::Upload:
+                if (const auto* DxBuffer = dynamic_cast<const UploadBufferD3D12*>(Buffer))
+                {
+                    return DxBuffer->GetResource();
+                }
+                break;
+            case RHIMemoryHeapType::Readback:
+                if (const auto* DxBuffer = dynamic_cast<const ReadbackBufferD3D12*>(Buffer))
+                {
+                    return DxBuffer->GetResource();
+                }
+                break;
+            }
+            return nullptr;
+        }
+
         // Resolve the byte range of a buffer view; SizeInBytes == 0 means the remaining size.
         bool ResolveBufferViewRange(const char* FunctionName,
                                     const RHIBuffer* Buffer,
@@ -474,15 +506,15 @@ namespace RHI
             return false;
         }
 
-        const BufferD3D12* DxBuffer = SafeCast<BufferD3D12>(Desc.Buffer);
-        if (DxBuffer == nullptr || DxBuffer->GetResource() == nullptr)
+        ID3D12Resource* DxResource = GetD3D12BufferResource(Desc.Buffer);
+        if (DxResource == nullptr)
         {
             Core::ErrorCapture::Capture(std::string(FunctionName) + ": buffer is null or not a D3D12 buffer");
             return false;
         }
 
         uint64_t ResolvedSize = 0;
-        if (!ResolveBufferViewRange(FunctionName, DxBuffer, Desc.Offset, Desc.SizeInBytes, ResolvedSize))
+        if (!ResolveBufferViewRange(FunctionName, Desc.Buffer, Desc.Offset, Desc.SizeInBytes, ResolvedSize))
         {
             return false;
         }
@@ -506,7 +538,7 @@ namespace RHI
         }
 
         D3D12_CONSTANT_BUFFER_VIEW_DESC ViewDesc{};
-        ViewDesc.BufferLocation = DxBuffer->GetResource()->GetGPUVirtualAddress() + Desc.Offset;
+        ViewDesc.BufferLocation = DxResource->GetGPUVirtualAddress() + Desc.Offset;
         ViewDesc.SizeInBytes = static_cast<UINT>(ResolvedSize);
         m_Device->CreateConstantBufferView(&ViewDesc, Handle);
         return true;
@@ -544,15 +576,15 @@ namespace RHI
 
         if (bHasBuffer)
         {
-            const BufferD3D12* DxBuffer = SafeCast<BufferD3D12>(Desc.Buffer);
-            if (DxBuffer == nullptr || DxBuffer->GetResource() == nullptr)
+            ID3D12Resource* DxResource = GetD3D12BufferResource(Desc.Buffer);
+            if (DxResource == nullptr)
             {
                 Core::ErrorCapture::Capture(std::string(FunctionName) + ": buffer is not a D3D12 buffer");
                 return false;
             }
 
             BufferViewLayout Layout{};
-            if (!ResolveBufferViewLayout(FunctionName, DxBuffer, Desc.Offset, Desc.SizeInBytes, Layout))
+            if (!ResolveBufferViewLayout(FunctionName, Desc.Buffer, Desc.Offset, Desc.SizeInBytes, Layout))
             {
                 return false;
             }
@@ -566,7 +598,7 @@ namespace RHI
             ViewDesc.Buffer.NumElements = static_cast<UINT>(Layout.NumElements);
             ViewDesc.Buffer.StructureByteStride = Layout.Stride;
             ViewDesc.Buffer.Flags = Layout.bRaw ? D3D12_BUFFER_SRV_FLAG_RAW : D3D12_BUFFER_SRV_FLAG_NONE;
-            m_Device->CreateShaderResourceView(DxBuffer->GetResource(), &ViewDesc, Handle);
+            m_Device->CreateShaderResourceView(DxResource, &ViewDesc, Handle);
             return true;
         }
 
@@ -623,15 +655,15 @@ namespace RHI
 
         if (bHasBuffer)
         {
-            const BufferD3D12* DxBuffer = SafeCast<BufferD3D12>(Desc.Buffer);
-            if (DxBuffer == nullptr || DxBuffer->GetResource() == nullptr)
+            ID3D12Resource* DxResource = GetD3D12BufferResource(Desc.Buffer);
+            if (DxResource == nullptr)
             {
                 Core::ErrorCapture::Capture(std::string(FunctionName) + ": buffer is not a D3D12 buffer");
                 return false;
             }
 
             BufferViewLayout Layout{};
-            if (!ResolveBufferViewLayout(FunctionName, DxBuffer, Desc.Offset, Desc.SizeInBytes, Layout))
+            if (!ResolveBufferViewLayout(FunctionName, Desc.Buffer, Desc.Offset, Desc.SizeInBytes, Layout))
             {
                 return false;
             }
@@ -644,7 +676,7 @@ namespace RHI
             ViewDesc.Buffer.NumElements = static_cast<UINT>(Layout.NumElements);
             ViewDesc.Buffer.StructureByteStride = Layout.Stride;
             ViewDesc.Buffer.Flags = Layout.bRaw ? D3D12_BUFFER_UAV_FLAG_RAW : D3D12_BUFFER_UAV_FLAG_NONE;
-            m_Device->CreateUnorderedAccessView(DxBuffer->GetResource(), nullptr, &ViewDesc, Handle);
+            m_Device->CreateUnorderedAccessView(DxResource, nullptr, &ViewDesc, Handle);
             return true;
         }
 

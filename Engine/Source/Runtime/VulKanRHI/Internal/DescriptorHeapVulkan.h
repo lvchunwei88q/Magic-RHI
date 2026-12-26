@@ -50,7 +50,7 @@ namespace RHI
 
         // Validate the byte range and alignment, then write one uniform / storage buffer descriptor.
         bool WriteBufferDescriptor(const char* FunctionName, const RHIDescriptorSlot& Slot,
-                                   const BufferVulkan* Buffer, uint64_t Offset, uint64_t SizeInBytes);
+                                   const RHIBuffer* Buffer, uint64_t Offset, uint64_t SizeInBytes);
 
         // 校验纹理和视图描述，并为请求的范围创建对应的 VkImageView。
         bool CreateTextureImageView(const char* FunctionName, const TextureVulkan* Texture,
