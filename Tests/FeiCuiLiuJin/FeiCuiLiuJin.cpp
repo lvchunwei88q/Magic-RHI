@@ -13,6 +13,7 @@
 #include <RHI.h>
 #include <Subsystem/Subsystem.h>
 
+#include "../Common/TestBufferUtils.h"
 #include "../Common/TestFramework.h"
 #include "../Common/TestPaths.h"
 #include "../Common/TestWindow.h"
@@ -139,10 +140,8 @@ void TestFeiCuiLiuJin()
         RHI::BufferDesc VertexDesc;
         VertexDesc.SizeInBytes = sizeof(kVertices);
         VertexDesc.Stride      = sizeof(Vertex);
-        VertexDesc.InitialData = kVertices;
-        VertexDesc.MemoryType  = RHI::RHIMemoryHeapType::Default;
         VertexDesc.BindFlags   = RHI::BufferBindFlag::VertexBuffer;
-        auto VertexBuffer = Device->CreateBuffer(VertexDesc);
+        auto VertexBuffer = CreateDefaultBufferWithData(Device.get(), VertexDesc, kVertices, sizeof(kVertices));
         ASSERT_TRUE(VertexBuffer != nullptr, "vertex buffer created");
 
         // b0: float2 resolution + float time + one padding slot, four 32-bit constants in total.
@@ -233,7 +232,7 @@ void TestFeiCuiLiuJin()
             const float Constants[4] = { Width, Height, Seconds, 0.0f };
             CommandList->SetGraphicsRoot32BitConstants(0, 4, Constants, 0);
             CommandList->IASetPrimitiveTopology(RHI::RHIPrimitiveTopology::TriangleList);
-            RHI::RHIVertexBuffer* RawBuffers[] = { VertexBuffer.get() };
+            RHI::RHIBuffer* RawBuffers[] = { VertexBuffer.get() };
             CommandList->IASetVertexBuffers(0, 1, RawBuffers, 0);
             CommandList->Draw(3, 0);
 

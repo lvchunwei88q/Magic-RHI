@@ -8,6 +8,7 @@
 #include <RHI.h>
 #include <Subsystem/Subsystem.h>
 
+#include "../Common/TestBufferUtils.h"
 #include "../Common/TestFramework.h"
 #include "../Common/TestPaths.h"
 
@@ -84,20 +85,16 @@ namespace
         RHI::BufferDesc vbDesc{};
         vbDesc.SizeInBytes = sizeof(vertices);
         vbDesc.Stride = sizeof(Vertex);
-        vbDesc.InitialData = vertices;
-        vbDesc.MemoryType = RHI::RHIMemoryHeapType::Default;
         vbDesc.BindFlags = RHI::BufferBindFlag::VertexBuffer;
-        auto vertexBuffer = device->CreateBuffer(vbDesc);
+        auto vertexBuffer = CreateDefaultBufferWithData(device.get(), vbDesc, vertices, sizeof(vertices));
         ASSERT_TRUE(vertexBuffer != nullptr, "offscreen vertex buffer creation");
 
         uint16_t indices[3] = { 0, 1, 2 };
         RHI::BufferDesc ibDesc{};
         ibDesc.SizeInBytes = sizeof(indices);
         ibDesc.Stride = sizeof(uint16_t);
-        ibDesc.InitialData = indices;
-        ibDesc.MemoryType = RHI::RHIMemoryHeapType::Default;
         ibDesc.BindFlags = RHI::BufferBindFlag::IndexBuffer;
-        auto indexBuffer = device->CreateBuffer(ibDesc);
+        auto indexBuffer = CreateDefaultBufferWithData(device.get(), ibDesc, indices, sizeof(indices));
         ASSERT_TRUE(indexBuffer != nullptr, "offscreen index buffer creation");
 
         std::vector<RHI::InputElementDesc> inputLayout = {
@@ -190,7 +187,7 @@ namespace
         list->RSSetScissorRects(1, &scissorRect);
 
         list->IASetPrimitiveTopology(RHI::RHIPrimitiveTopology::TriangleList);
-        RHI::RHIVertexBuffer* rawBuffers[] = { vertexBuffer.get() };
+        RHI::RHIBuffer* rawBuffers[] = { vertexBuffer.get() };
         list->IASetVertexBuffers(0, 1, rawBuffers, 0);
         list->IASetIndexBuffer(indexBuffer.get(), RHI::RHIIndexFormat::Uint16, 0);
         list->DrawIndexed(3, 0, 0);

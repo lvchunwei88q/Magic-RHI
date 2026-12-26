@@ -48,9 +48,8 @@ namespace
 
         RHI::BufferDesc bufferDesc{};
         bufferDesc.SizeInBytes = 64;
-        bufferDesc.MemoryType = RHI::RHIMemoryHeapType::Readback;
 
-        auto buffer = device->CreateBuffer(bufferDesc);
+        auto buffer = device->CreateReadbackBuffer(bufferDesc);
         ASSERT_TRUE(buffer, "create readback buffer");
 
         // Explicit resource memory pools. Only creation/destruction is covered for
@@ -179,21 +178,21 @@ namespace
         RHI::BufferDesc constantDesc{};
         constantDesc.SizeInBytes = 1024;
         constantDesc.BindFlags = RHI::BufferBindFlag::ConstantBuffer;
-        auto constantBuffer = device->CreateBuffer(constantDesc);
+        auto constantBuffer = device->CreateDefaultBuffer(constantDesc);
         ASSERT_TRUE(constantBuffer, "create constant buffer");
 
         RHI::BufferDesc rawDesc{};
         rawDesc.SizeInBytes = 1024;
         rawDesc.Stride = 0;
         rawDesc.BindFlags = RHI::BufferBindFlag::ShaderResource | RHI::BufferBindFlag::UnorderedAccess;
-        auto rawBuffer = device->CreateBuffer(rawDesc);
+        auto rawBuffer = device->CreateDefaultBuffer(rawDesc);
         ASSERT_TRUE(rawBuffer, "create raw storage buffer");
 
         RHI::BufferDesc structuredDesc{};
         structuredDesc.SizeInBytes = 1024;
         structuredDesc.Stride = 16;
         structuredDesc.BindFlags = RHI::BufferBindFlag::ShaderResource | RHI::BufferBindFlag::UnorderedAccess;
-        auto structuredBuffer = device->CreateBuffer(structuredDesc);
+        auto structuredBuffer = device->CreateDefaultBuffer(structuredDesc);
         ASSERT_TRUE(structuredBuffer, "create structured storage buffer");
 
         RHI::TextureDesc color2DDesc{};
@@ -454,9 +453,9 @@ namespace
             return descriptorHeap->CreateShaderResourceView(srv2DSlot, badDesc);
         }, "texture SRV rejects a view format that differs from the texture format");
 
-        device->DeleteBuffer(constantBuffer);
-        device->DeleteBuffer(rawBuffer);
-        device->DeleteBuffer(structuredBuffer);
+        device->DeleteDefaultBuffer(constantBuffer);
+        device->DeleteDefaultBuffer(rawBuffer);
+        device->DeleteDefaultBuffer(structuredBuffer);
         device->DeleteTexture(color2D);
         device->DeleteTexture(colorArray);
         device->DeleteTexture(color3D);

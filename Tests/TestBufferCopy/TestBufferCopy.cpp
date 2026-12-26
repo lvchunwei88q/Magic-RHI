@@ -5,6 +5,7 @@
 #include <RHI.h>
 #include <Subsystem/Subsystem.h>
 
+#include "../Common/TestBufferUtils.h"
 #include "../Common/TestFramework.h"
 
 namespace
@@ -26,14 +27,12 @@ namespace
 
         RHI::BufferDesc sourceDesc{};
         sourceDesc.SizeInBytes = data.size();
-        sourceDesc.InitialData = data.data();
-        auto source = device->CreateBuffer(sourceDesc);
+        auto source = CreateDefaultBufferWithData(device.get(), sourceDesc, data.data(), data.size());
         ASSERT_TRUE(source);
 
         RHI::BufferDesc readbackDesc{};
         readbackDesc.SizeInBytes = destinationOffset + partialSize;
-        readbackDesc.MemoryType = RHI::RHIMemoryHeapType::Readback;
-        auto readback = device->CreateBuffer(readbackDesc);
+        auto readback = device->CreateReadbackBuffer(readbackDesc);
         ASSERT_TRUE(readback);
 
         auto* queue = device->GetBasicCommandQueue(RHI::RHICmdType::Copy);
@@ -48,9 +47,8 @@ namespace
         barrier.ResourceType = RHI::BarrierResourceType::Buffer;
         barrier.Transition.pResource = source.get();
         barrier.Transition.Subresource = UINT32_MAX;
-        // D3D12 upload returns the buffer to Common. Vulkan leaves it after a transfer write.
-        barrier.Transition.StateBefore = backend == RHI::RHIType::D3D12
-            ? RHI::RHIResourceState::Common : RHI::RHIResourceState::CopyDest;
+        // The staging upload helper leaves the source buffer in Common on both backends.
+        barrier.Transition.StateBefore = RHI::RHIResourceState::Common;
         barrier.Transition.StateAfter = RHI::RHIResourceState::CopySource;
         list->ResourceBarrier(1, &barrier);
         list->CopyBufferRegion(readback.get(), 0, source.get(), 0, data.size());
@@ -59,13 +57,13 @@ namespace
         queue->ExecuteCommandLists({list});
         queue->WaitForGPU();
 
-        const auto* bytes = static_cast<const uint8_t*>(readback->Map());
+        const auto* bytes = static_cast<const uint8_t*>(readback->MapRead());
         ASSERT_TRUE(bytes);
         for (size_t i = 0; i < data.size(); ++i)
             EXPECT_EQ(bytes[i], data[i]);
         for (size_t i = 0; i < partialSize; ++i)
             EXPECT_EQ(bytes[destinationOffset + i], data[sourceOffset + i]);
-        readback->Unmap();
+        readback->UnmapRead();
     }
 
     void TestBufferCopy()

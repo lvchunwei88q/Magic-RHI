@@ -8,6 +8,7 @@
 #include <RHI.h>
 #include <IO.h>
 
+#include "../Common/TestBufferUtils.h"
 #include "../Common/TestFramework.h"
 #include "../Common/TestPaths.h"
 #include "../Common/TestWindow.h"
@@ -113,10 +114,9 @@ void RunHelloTriangleTest(RHI::RHIType type)
         RHI::BufferDesc vbdesc;
         vbdesc.SizeInBytes = sizeof(Vertex) * 3;
         vbdesc.Stride = sizeof(Vertex);
-        vbdesc.InitialData = tvertices;
-        vbdesc.MemoryType = RHI::RHIMemoryHeapType::Default;
         vbdesc.BindFlags = RHI::BufferBindFlag::VertexBuffer;
-        std::shared_ptr<RHI::RHIVertexBuffer> vertexBuffer = device->CreateBuffer(vbdesc);
+        std::shared_ptr<RHI::RHIDefaultBuffer> vertexBuffer = CreateDefaultBufferWithData(
+            device.get(), vbdesc, tvertices, sizeof(tvertices));
         
         ASSERT_TRUE(vertexBuffer != nullptr);
         std::cout << "VertexBuffer created successfully!" << std::endl;
@@ -127,10 +127,9 @@ void RunHelloTriangleTest(RHI::RHIType type)
         RHI::BufferDesc ibdesc;
         ibdesc.SizeInBytes = sizeof(indices);
         ibdesc.Stride = sizeof(uint16_t);
-        ibdesc.InitialData = indices;
-        ibdesc.MemoryType = RHI::RHIMemoryHeapType::Default;
         ibdesc.BindFlags = RHI::BufferBindFlag::IndexBuffer;
-        std::shared_ptr<RHI::RHIIndexBuffer> indexBuffer = device->CreateBuffer(ibdesc);
+        std::shared_ptr<RHI::RHIDefaultBuffer> indexBuffer = CreateDefaultBufferWithData(
+            device.get(), ibdesc, indices, sizeof(indices));
 
         ASSERT_TRUE(indexBuffer != nullptr);
         std::cout << "IndexBuffer created successfully!" << std::endl;
@@ -317,7 +316,7 @@ void RunHelloTriangleTest(RHI::RHIType type)
 
                 cl->IASetPrimitiveTopology(RHI::RHIPrimitiveTopology::TriangleList);
 
-                RHI::RHIVertexBuffer* pRawBuffers[] = { vertexBuffer.get() };
+                RHI::RHIBuffer* pRawBuffers[] = { vertexBuffer.get() };
                 cl->IASetVertexBuffers(0, 1, pRawBuffers, 0);
 
                 RHI::RHIViewport viewport = { 0.0f, 0.0f, (float)swapChain->GetWidth(), (float)swapChain->GetHeight(), 0.0f, 1.0f };
