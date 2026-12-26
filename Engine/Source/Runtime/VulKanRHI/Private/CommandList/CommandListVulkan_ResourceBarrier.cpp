@@ -76,9 +76,14 @@ namespace RHI
                 }
                 else if (rhiBarrier.ResourceType == BarrierResourceType::Buffer)
                 {
+                    ThrowIf(trans.pResource == nullptr || trans.pResource->GetType() != RRT_Buffer,
+                        "ResourceBarrier: resource is not a buffer");
+                    const VkBuffer buffer = GetVulkanBufferHandle(static_cast<RHIBuffer*>(trans.pResource));
+                    ThrowIf(buffer == VK_NULL_HANDLE, "ResourceBarrier: buffer is not a Vulkan buffer");
+
                     VkBufferMemoryBarrier bufferBarrier{};
                     bufferBarrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
-                    bufferBarrier.buffer = SafeCast<BufferVulkan>(trans.pResource)->GetBuffer();
+                    bufferBarrier.buffer = buffer;
                     bufferBarrier.srcAccessMask = srcAccess;
                     bufferBarrier.dstAccessMask = dstAccess;
                     bufferBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;

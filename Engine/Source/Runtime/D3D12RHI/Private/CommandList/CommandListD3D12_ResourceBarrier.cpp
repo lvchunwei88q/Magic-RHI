@@ -28,7 +28,11 @@ namespace RHI
                 }
                 case BarrierResourceType::Buffer:
                 {
-                    return SafeCast<BufferD3D12>(pResource)->GetResource();
+                    ThrowIf(pResource == nullptr || pResource->GetType() != RRT_Buffer,
+                        "ResourceBarrier: resource is not a buffer");
+                    ID3D12Resource* pBufferResource = GetD3D12BufferResource(static_cast<RHIBuffer*>(pResource));
+                    ThrowIf(pBufferResource == nullptr, "ResourceBarrier: buffer is not a D3D12 buffer");
+                    return pBufferResource;
                 }
                 default:
                 {
