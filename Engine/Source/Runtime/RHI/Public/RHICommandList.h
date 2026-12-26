@@ -324,7 +324,7 @@ namespace RHI
          * @param ppBuffers
          * @param pOffsets
          */
-        virtual void IASetVertexBuffers(uint32_t startSlot, uint32_t numBuffers, RHIVertexBuffer* const* ppBuffers, const uint64_t* pOffsets = nullptr) = 0;
+        virtual void IASetVertexBuffers(uint32_t startSlot, uint32_t numBuffers, RHIBuffer* const* ppBuffers, const uint64_t* pOffsets = nullptr) = 0;
         /**
          * @brief Binds the index buffer every subsequent DrawIndexed resolves its indices from.
          *
@@ -336,7 +336,7 @@ namespace RHI
          * @param offset       Byte offset of the first index inside the buffer. Must be a multiple of
          *                     the index size (2 for Uint16, 4 for Uint32) and inside the buffer.
          */
-        virtual void IASetIndexBuffer(RHIIndexBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset = 0) = 0;
+        virtual void IASetIndexBuffer(RHIBuffer* pIndexBuffer, RHIIndexFormat format, uint64_t offset = 0) = 0;
 
         // Rasterizer
         /**
