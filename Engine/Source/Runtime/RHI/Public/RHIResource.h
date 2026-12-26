@@ -111,10 +111,6 @@ namespace RHI
         RHIMemoryHeapType MemoryType;
     };
 
-    // Type alias
-    using RHIVertexBuffer = RHIBuffer;
-    using RHIIndexBuffer = RHIBuffer;
-
     class RHI_API RHIDefaultBuffer : public RHIBuffer
     {
     public:
