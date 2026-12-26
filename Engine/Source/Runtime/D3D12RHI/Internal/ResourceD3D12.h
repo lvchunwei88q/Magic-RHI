@@ -90,6 +90,9 @@ namespace RHI
         ID3D12Device* m_Device;
     };
 
+    // Resolve the native resource of any typed D3D12 buffer.
+    ID3D12Resource* GetD3D12BufferResource(const RHIBuffer* Buffer);
+
     class TextureD3D12 : public RHITexture
     {
     public:

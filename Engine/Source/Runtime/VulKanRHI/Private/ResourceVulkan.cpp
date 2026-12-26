@@ -131,6 +131,38 @@ namespace RHI
         }
     }
 
+    // Resolve the native handle of any typed Vulkan buffer.
+    VkBuffer GetVulkanBufferHandle(const RHIBuffer* Buffer)
+    {
+        if (Buffer == nullptr)
+        {
+            return VK_NULL_HANDLE;
+        }
+
+        switch (Buffer->GetMemoryType())
+        {
+        case RHIMemoryHeapType::Default:
+            if (const auto* VulkanBuffer = dynamic_cast<const DefaultBufferVulkan*>(Buffer))
+            {
+                return VulkanBuffer->GetBuffer();
+            }
+            break;
+        case RHIMemoryHeapType::Upload:
+            if (const auto* VulkanBuffer = dynamic_cast<const UploadBufferVulkan*>(Buffer))
+            {
+                return VulkanBuffer->GetBuffer();
+            }
+            break;
+        case RHIMemoryHeapType::Readback:
+            if (const auto* VulkanBuffer = dynamic_cast<const ReadbackBufferVulkan*>(Buffer))
+            {
+                return VulkanBuffer->GetBuffer();
+            }
+            break;
+        }
+        return VK_NULL_HANDLE;
+    }
+
     // =====================================================================
     // TextureVulkan
 

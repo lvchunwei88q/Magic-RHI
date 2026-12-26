@@ -85,6 +85,38 @@ namespace RHI
         m_pResource->Unmap(0, &writeRange);
     }
 
+    // Resolve the native resource of any typed D3D12 buffer.
+    ID3D12Resource* GetD3D12BufferResource(const RHIBuffer* Buffer)
+    {
+        if (Buffer == nullptr)
+        {
+            return nullptr;
+        }
+
+        switch (Buffer->GetMemoryType())
+        {
+        case RHIMemoryHeapType::Default:
+            if (const auto* DxBuffer = dynamic_cast<const DefaultBufferD3D12*>(Buffer))
+            {
+                return DxBuffer->GetResource();
+            }
+            break;
+        case RHIMemoryHeapType::Upload:
+            if (const auto* DxBuffer = dynamic_cast<const UploadBufferD3D12*>(Buffer))
+            {
+                return DxBuffer->GetResource();
+            }
+            break;
+        case RHIMemoryHeapType::Readback:
+            if (const auto* DxBuffer = dynamic_cast<const ReadbackBufferD3D12*>(Buffer))
+            {
+                return DxBuffer->GetResource();
+            }
+            break;
+        }
+        return nullptr;
+    }
+
     // ==================================================== TextureD3D12
     TextureD3D12::~TextureD3D12()
     {

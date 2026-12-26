@@ -104,6 +104,9 @@ namespace RHI
         void* m_MappedData = nullptr;
     };
 
+    // Resolve the native handle of any typed Vulkan buffer.
+    VkBuffer GetVulkanBufferHandle(const RHIBuffer* Buffer);
+
     // ==================================================== Texture
     class TextureVulkan : public RHITexture
     {
