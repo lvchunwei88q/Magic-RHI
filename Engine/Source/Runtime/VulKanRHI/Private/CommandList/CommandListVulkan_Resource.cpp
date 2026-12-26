@@ -34,12 +34,16 @@ namespace RHI
         // ------------------------------------------------------------
         if (dstType == RRT_Buffer && srcType == RRT_Buffer)
         {
-            BufferVulkan* dstBuffer = static_cast<BufferVulkan*>(pDstResource);
-            BufferVulkan* srcBuffer = static_cast<BufferVulkan*>(pSrcResource);
+            RHIBuffer* pDstBuffer = static_cast<RHIBuffer*>(pDstResource);
+            RHIBuffer* pSrcBuffer = static_cast<RHIBuffer*>(pSrcResource);
+            const VkBuffer dstBuffer = GetVulkanBufferHandle(pDstBuffer);
+            const VkBuffer srcBuffer = GetVulkanBufferHandle(pSrcBuffer);
+            ThrowIf(dstBuffer == VK_NULL_HANDLE || srcBuffer == VK_NULL_HANDLE,
+                "CommandListVulkan::CopyResource: buffer is not a Vulkan buffer");
 
-            VkDeviceSize dstSize = (VkDeviceSize)dstBuffer->GetSize();
-            VkDeviceSize srcSize = (VkDeviceSize)srcBuffer->GetSize();
-            VkDeviceSize copySize = dstSize < srcSize ? dstSize : srcSize;
+            const VkDeviceSize dstSize = static_cast<VkDeviceSize>(pDstBuffer->GetSize());
+            const VkDeviceSize srcSize = static_cast<VkDeviceSize>(pSrcBuffer->GetSize());
+            const VkDeviceSize copySize = dstSize < srcSize ? dstSize : srcSize;
 
             VkBufferCopy copyRegion{};
             copyRegion.srcOffset = 0;
@@ -48,8 +52,8 @@ namespace RHI
 
             vkCmdCopyBuffer(
                 m_CommandBuffer,
-                srcBuffer->GetBuffer(),
-                dstBuffer->GetBuffer(),
+                srcBuffer,
+                dstBuffer,
                 1, &copyRegion);
             return;
         }
@@ -103,8 +107,11 @@ namespace RHI
         // ------------------------------------------------------------
         if (dstType == RRT_Texture && srcType == RRT_Buffer)
         {
-            TextureVulkan* dstTex = static_cast<TextureVulkan*>(pDstResource);
-            BufferVulkan*  srcBuf = static_cast<BufferVulkan*>(pSrcResource);
+            TextureVulkan* dstTex = SafeCast<TextureVulkan>(pDstResource);
+            ThrowIf(dstTex == nullptr, "CommandListVulkan::CopyResource: destination is not a Vulkan texture");
+            RHIBuffer* pSrcBuffer = static_cast<RHIBuffer*>(pSrcResource);
+            const VkBuffer srcBuffer = GetVulkanBufferHandle(pSrcBuffer);
+            ThrowIf(srcBuffer == VK_NULL_HANDLE, "CommandListVulkan::CopyResource: source is not a Vulkan buffer");
 
             const TextureDesc& dstDesc = dstTex->GetDesc();
             VkImageAspectFlags aspectMask = GetImageAspectMask(dstDesc.Format);
@@ -124,7 +131,7 @@ namespace RHI
 
             vkCmdCopyBufferToImage(
                 m_CommandBuffer,
-                srcBuf->GetBuffer(),
+                srcBuffer,
                 dstTex->GetImage(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                 1, &copyRegion);
             return;
@@ -135,8 +142,11 @@ namespace RHI
         // ------------------------------------------------------------
         if (dstType == RRT_Buffer && srcType == RRT_Texture)
         {
-            BufferVulkan*  dstBuf = static_cast<BufferVulkan*>(pDstResource);
-            TextureVulkan* srcTex = static_cast<TextureVulkan*>(pSrcResource);
+            RHIBuffer* pDstBuffer = static_cast<RHIBuffer*>(pDstResource);
+            const VkBuffer dstBuffer = GetVulkanBufferHandle(pDstBuffer);
+            ThrowIf(dstBuffer == VK_NULL_HANDLE, "CommandListVulkan::CopyResource: destination is not a Vulkan buffer");
+            TextureVulkan* srcTex = SafeCast<TextureVulkan>(pSrcResource);
+            ThrowIf(srcTex == nullptr, "CommandListVulkan::CopyResource: source is not a Vulkan texture");
 
             const TextureDesc& srcDesc = srcTex->GetDesc();
             VkImageAspectFlags aspectMask = GetImageAspectMask(srcDesc.Format);
@@ -157,7 +167,7 @@ namespace RHI
             vkCmdCopyImageToBuffer(
                 m_CommandBuffer,
                 srcTex->GetImage(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                dstBuf->GetBuffer(),
+                dstBuffer,
                 1, &copyRegion);
             return;
         }
@@ -170,8 +180,10 @@ namespace RHI
         if (!pDstBuffer || !pSrcBuffer || numBytes == 0)
             return;
 
-        BufferVulkan* dxDstBuffer = static_cast<BufferVulkan*>(pDstBuffer);
-        BufferVulkan* dxSrcBuffer = static_cast<BufferVulkan*>(pSrcBuffer);
+        const VkBuffer dstBuffer = GetVulkanBufferHandle(pDstBuffer);
+        const VkBuffer srcBuffer = GetVulkanBufferHandle(pSrcBuffer);
+        ThrowIf(dstBuffer == VK_NULL_HANDLE || srcBuffer == VK_NULL_HANDLE,
+            "CommandListVulkan::CopyBufferRegion: buffer is not a Vulkan buffer");
 
         VkBufferCopy copyRegion{};
         copyRegion.srcOffset = (VkDeviceSize)srcOffset;
@@ -180,8 +192,8 @@ namespace RHI
 
         vkCmdCopyBuffer(
             m_CommandBuffer,
-            dxSrcBuffer->GetBuffer(),
-            dxDstBuffer->GetBuffer(),
+            srcBuffer,
+            dstBuffer,
             1, &copyRegion);
 
         if (pDstBuffer->GetMemoryType() == RHIMemoryHeapType::Readback)
@@ -192,7 +204,7 @@ namespace RHI
             barrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
             barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
             barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            barrier.buffer = dxDstBuffer->GetBuffer();
+            barrier.buffer = dstBuffer;
             barrier.offset = dstOffset;
             barrier.size = numBytes;
             vkCmdPipelineBarrier(m_CommandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
