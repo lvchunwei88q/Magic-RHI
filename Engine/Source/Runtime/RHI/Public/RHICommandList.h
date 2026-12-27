@@ -288,6 +288,31 @@ namespace RHI
     // By default, we use non-constant pointers, but that doesn't mean the actual subclass being pointed to is constant.
     using RHICommandPoolPtr = RHICommandPool*;
 
+    /**
+     * @brief Describes a copy between a buffer and a texture.
+     *
+     * A zero Width / Height / Depth selects the full extent of the corresponding mip level.
+     * X / Y / Z are offsets within the texture.
+     * BufferOffset, RowPitch, and SlicePitch are expressed in bytes.
+     */
+    struct RHITextureCopyDesc
+    {
+        uint32_t MipLevel = 0;
+        uint32_t BaseArrayLayer = 0;
+        uint32_t LayerCount = 1;
+
+        uint32_t X = 0;
+        uint32_t Y = 0;
+        uint32_t Z = 0;
+        uint32_t Width = 0;
+        uint32_t Height = 0;
+        uint32_t Depth = 0;
+
+        uint64_t BufferOffset = 0;
+        uint32_t RowPitch = 0;
+        uint32_t SlicePitch = 0;
+    };
+
     class RHI_API RHICommandList
     {
     public:
@@ -438,18 +463,41 @@ namespace RHI
 
         // Resource operation
         /**
-         * @brief
-         * @param pDstResource
-         * @param pSrcResource
+         * @brief Copies an entire buffer.
+         *
+         * The source and destination buffers must have the same size, and the heap type
+         * direction must be valid. The caller is responsible for transitioning resource states
+         * before recording the copy.
          */
-        virtual void CopyResource(RHIResource* pDstResource, RHIResource* pSrcResource) = 0;
+        virtual void CopyBufferToBuffer(RHIBuffer* pDstBuffer, RHIBuffer* pSrcBuffer) = 0;
         /**
-         * @brief
-         * @param pDstBuffer
-         * @param dstOffset
-         * @param pSrcBuffer
-         * @param srcOffset
-         * @param numBytes
+         * @brief Copies a buffer into a texture.
+         *
+         * The destination texture must have TextureUsage::CopyDest. desc describes the layout
+         * between the source buffer and the destination texture.
+         */
+        virtual void CopyBufferToTexture(RHITexture* pDstTexture, RHIBuffer* pSrcBuffer, const RHITextureCopyDesc& desc) = 0;
+        /**
+         * @brief Copies a texture into a buffer.
+         *
+         * The source texture must have TextureUsage::CopySource. desc describes the layout
+         * between the source texture and the destination buffer.
+         */
+        virtual void CopyTextureToBuffer(RHIBuffer* pDstBuffer, RHITexture* pSrcTexture, const RHITextureCopyDesc& desc) = 0;
+        /**
+         * @brief Copies an entire texture.
+         *
+         * The source and destination textures must have the same format, dimensions, mip count,
+         * array layer count, and sample count. The source texture must have
+         * TextureUsage::CopySource, and the destination texture must have TextureUsage::CopyDest.
+         */
+        virtual void CopyTextureToTexture(RHITexture* pDstTexture, RHITexture* pSrcTexture) = 0;
+        /**
+         * @brief Copies a buffer region.
+         *
+         * Copies [srcOffset, srcOffset + numBytes) from the source buffer to
+         * [dstOffset, dstOffset + numBytes) in the destination buffer. Buffers only, and the
+         * heap type direction must be valid.
          */
         virtual void CopyBufferRegion(RHIBuffer* pDstBuffer, uint64_t dstOffset, RHIBuffer* pSrcBuffer, uint64_t srcOffset, uint64_t numBytes) = 0;
 
