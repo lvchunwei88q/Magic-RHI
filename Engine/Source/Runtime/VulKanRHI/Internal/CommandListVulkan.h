@@ -92,7 +92,10 @@ namespace RHI
         virtual void ClearDepthStencilView(class RHIDepthStencilView* pView, RHIClearFlags clearFlags, float depth, uint8_t stencil) override;
 
         // Resource operation
-        virtual void CopyResource(RHIResource* pDstResource, RHIResource* pSrcResource) override;
+        virtual void CopyBufferToBuffer(RHIBuffer* pDstBuffer, RHIBuffer* pSrcBuffer) override;
+        virtual void CopyBufferToTexture(RHITexture* pDstTexture, RHIBuffer* pSrcBuffer, const RHITextureCopyDesc& desc) override;
+        virtual void CopyTextureToBuffer(RHIBuffer* pDstBuffer, RHITexture* pSrcTexture, const RHITextureCopyDesc& desc) override;
+        virtual void CopyTextureToTexture(RHITexture* pDstTexture, RHITexture* pSrcTexture) override;
         virtual void CopyBufferRegion(RHIBuffer* pDstBuffer, uint64_t dstOffset, RHIBuffer* pSrcBuffer, uint64_t srcOffset, uint64_t numBytes) override;
 
         // Resource barrier
