@@ -30,10 +30,15 @@ namespace
         auto source = CreateDefaultBufferWithData(device.get(), sourceDesc, data.data(), data.size());
         ASSERT_TRUE(source);
 
-        RHI::BufferDesc readbackDesc{};
-        readbackDesc.SizeInBytes = destinationOffset + partialSize;
-        auto readback = device->CreateReadbackBuffer(readbackDesc);
-        ASSERT_TRUE(readback);
+        RHI::BufferDesc wholeReadbackDesc{};
+        wholeReadbackDesc.SizeInBytes = data.size();
+        auto wholeReadback = device->CreateReadbackBuffer(wholeReadbackDesc);
+        ASSERT_TRUE(wholeReadback);
+
+        RHI::BufferDesc partialReadbackDesc{};
+        partialReadbackDesc.SizeInBytes = destinationOffset + partialSize;
+        auto partialReadback = device->CreateReadbackBuffer(partialReadbackDesc);
+        ASSERT_TRUE(partialReadback);
 
         auto* queue = device->GetBasicCommandQueue(RHI::RHICmdType::Copy);
         auto pool = device->CreateCommandPool(RHI::RHICmdType::Copy);
@@ -51,19 +56,23 @@ namespace
         barrier.Transition.StateBefore = RHI::RHIResourceState::Common;
         barrier.Transition.StateAfter = RHI::RHIResourceState::CopySource;
         list->ResourceBarrier(1, &barrier);
-        list->CopyBufferRegion(readback.get(), 0, source.get(), 0, data.size());
-        list->CopyBufferRegion(readback.get(), destinationOffset, source.get(), sourceOffset, partialSize);
+        list->CopyBufferToBuffer(wholeReadback.get(), source.get());
+        list->CopyBufferRegion(partialReadback.get(), destinationOffset, source.get(), sourceOffset, partialSize);
         list->EndRecording();
         queue->ExecuteCommandLists({list});
         queue->WaitForGPU();
 
-        const auto* bytes = static_cast<const uint8_t*>(readback->MapRead());
-        ASSERT_TRUE(bytes);
+        const auto* wholeBytes = static_cast<const uint8_t*>(wholeReadback->MapRead());
+        ASSERT_TRUE(wholeBytes);
         for (size_t i = 0; i < data.size(); ++i)
-            EXPECT_EQ(bytes[i], data[i]);
+            EXPECT_EQ(wholeBytes[i], data[i]);
+        wholeReadback->UnmapRead();
+
+        const auto* partialBytes = static_cast<const uint8_t*>(partialReadback->MapRead());
+        ASSERT_TRUE(partialBytes);
         for (size_t i = 0; i < partialSize; ++i)
-            EXPECT_EQ(bytes[destinationOffset + i], data[sourceOffset + i]);
-        readback->UnmapRead();
+            EXPECT_EQ(partialBytes[destinationOffset + i], data[sourceOffset + i]);
+        partialReadback->UnmapRead();
     }
 
     void TestBufferCopy()

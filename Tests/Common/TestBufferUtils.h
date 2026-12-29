@@ -52,7 +52,7 @@ inline std::shared_ptr<RHI::RHIDefaultBuffer> CreateDefaultBufferWithData(
     barrier.Transition.StateAfter = RHI::RHIResourceState::CopyDest;
     list->ResourceBarrier(1, &barrier);
 
-    list->CopyBufferRegion(buffer.get(), 0, staging.get(), 0, sizeInBytes);
+    list->CopyBufferToBuffer(buffer.get(), staging.get());
 
     barrier.Transition.StateBefore = RHI::RHIResourceState::CopyDest;
     barrier.Transition.StateAfter = RHI::RHIResourceState::Common;
