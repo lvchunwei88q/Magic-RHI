@@ -34,6 +34,7 @@ target_link_libraries(TestSwapChain PRIVATE PLFW)
 AddRHITest(TestShaderCompile "Tests/TestShaderCompile")
 AddRHITest(TestBufferCopy "Tests/TestBufferCopy")
 AddRHITest(TestTextureCreate "Tests/TestTextureCreate")
+AddRHITest(TestTextureUpload "Tests/TestTextureUpload")
 AddRHITest(TestOffscreenRender "Tests/TestOffscreenRender")
 AddRHITest(TestResourceDescriptorRootSig "Tests/TestResourceDescriptorRootSig")
 # add ...
