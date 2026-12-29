@@ -79,7 +79,7 @@ Debug 和 Release 的 Vulkan 后端运行时都需要系统提供 `vulkan-1.dll`
 
 ## 运行测试程序
 
-目前 CMake 配置了以下六个测试可执行目标：
+目前 CMake 配置了以下测试与演示可执行目标：
 
 | 程序 | 用途 | 运行提示 |
 | --- | --- | --- |
@@ -88,6 +88,9 @@ Debug 和 Release 的 Vulkan 后端运行时都需要系统提供 `vulkan-1.dll`
 | `TestShaderCompile.exe` | 着色器编译测试 | 会读取 `Tests\TestShaderCompile\Shader` 下的测试着色器 |
 | `TestBufferCopy.exe` | 带源/目标偏移的部分缓冲区拷贝校验 | 无窗口，依次跑 D3D12 与 Vulkan |
 | `TestTextureCreate.exe` | 创建纹理并接入图形队列的管线冒烟测试 | 无窗口，依次跑 D3D12 与 Vulkan |
+| `TestTextureUpload.exe` | CPU 像素上传到纹理并读回逐字节校验 | 无窗口，依次跑 D3D12 与 Vulkan |
+| `TestOffscreenRender.exe` | 离屏 RGBA8 颜色 + D32_FLOAT 深度的 RTV/DSV、PSO 与显式 Rendering 测试 | 无窗口，依次跑 D3D12 与 Vulkan |
+| `TestResourceDescriptorRootSig.exe` | 资源创建、描述符池/视图校验测试（根签名创建待补） | 无窗口，依次跑 D3D12 与 Vulkan |
 | `FeiCuiLiuJin.exe` | 全屏三角形 + 程序化「翡翠鎏金」流体着色器样板 | 会创建窗口，按 ESC 或关窗退出；默认优先 D3D12 |
 
 构建完成后，可在仓库根目录通过 PowerShell 直接运行 Debug 版本：
@@ -98,6 +101,9 @@ Debug 和 Release 的 Vulkan 后端运行时都需要系统提供 `vulkan-1.dll`
 .\Binary\Debug\TestShaderCompile.exe
 .\Binary\Debug\TestBufferCopy.exe
 .\Binary\Debug\TestTextureCreate.exe
+.\Binary\Debug\TestTextureUpload.exe
+.\Binary\Debug\TestOffscreenRender.exe
+.\Binary\Debug\TestResourceDescriptorRootSig.exe
 .\Binary\Debug\FeiCuiLiuJin.exe
 ```
 

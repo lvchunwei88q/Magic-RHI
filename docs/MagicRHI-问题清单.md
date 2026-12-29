@@ -1,6 +1,6 @@
 # Magic-RHI 问题清单（D3D12 / Vulkan 双后端）
 
-> 基线：HEAD `e82c7bb`，`VERSION` 0.31.4.2（2026-12-25 复核）。
+> 基线：HEAD `32b27d9`（2026-12-29 复核，纹理上传/读回通路已落地）。
 > 口径：**只列未解决的问题**。修好的直接删掉，不写"已修复"、不保留闭环记录；编号空缺即已移除，不重排。
 > 定位到**文件 + 函数**，不写行号——行号每次改动都会漂，函数名不会。
 
@@ -8,15 +8,15 @@
 
 ## 0. 一句话结论
 
-接口按 D3D12 语义建模：**D3D12 后端是透传方，Vulkan 后端是翻译方**。固定功能状态已是值语义（`RHIDefinitions.h` 描述结构 + 两端逐字段转换 + `ValidateDepthStencilState` 抛异常）；CBV / SRV / UAV / Sampler 描述符创建已在双后端落地；离屏 RTV/DSV 创建、`TextureViewDesc` 范围解析、PSO 附件格式校验与 `TestOffscreenRender` 也已在 2026-12-24/25 落地。
+接口按 D3D12 语义建模：**D3D12 后端是透传方，Vulkan 后端是翻译方**。固定功能状态已是值语义（`RHIDefinitions.h` 描述结构 + 两端逐字段转换 + `ValidateDepthStencilState` 抛异常）；CBV / SRV / UAV / Sampler 描述符创建已在双后端落地；离屏 RTV/DSV 创建、`TextureViewDesc` 范围解析、PSO 附件格式校验、`TestOffscreenRender`，以及 2026-12-29 的纹理上传/读回（`CopyBufferToTexture / CopyTextureToBuffer` + `TestTextureUpload`）均已落地。
 
-当前最硬的阻塞是**描述符绑定层**：D3D12 `SetDescriptorHeaps` 与两端 `Set*RootDescriptorTable` 都是空实现，Vulkan 六个根描述符入口仍是 `TODO`，且 Vulkan 描述符堆自建的 set layout 与根签名按表建的 layout 尚未统一。第二阻塞是**纹理上传通路缺失**：`RHICommandList` 没有 `CopyBufferToTexture / CopyTextureToBuffer`，纹理无法写入 CPU 像素。此外 texel buffer、PSO 拓扑/MSAA/tessellation 收尾和一批早期正确性问题仍在。
+当前最硬的阻塞是**描述符绑定层**：D3D12 `SetDescriptorHeaps` 与两端 `Set*RootDescriptorTable` 都是空实现，Vulkan 六个根描述符入口仍是 `TODO`，且 Vulkan 描述符堆自建的 set layout 与根签名按表建的 layout 尚未统一。纹理上传/读回已经能写入并校验真实像素，但还没有 SRV/Sampler 绑定闭环；此外 texel buffer、PSO 拓扑/MSAA/tessellation 收尾和一批早期正确性问题仍在。
 
 ---
 
 ## 1. 总览
 
-**23 条编号条目 + 8 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
+**22 条编号条目 + 8 条 N 条目。** 状态只有两种：**未修复** / **部分修复**（写清还缺哪一半）。
 
 | 编号 | 级别 | 位置 | 问题 | 后果 |
 |---|---|---|---|---|
@@ -26,7 +26,6 @@
 | P1-9 | 内存安全 | `ResourceD3D12.cpp::DeviceD3D12::CreateBuffer`、`ResourceVulkan.cpp::DeviceVulkan::CreateBuffer` | 256 对齐后改写 `desc.SizeInBytes`，`memcpy` 仍用对齐后尺寸拷 `InitialData` | 调用方按原尺寸分配 → **越界读**（两后端同源） |
 | P1-10 | 逻辑错误 | `RootSignatureVulkan.cpp::Initialize`（保存 `PushRangeIndex`）、`CommandListVulkan_RootSignature.cpp`（消费） | push-constant range 下标在合并前保存、合并后使用；`PushConstantBaseOffset32` 恒 0 | 多个 `Constants` 参数时偏移/范围错位，常量互相覆盖 |
 | P1-12 | 逻辑错误 | `ResourceVulkan.cpp::ToVulkanBufferUsageFlags`、`DescriptorHeapVulkan.cpp::WriteBufferDescriptor` | `ShaderResource` 只加 `STORAGE_TEXEL_BUFFER_BIT / UNIFORM_TEXEL_BUFFER_BIT`，没加 `STORAGE_BUFFER_BIT`；buffer SRV 却写成 `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER` | 仅带 `ShaderResource` 的 buffer 在真正绑定/采样时违反 usage/descriptor 匹配；现有测试用例 buffer 同时带 `UnorderedAccess`，因此暂时测不出 |
-| P1-14 | 正确性 | `CommandListD3D12_Resource.cpp::CommandListD3D12::CopyResource` | 对 `RHIResource*` 直接 `static_cast<BufferD3D12*>`，无类型校验 | 传纹理进去即 UB |
 | P1-17 | 逻辑错误 | `ResourceD3D12.cpp::DeviceD3D12::CreateBuffer`（`isConstantBuffer` lambda） | 判 `flag == BufferBindFlag::ConstantBuffer`，组合标志会漏 | CB + 其他标志组合时不对齐，CBV 无效；Vulkan 侧用 `EnumHasAnyFlags`，是对的 |
 | P1-19 | 正确性 | `RHIShaderCompiler/RHISPIRVGenerationReflection.cpp`（push constant 循环） | 把 push constant 当普通 descriptor 读 `DescriptorSet` / `Binding` decoration | 缺省拿到 0/0，混进 `resourcesBySet[0]` 与真实资源冲突 |
 | P1-20 | 逻辑错误 | `DescriptorHeapVulkan.cpp` 构造函数、`RootSignatureVulkan.cpp::Initialize` | 描述符堆自建一个按配额类型排 binding 的 `VkDescriptorSetLayout` + 全局 set；根签名又按每个 `DescriptorTable` 建自己的 layout 并交给 pipeline layout | 两套 layout 互不匹配，后续表绑定接线时无法直接 `vkCmdBindDescriptorSets`，必须先统一方案 |
@@ -106,12 +105,6 @@ D3D12 的 `psoDesc.PrimitiveTopologyType` 恒为 `D3D12_PRIMITIVE_TOPOLOGY_TYPE_
 现有 `TestDescriptorViewCreation` 的 raw/structured buffer 同时带了 `ShaderResource | UnorderedAccess`，`UnorderedAccess` 会补上 `STORAGE_BUFFER_BIT`，所以单测暂时掩盖了这个问题；仅 `ShaderResource` 的 buffer 会暴露。
 
 修法二选一：(a) 保持 `STORAGE_BUFFER` 语义，给 `ShaderResource` 补 `VK_BUFFER_USAGE_STORAGE_BUFFER_BIT`；(b) 若约定 ShaderResource 是 texel buffer，则 SRV 改写成 `UNIFORM_TEXEL_BUFFER` 并配 `VkBufferView`（同时需要 `ShaderResourceViewDesc.Format`）。建议在 `BufferBindFlag` 注释里写死约定。
-
-### P1-14 D3D12 `CopyResource` 无类型校验
-
-`CommandListD3D12::CopyResource` 两个参数都被 `static_cast<BufferD3D12*>` 再取 `GetResource()`，没有类型判断。传纹理进去就是按错误的类型解释内存，UB。
-
-修法：先判 `RHIResourceType` 分派到 Buffer / Texture 分支（纹理分支顺带就是上传通路要补的一半），或在入口拒绝不支持的类型。
 
 ### P1-17 D3D12 CB 对齐判断用相等
 
@@ -221,12 +214,11 @@ target_compile_definitions(VulkanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 ## 3. 建议修复顺序
 
 0. **描述符绑定接线（P1-20 → P1-2 → P1-1/P1-12）**：先定 Vulkan 描述符堆 set layout 与根签名 per-table layout 的统一方案，再补 D3D12 `SetDescriptorHeaps` + 两端 `Set*RootDescriptorTable`；同时决定 Vulkan root descriptor 的长期方案（推荐先立「Vulkan 只支持 table + push constant」约束）；顺手修 `ToVulkanBufferUsageFlags` 的 `STORAGE_BUFFER_BIT`（P1-12）。这是让纹理/采样器/常量表真正生效的前置。
-1. **纹理上传 + 读回（下一步）**：补公共 `CopyBufferToTexture` / `CopyTextureToBuffer` 与共享 footprint 计算，配 `TestTextureUpload` 做 CPU→纹理→CPU 逐像素校验；同时补 D3D12 `CopyResource` 类型校验（P1-14）。上传接口设计见《MagicRHI-接口调整方案》第 7.1 节。
-2. **内存安全与正确性（不依赖新功能，可以并行修）**：P1-9（CB 对齐后越界读，两端）、N9（`CreateBuffer` 收 `const`）、P1-17（CB flag）、P2-12（range 泄漏）、P2-15 / P2-16（JobSystem）。
-3. **P1-10 / P1-19**：push-constant 索引与 SPIR-V 反射分类，都是"绑定看起来成功但值不对"的隐蔽错误，做多参数/多资源场景前必须修。
-4. **P1-7 + PSO 收尾**：拓扑/采样数/tessellation 状态进 PSO；再结合纹理上传做两后端采样一致测试。
-5. **P2-3 / P2-4 / P2-7 / P2-8 / P2-10 / P2-11 / P2-13**：同步记账、上传批处理、Present 自愈、命令缓冲复用、关闭顺序与 Map 范围。
-6. **P3 工程项与 N17 二选一**：构建宏顺序、错误上报统一、测试断言可读性，以及 texel buffer 是补齐还是从配额移除。
+1. **内存安全与正确性（不依赖新功能，可以并行修）**：P1-9（CB 对齐后越界读，两端）、N9（`CreateBuffer` 收 `const`）、P1-17（CB flag）、P2-12（range 泄漏）、P2-15 / P2-16（JobSystem）。
+2. **P1-10 / P1-19**：push-constant 索引与 SPIR-V 反射分类，都是"绑定看起来成功但值不对"的隐蔽错误，做多参数/多资源场景前必须修。
+3. **P1-7 + PSO 收尾**：拓扑/采样数/tessellation 状态进 PSO；再结合已完成的纹理上传做两后端采样一致测试。
+4. **P2-3 / P2-4 / P2-7 / P2-8 / P2-10 / P2-11 / P2-13**：同步记账、上传批处理、Present 自愈、命令缓冲复用、关闭顺序与 Map 范围。
+5. **P3 工程项与 N17 二选一**：构建宏顺序、错误上报统一、测试断言可读性，以及 texel buffer 是补齐还是从配额移除。
 
 ---
 
@@ -252,12 +244,12 @@ target_compile_definitions(VulkanRHI PRIVATE VK_USE_PLATFORM_WIN32_KHR VULKANRHI
 
 ## 5. 审查范围与假设
 
-**已逐行读过（2026-12-21 复核涉及项，2026-12-25 复核更新测试范围）**：`RHI` 公共层（`RHIInterface.h`、`RHIDescriptorHeap.h`、`RHIDescriptorView.h`、`RHIResource.h`、`RHICommandList.h`、`RHIRootSignature.h`、`RHIPipelineState.h`、`Common/RHIDefinitions.h`、`RHILoader.cpp`、`RHIPlatformDetection.cpp`、`RHIShaderCompiler/RHISPIRVGenerationReflection.cpp`）；`D3D12RHI` 与 `VulkanRHI` 的 `RHIDescriptorHeap*.cpp/.h`、两端 `CommandList*_RootSignature.cpp`、`RHIResource*.cpp`、`RHIRootSignature*.cpp`、`RHIPipelineState*.cpp`、`RHICommandList*.cpp`、`DeviceD3D12.cpp`、`DeviceVulkan.cpp`、`SwapChainD3D12.cpp`、`SwapChainVulkan.cpp`；`Core` 的 `JobSystem.cpp`；`Tests` 的测试目标。
+**已逐行读过（2026-12-21 复核涉及项，2026-12-25 / 12-29 复核更新测试范围）**：`RHI` 公共层（`RHIInterface.h`、`RHIDescriptorHeap.h`、`RHIDescriptorView.h`、`RHIResource.h`、`RHICommandList.h`、`RHIRootSignature.h`、`RHIPipelineState.h`、`Common/RHIDefinitions.h`、`RHILoader.cpp`、`RHIPlatformDetection.cpp`、`RHIShaderCompiler/RHISPIRVGenerationReflection.cpp`）；`D3D12RHI` 与 `VulkanRHI` 的 `RHIDescriptorHeap*.cpp/.h`、两端 `CommandList*_Resource.cpp/.h`、`CommandList*_RootSignature.cpp`、`RHIResource*.cpp`、`RHIRootSignature*.cpp`、`RHIPipelineState*.cpp`、`RHICommandList*.cpp`、`DeviceD3D12.cpp`、`DeviceVulkan.cpp`、`SwapChainD3D12.cpp`、`SwapChainVulkan.cpp`；`Core` 的 `JobSystem.cpp`；`Tests` 的测试目标。
 
 **未展开**：`Core` 其余部分（日志捕获、断言宏、`SubsystemControl`）、`SPIRV-Cross` 与 `DirectXShaderCompiler` 第三方、`SingleHeaderInit*`、`ThirdParty` 全部。
 
 **假设**：
 
 - Vulkan SDK 需自行安装（仓库不再包含 `ThirdParty/VulkanSdk`）；Debug 运行还要求可用的 `VK_LAYER_KHRONOS_validation`。
-- 清单以源码回读为准；2026-12-24/25 在 Debug 与 Release 下运行全部 7 个 `Test*` 程序（`TestBufferCopy`、`TestTextureCreate`、`TestHelloTriangle`、`TestShaderCompile`、`TestSwapChain`、`TestResourceDescriptorRootSig`、`TestOffscreenRender`），Windows 与 WSL/Linux 均通过；`TestResourceDescriptorRootSig`、`TestOffscreenRender` 覆盖 D3D12 与 Vulkan 两个后端。`FeiCuiLiuJin` 为窗口演示程序，未计入自动化测试。
+- 清单以源码回读为准；2026-12-24/25 在 Debug 与 Release 下运行当时的 7 个 `Test*` 程序（`TestBufferCopy`、`TestTextureCreate`、`TestHelloTriangle`、`TestShaderCompile`、`TestSwapChain`、`TestResourceDescriptorRootSig`、`TestOffscreenRender`），Windows 与 WSL/Linux 均通过；2026-12-29 新增并跑通 `TestTextureUpload`（双后端，Windows/Linux Debug/Release），当前共 8 个 `Test*` 程序。`FeiCuiLiuJin` 为窗口演示程序，未计入自动化测试。
 - 未对 12-14 之后未改动且未重新逐行检查的条目（如 P2-15/P2-16、P3-4）做行为变更推断，它们按复核时的源码状态保留。

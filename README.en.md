@@ -79,7 +79,7 @@ Both Debug and Release Vulkan backends require the system `vulkan-1.dll` (the Vu
 
 ## Running the Test Programs
 
-CMake currently defines the following six test executable targets:
+CMake currently defines the following test and demo executable targets:
 
 | Program | Purpose | Notes |
 | --- | --- | --- |
@@ -88,6 +88,9 @@ CMake currently defines the following six test executable targets:
 | `TestShaderCompile.exe` | Shader compilation test | Reads test shaders from `Tests\TestShaderCompile\Shader` |
 | `TestBufferCopy.exe` | Partial buffer copy with source/destination offsets | No window; runs D3D12 then Vulkan |
 | `TestTextureCreate.exe` | Creates a texture and routes it through the graphics queue | No window; runs D3D12 then Vulkan |
+| `TestTextureUpload.exe` | Uploads CPU pixels to a texture and validates the readback byte-for-byte | No window; runs D3D12 then Vulkan |
+| `TestOffscreenRender.exe` | Offscreen RGBA8 color + D32_FLOAT depth with RTV/DSV, PSO, and explicit rendering | No window; runs D3D12 then Vulkan |
+| `TestResourceDescriptorRootSig.exe` | Resource creation and descriptor pool/view validation (root signature creation is still TODO) | No window; runs D3D12 then Vulkan |
 | `FeiCuiLiuJin.exe` | Full-screen triangle driven by the procedural "jade with gilded gold" shader | Creates a window; exits on ESC or window close; prefers D3D12 |
 
 After building, run the Debug versions directly from PowerShell at the repository root:
@@ -98,6 +101,9 @@ After building, run the Debug versions directly from PowerShell at the repositor
 .\Binary\Debug\TestShaderCompile.exe
 .\Binary\Debug\TestBufferCopy.exe
 .\Binary\Debug\TestTextureCreate.exe
+.\Binary\Debug\TestTextureUpload.exe
+.\Binary\Debug\TestOffscreenRender.exe
+.\Binary\Debug\TestResourceDescriptorRootSig.exe
 .\Binary\Debug\FeiCuiLiuJin.exe
 ```
 
