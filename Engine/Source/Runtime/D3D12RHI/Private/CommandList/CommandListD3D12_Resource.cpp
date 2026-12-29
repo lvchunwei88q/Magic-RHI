@@ -98,6 +98,8 @@ namespace RHI
             const uint32_t depth = NormalizeTextureCount(textureDesc.Depth);
             const uint32_t sampleCount = NormalizeTextureCount(textureDesc.SampleCount);
 
+            // The current copy path only supports single-sampled textures; an MSAA texture
+            // contains multiple samples per pixel and must be resolved to a single-sampled texture first.
             ThrowIf(sampleCount != 1, prefix + "multisampled texture copies are not supported");
             ThrowIf(desc.MipLevel >= mipLevels, prefix + "MipLevel is outside the texture");
             ThrowIf(desc.LayerCount == 0, prefix + "LayerCount must be non-zero");
@@ -195,6 +197,8 @@ namespace RHI
                 prefix + "texture mip counts must match");
             ThrowIf(NormalizeTextureCount(dstDesc.ArrayLayers) != NormalizeTextureCount(srcDesc.ArrayLayers),
                 prefix + "texture array layer counts must match");
+            // Copies between textures also do not support MSAA textures;
+            // MSAA results must be resolved to a single-sampled texture first.
             ThrowIf(NormalizeTextureCount(dstDesc.SampleCount) != 1 || NormalizeTextureCount(srcDesc.SampleCount) != 1,
                 prefix + "multisampled texture copies are not supported");
         }
