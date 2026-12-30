@@ -146,7 +146,6 @@ void TestFeiCuiLiuJin()
 
         // b0: float2 resolution + float time + one padding slot, four 32-bit constants in total.
         RHI::RootSignatureDesc RootDesc;
-        RootDesc.Flags = RHI::RootSignatureFlags::AllowInputAssemblerInputLayout;
         RHI::RootParameterDesc Param = {};
         Param.Type                     = RHI::RootParameterType::Constants;
         Param.Visibility               = RHI::ShaderVisibility::All;

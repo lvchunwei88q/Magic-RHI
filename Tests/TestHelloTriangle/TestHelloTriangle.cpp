@@ -193,7 +193,6 @@ void RunHelloTriangleTest(RHI::RHIType type)
         std::cout << "VertexShader, PixelShader compiled successfully!" << std::endl;
 
         RHI::RootSignatureDesc rootDesc;
-        rootDesc.Flags = RHI::RootSignatureFlags::AllowInputAssemblerInputLayout;
 
         auto rootSignature = device->CreateRootSignature(rootDesc);
         ASSERT_TRUE(rootSignature && rootSignature->IsValid());

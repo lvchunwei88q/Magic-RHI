@@ -137,7 +137,6 @@ namespace
         ASSERT_TRUE(vertexShader && pixelShader, "offscreen shader creation");
 
         RHI::RootSignatureDesc rootDesc{};
-        rootDesc.Flags = RHI::RootSignatureFlags::AllowInputAssemblerInputLayout;
         auto rootSignature = device->CreateRootSignature(rootDesc);
         ASSERT_TRUE(rootSignature && rootSignature->IsValid(), "offscreen root signature creation");
 
