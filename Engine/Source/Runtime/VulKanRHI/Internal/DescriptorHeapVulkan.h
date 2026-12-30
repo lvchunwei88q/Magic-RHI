@@ -39,6 +39,12 @@ namespace RHI
             return m_BindingByType[TypeIndex];
         }
 
+        // Return the fixed binding number for each quota type, independent of whether the heap actually contains that type.
+        static constexpr uint32_t GetFixedBinding(RHIDescriptorQuotaType Type)
+        {
+            return Type == RHIDescriptorQuotaType::Count ? UINT32_MAX : static_cast<uint32_t>(Type);
+        }
+
         bool CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc) override;
         bool CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc) override;
         bool CreateUnorderedAccessView(const RHIDescriptorSlot& Slot, const UnorderedAccessViewDesc& Desc) override;
@@ -52,7 +58,7 @@ namespace RHI
         bool WriteBufferDescriptor(const char* FunctionName, const RHIDescriptorSlot& Slot,
                                    const RHIBuffer* Buffer, uint64_t Offset, uint64_t SizeInBytes);
 
-        // 校验纹理和视图描述，并为请求的范围创建对应的 VkImageView。
+        // Validate the texture and view description, then create the VkImageView for the requested range.
         bool CreateTextureImageView(const char* FunctionName, const TextureVulkan* Texture,
                                     const TextureViewDesc& ViewDesc, bool bStorageView,
                                     VkImageView& OutImageView) const;

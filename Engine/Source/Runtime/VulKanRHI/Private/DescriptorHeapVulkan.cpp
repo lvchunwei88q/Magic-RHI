@@ -150,9 +150,8 @@ namespace RHI
             VkSize.descriptorCount = m_CountByType[i];
             VkPoolSizes.push_back(VkSize);
 
-            // One binding per present descriptor type; the binding number is
-            // assigned in type order and its descriptorCount is the quota size.
-            const uint32_t Binding = static_cast<uint32_t>(VkLayoutBindings.size());
+            // Binding numbers are fixed by quota type so later bindings do not shift when the heap omits a type.
+            const uint32_t Binding = GetFixedBinding(static_cast<RHIDescriptorQuotaType>(i));
             VkDescriptorSetLayoutBinding VkBinding{};
             VkBinding.binding = Binding;
             VkBinding.descriptorType = VkType;
