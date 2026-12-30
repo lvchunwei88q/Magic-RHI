@@ -95,7 +95,7 @@ namespace RHI
         void SetPipelineState(RHIPipelineState* pPipelineState, PipelineStateType stateType) override;
 
         // Graphics pipeline binding
-        void SetGraphicsRootDescriptorTable(uint32_t rootParameterIndex, RHIDescriptorHeap* pDescriptorHeap, uint32_t offsetInDescriptorsFromTableStart) override;
+        void SetGraphicsRootDescriptorTable(uint32_t rootParameterIndex, uint32_t firstDescriptorIndex) override;
         void SetGraphicsRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress) override;
         void SetGraphicsRootShaderResourceView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress) override;
         void SetGraphicsRootUnorderedAccessView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress) override;
@@ -103,7 +103,7 @@ namespace RHI
         void SetGraphicsRoot32BitConstants(uint32_t rootParameterIndex, uint32_t num32BitValues, const void* pSrcData, uint32_t destOffsetIn32BitValues) override;
 
         // Compute pipeline binding
-        void SetComputeRootDescriptorTable(uint32_t rootParameterIndex, RHIDescriptorHeap* pDescriptorHeap, uint32_t offsetInDescriptorsFromTableStart) override;
+        void SetComputeRootDescriptorTable(uint32_t rootParameterIndex, uint32_t firstDescriptorIndex) override;
         void SetComputeRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress) override;
         void SetComputeRootShaderResourceView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress) override;
         void SetComputeRootUnorderedAccessView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress) override;

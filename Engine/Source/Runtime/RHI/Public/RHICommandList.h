@@ -543,12 +543,11 @@ namespace RHI
 
         // Graphics pipeline binding
         /**
-         * @brief
-         * @param rootParameterIndex
-         * @param pDescriptorHeap
-         * @param offsetInDescriptorsFromTableStart
+         * @brief Binds a descriptor table root parameter.
+         * @param rootParameterIndex Root parameter index.
+         * @param firstDescriptorIndex First descriptor index within the table's quota type.
          */
-        virtual void SetGraphicsRootDescriptorTable(uint32_t rootParameterIndex, RHIDescriptorHeap* pDescriptorHeap, uint32_t offsetInDescriptorsFromTableStart) = 0;
+        virtual void SetGraphicsRootDescriptorTable(uint32_t rootParameterIndex, uint32_t firstDescriptorIndex) = 0;
         /**
          * @brief
          * @param rootParameterIndex
@@ -585,12 +584,11 @@ namespace RHI
 
         // Compute pipeline binding
         /**
-         * @brief
-         * @param rootParameterIndex
-         * @param pDescriptorHeap
-         * @param offsetInDescriptorsFromTableStart
+         * @brief Binds a descriptor table root parameter.
+         * @param rootParameterIndex Root parameter index.
+         * @param firstDescriptorIndex First descriptor index within the table's quota type.
          */
-        virtual void SetComputeRootDescriptorTable(uint32_t rootParameterIndex, RHIDescriptorHeap* pDescriptorHeap, uint32_t offsetInDescriptorsFromTableStart) = 0;
+        virtual void SetComputeRootDescriptorTable(uint32_t rootParameterIndex, uint32_t firstDescriptorIndex) = 0;
         /**
          * @brief
          * @param rootParameterIndex

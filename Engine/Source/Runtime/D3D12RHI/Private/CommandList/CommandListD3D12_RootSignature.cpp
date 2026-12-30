@@ -27,7 +27,7 @@ namespace RHI
         m_pCommandList->SetComputeRootSignature(pD3D12RootSignature->GetRootSignature());
     }
 
-    void CommandListD3D12::SetGraphicsRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
+    void CommandListD3D12::SetGraphicsRootDescriptorTable(uint32_t /*rootParameterIndex*/, uint32_t /*firstDescriptorIndex*/)
     {
         // Descriptor table binding is reworked with the new allocation/handle interface.
     }
@@ -57,7 +57,7 @@ namespace RHI
         m_pCommandList->SetGraphicsRoot32BitConstants(rootParameterIndex, num32BitValues, pSrcData, destOffsetIn32BitValues);
     }
 
-    void CommandListD3D12::SetComputeRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
+    void CommandListD3D12::SetComputeRootDescriptorTable(uint32_t /*rootParameterIndex*/, uint32_t /*firstDescriptorIndex*/)
     {
         // Descriptor table binding is reworked with the new allocation/handle interface.
     }

@@ -60,7 +60,7 @@ namespace RHI
     // ====================================================================
     // Graphics pipeline binding — DescriptorTable / RootDescriptors / Constants
     // ====================================================================
-    void CommandListVulkan::SetGraphicsRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
+    void CommandListVulkan::SetGraphicsRootDescriptorTable(uint32_t /*rootParameterIndex*/, uint32_t /*firstDescriptorIndex*/)
     {
         // Descriptor set binding is reworked with the new pool/allocator interface.
     }
@@ -133,7 +133,7 @@ namespace RHI
     // ====================================================================
     // Compute pipeline binding — mirrors graphics but with PIPELINE_BIND_POINT_COMPUTE
     // ====================================================================
-    void CommandListVulkan::SetComputeRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)
+    void CommandListVulkan::SetComputeRootDescriptorTable(uint32_t /*rootParameterIndex*/, uint32_t /*firstDescriptorIndex*/)
     {
         // Descriptor set binding is reworked with the new pool/allocator interface.
     }
