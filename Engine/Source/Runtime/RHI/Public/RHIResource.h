@@ -185,7 +185,6 @@ namespace RHI
         uint32_t MipLevels      = UINT_INITIAL_VALUE;
         uint32_t ArrayLayers    = UINT_INITIAL_VALUE;
         uint32_t SampleCount    = UINT_INITIAL_VALUE;
-        uint32_t SampleQuality  = UINT_INITIAL_VALUE;
         uint32_t Flags          = UINT_INITIAL_VALUE;
         /**
          * @brief What the texture will be used for over its lifetime.
@@ -322,11 +321,6 @@ namespace RHI
          * @return
          */
         virtual uint32_t GetSampleCount()       const { return m_Desc.SampleCount;  }
-        /**
-         * @brief
-         * @return
-         */
-        virtual uint32_t GetSampleQuality()     const { return m_Desc.SampleQuality;}
         /**
          * @brief
          * @return
