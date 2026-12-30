@@ -87,7 +87,9 @@ namespace RHI
         // Root signature setting
         void SetGraphicsRootSignature(RHIRootSignature* pRootSignature) override;
         void SetComputeRootSignature(RHIRootSignature* pRootSignature) override;
-        void SetDescriptorHeaps(uint32_t numHeaps, RHIDescriptorHeap* const* ppHeaps) override;
+
+        // Descriptor heap setting
+        void SetDescriptorHeap(RHIDescriptorHeap* pDescriptorHeap) override;
 
         // Pipeline state setting
         void SetPipelineState(RHIPipelineState* pPipelineState, PipelineStateType stateType) override;

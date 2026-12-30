@@ -1,5 +1,4 @@
 #include "CommandListD3D12.h"
-#include "DescriptorHeapD3D12.h"
 #include "RootSignatureD3D12.h"
 
 namespace RHI
@@ -26,11 +25,6 @@ namespace RHI
 
         auto* pD3D12RootSignature = SafeCast<RHIRootSignatureD3D12>(pRootSignature);
         m_pCommandList->SetComputeRootSignature(pD3D12RootSignature->GetRootSignature());
-    }
-
-    void CommandListD3D12::SetDescriptorHeaps(uint32_t /*numHeaps*/, RHIDescriptorHeap* const* /*ppHeaps*/)
-    {
-        // Descriptor heap binding is reworked with the new heap/allocator interface.
     }
 
     void CommandListD3D12::SetGraphicsRootDescriptorTable(uint32_t /*rootParameterIndex*/, RHIDescriptorHeap* /*pDescriptorHeap*/, uint32_t /*offsetInDescriptorsFromTableStart*/)

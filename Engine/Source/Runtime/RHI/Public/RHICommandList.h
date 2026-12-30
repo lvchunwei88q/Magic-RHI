@@ -520,12 +520,13 @@ namespace RHI
          * @param pRootSignature
          */
         virtual void SetComputeRootSignature(RHIRootSignature* pRootSignature) = 0;
+
+        // Descriptor heap set
         /**
-         * @brief
-         * @param numHeaps
-         * @param ppHeaps
+         * @brief Binds the descriptor heap used by this command list.
+         * @param pDescriptorHeap The RHI descriptor heap to bind.
          */
-        virtual void SetDescriptorHeaps(uint32_t numHeaps, RHIDescriptorHeap* const* ppHeaps) = 0;
+        virtual void SetDescriptorHeap(RHIDescriptorHeap* pDescriptorHeap) = 0;
 
         // Pipeline state set
         /**

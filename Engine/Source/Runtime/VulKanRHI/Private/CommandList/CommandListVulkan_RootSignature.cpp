@@ -1,5 +1,4 @@
 #include "CommandListVulkan.h"
-#include "DescriptorHeapVulkan.h"
 
 #define ROOT_SIGNATURE_SET(pRootSignature,targetRS)                                                        \
     if (pRootSignature == nullptr)                                                                         \
@@ -56,13 +55,6 @@ namespace RHI
         // Vulkan has no explicit 'bind root signature' command.
         // We just cache the pointer so subsequent SetRoot* calls know the layout.
         m_pCurrentComputeRS = pVulkanRS;
-    }
-
-    void CommandListVulkan::SetDescriptorHeaps(uint32_t /*numHeaps*/, RHIDescriptorHeap* const* /*ppHeaps*/)
-    {
-        // Vulkan doesn't need to bind descriptor heaps to a command list.
-        // Descriptor sets (allocated from pools) are bound directly in
-        // SetGraphics/ComputeRootDescriptorTable via vkCmdBindDescriptorSets.
     }
 
     // ====================================================================
