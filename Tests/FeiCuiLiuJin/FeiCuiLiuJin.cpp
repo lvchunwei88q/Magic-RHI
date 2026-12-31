@@ -147,13 +147,10 @@ void TestFeiCuiLiuJin()
         // b0: float2 resolution + float time + one padding slot, four 32-bit constants in total.
         RHI::RootSignatureDesc RootDesc;
         RHI::RootParameterDesc Param = {};
-        Param.Type                     = RHI::RootParameterType::Constants;
         Param.Visibility               = RHI::ShaderVisibility::All;
-        Param.Constants.ShaderRegister = 0;
-        Param.Constants.RegisterSpace  = 0;
         Param.Constants.Num32BitValues = 4;
         RootDesc.Parameters.push_back(Param);
-        auto RootSignature = Device->CreateRootSignature(RootDesc);
+        auto RootSignature = Device->CreateRootSignature(RootDesc, nullptr);
         ASSERT_TRUE(RootSignature != nullptr, "root signature created");
 
         auto Pipeline = BuildPipeline(Compiler.get(), Device.get(), Backend, ShaderDirectory, Layout,

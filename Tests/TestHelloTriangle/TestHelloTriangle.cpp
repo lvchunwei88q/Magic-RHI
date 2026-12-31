@@ -194,7 +194,7 @@ void RunHelloTriangleTest(RHI::RHIType type)
 
         RHI::RootSignatureDesc rootDesc;
 
-        auto rootSignature = device->CreateRootSignature(rootDesc);
+        auto rootSignature = device->CreateRootSignature(rootDesc, nullptr);
         ASSERT_TRUE(rootSignature && rootSignature->IsValid());
         std::cout << "RootSignature created successfully!" << std::endl;
 
