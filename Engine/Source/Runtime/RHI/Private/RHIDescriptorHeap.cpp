@@ -17,6 +17,7 @@ namespace RHI
         : RHIResource(RRT_None)
     {
         // Each descriptor type may appear only once in the quota table; duplicates are rejected.
+        uint64_t ResourceDescriptorCount = 0;
         if (InCreateInfo.PoolSizes != nullptr && InCreateInfo.PoolSizeCount > 0)
         {
             PoolSizes.reserve(InCreateInfo.PoolSizeCount);
@@ -27,6 +28,20 @@ namespace RHI
                 if (TypeIndex >= QuotaTypeCount)
                 {
                     continue;
+                }
+
+                // Validate the RHI hard limits before expanding FreeSlots, so an oversized
+                // quota cannot trigger a large common-layer allocation first.
+                if (Size.Type == RHIDescriptorQuotaType::Sampler)
+                {
+                    ThrowIf(Size.DescriptorCount > MaxSamplerDescriptorCount,
+                            "DescriptorHeap: sampler descriptor quota exceeds RHI limit of 2048");
+                }
+                else
+                {
+                    ResourceDescriptorCount += static_cast<uint64_t>(Size.DescriptorCount);
+                    ThrowIf(ResourceDescriptorCount > MaxResourceDescriptorCount,
+                            "DescriptorHeap: resource descriptor quota exceeds RHI limit of 1000000");
                 }
 
                 for (const DescriptorPoolSize& Existing : PoolSizes)

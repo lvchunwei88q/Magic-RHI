@@ -27,6 +27,12 @@ namespace RHI
         Count
     };
 
+    // RHI-wide hard limits for descriptor capacity: non-sampler resource descriptors
+    // total at most 1,000,000, and samplers at most 2048. These limits match D3D12
+    // shader-visible descriptor heap capacity limits and apply across backends.
+    inline constexpr uint32_t MaxResourceDescriptorCount = 1'000'000u;
+    inline constexpr uint32_t MaxSamplerDescriptorCount = 2'048u;
+
     /**
      * @brief Number of descriptors of one type in a descriptor pool.
      */
