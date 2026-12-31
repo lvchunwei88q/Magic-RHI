@@ -265,11 +265,13 @@ namespace RHI
         [[nodiscard]] virtual RHICommandQueue* GetBasicCommandQueue(RHICmdType Type) const = 0;
 
         /**
-         * @brief
-         * @param desc
+         * @brief Creates a root signature from the description and the descriptor heap used for quota validation.
+         * @param desc Root signature description.
+         * @param pDescriptorHeap Descriptor heap used to validate the root signature quota limits.
          * @return
          */
-        [[nodiscard]] virtual std::shared_ptr<RHIRootSignature> CreateRootSignature(const RootSignatureDesc& desc) = 0;
+        [[nodiscard]] virtual std::shared_ptr<RHIRootSignature> CreateRootSignature(
+            const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap) = 0;
         /**
          * @brief
          * @param rootSignature

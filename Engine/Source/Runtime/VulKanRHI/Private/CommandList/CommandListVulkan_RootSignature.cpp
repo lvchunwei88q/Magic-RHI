@@ -7,19 +7,6 @@
     if (pVulkanRS == nullptr || !pVulkanRS->IsValid())                                                             \
     {ThrowErrorMessage("CommandListVulkan::Set" #targetRS " - invalid root signature");return;}
 
-#define CHECK_BUFFER_TYPE(RootSignature,rootParameterIndex,targetType)                                 \
-        if (RootSignature && rootParameterIndex < RootSignature->GetParamCount())                      \
-        {                                                                                              \
-            const RootParameterSlotVK& slot = RootSignature->GetParamSlot(rootParameterIndex);         \
-            if (slot.Type == targetType)                                                               \
-            {                                                                                          \
-                Core::WarningCapture::Capture(                                                         \
-                    "Root parameter type " #targetType " not yet implemented in Vulkan RHI. "          \
-                    "Root parameter index = " + std::to_string(rootParameterIndex));                   \
-                return;                                                                                \
-            }                                                                                          \
-        }
-
 #define CHECK_PARAM_INDEX(rootParameterIndex,targetRS)                                                                      \
         if (rootParameterIndex >= targetRS->GetParamCount()){                                                               \
             Core::WarningCapture::Capture("Root parameter index " + std::to_string(rootParameterIndex) + " out of range");  \
@@ -67,27 +54,18 @@ namespace RHI
 
     void CommandListVulkan::SetGraphicsRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
-#if RHI_ENABLE_DEBUG_INFO
-        CHECK_BUFFER_TYPE(m_pCurrentGraphicsRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
-#endif
         // TODO: Implement this method
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
 
     void CommandListVulkan::SetGraphicsRootShaderResourceView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
-#if RHI_ENABLE_DEBUG_INFO
-        CHECK_BUFFER_TYPE(m_pCurrentGraphicsRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
-#endif
         // TODO: Implement this method
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
 
     void CommandListVulkan::SetGraphicsRootUnorderedAccessView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
-#if RHI_ENABLE_DEBUG_INFO
-        CHECK_BUFFER_TYPE(m_pCurrentGraphicsRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
-#endif
         // TODO: Implement this method
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
@@ -105,7 +83,6 @@ namespace RHI
         CHECK_PARAM_INDEX(rootParameterIndex,m_pCurrentGraphicsRS);
 
         const RootParameterSlotVK& slot = m_pCurrentGraphicsRS->GetParamSlot(rootParameterIndex);
-        if (slot.Type != VKParamSlotType::PushConstant) return;
 
         const VkPushConstantRange& range = m_pCurrentGraphicsRS->GetPushConstantRange(slot.PushRangeIndex);
 
@@ -140,27 +117,18 @@ namespace RHI
 
     void CommandListVulkan::SetComputeRootConstantBufferView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
-#if RHI_ENABLE_DEBUG_INFO
-        CHECK_BUFFER_TYPE(m_pCurrentComputeRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
-#endif
         // TODO: Implement ConstantBufferView
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
 
     void CommandListVulkan::SetComputeRootShaderResourceView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
-#if RHI_ENABLE_DEBUG_INFO
-        CHECK_BUFFER_TYPE(m_pCurrentComputeRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
-#endif
         // TODO: Implement ShaderResourceView
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
 
     void CommandListVulkan::SetComputeRootUnorderedAccessView(uint32_t rootParameterIndex, uint64_t gpuVirtualAddress)
     {
-#if RHI_ENABLE_DEBUG_INFO
-        CHECK_BUFFER_TYPE(m_pCurrentComputeRS,rootParameterIndex,VKParamSlotType::RootDescriptor);
-#endif
         // TODO: Implement UnorderedAccessView
         (void)rootParameterIndex; (void)gpuVirtualAddress;
     }
@@ -178,7 +146,6 @@ namespace RHI
         CHECK_PARAM_INDEX(rootParameterIndex,m_pCurrentComputeRS);
 
         const RootParameterSlotVK& slot = m_pCurrentComputeRS->GetParamSlot(rootParameterIndex);
-        if (slot.Type != VKParamSlotType::PushConstant) return;
 
         const VkPushConstantRange& range = m_pCurrentComputeRS->GetPushConstantRange(slot.PushRangeIndex);
 

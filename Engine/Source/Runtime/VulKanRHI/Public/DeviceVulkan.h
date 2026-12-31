@@ -113,7 +113,8 @@ namespace RHI
         [[nodiscard]] RHIFrameCommandQueue* GetFrameCommandQueue() const override;
         [[nodiscard]] RHICommandQueue* GetBasicCommandQueue(RHICmdType Type) const override;
 
-        [[nodiscard]] std::shared_ptr<RHIRootSignature> CreateRootSignature(const RootSignatureDesc& desc) override;
+        [[nodiscard]] std::shared_ptr<RHIRootSignature> CreateRootSignature(
+            const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap) override;
         void DeleteRootSignature(std::shared_ptr<RHI::RHIRootSignature>& rootSignature) override;
 
         [[nodiscard]] std::shared_ptr<RHIPipelineState> CreateGraphicsPipelineState(const GraphicsPipelineStateDesc& desc) override;
