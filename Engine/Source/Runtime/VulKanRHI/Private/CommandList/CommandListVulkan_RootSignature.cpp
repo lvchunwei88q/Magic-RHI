@@ -86,7 +86,7 @@ namespace RHI
 
         const VkPushConstantRange& range = m_pCurrentGraphicsRS->GetPushConstantRange(slot.PushRangeIndex);
 
-        const uint32_t offsetInRange32 = slot.PushConstantBaseOffset32 + destOffsetIn32BitValues;
+        const uint32_t offsetInRange32 = destOffsetIn32BitValues;
         if (offsetInRange32 + num32BitValues > slot.PushConstantCount32)
         {
 #if RHI_ENABLE_DEBUG_INFO
@@ -149,7 +149,7 @@ namespace RHI
 
         const VkPushConstantRange& range = m_pCurrentComputeRS->GetPushConstantRange(slot.PushRangeIndex);
 
-        const uint32_t offsetInRange32 = slot.PushConstantBaseOffset32 + destOffsetIn32BitValues;
+        const uint32_t offsetInRange32 = destOffsetIn32BitValues;
         if (offsetInRange32 + num32BitValues > slot.PushConstantCount32)
         {
 #if RHI_ENABLE_DEBUG_INFO

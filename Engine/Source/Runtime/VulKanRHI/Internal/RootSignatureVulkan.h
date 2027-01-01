@@ -3,91 +3,63 @@
 #include "Common/VulkanRHI_API.h"
 #include <RHIRootSignature.h>
 #include <vulkan/vulkan.h>
+#include <array>
 #include <vector>
 
 namespace RHI
 {
-    struct DescriptorSetLayoutInfo
-    {
-        VkDescriptorSetLayout Layout = VK_NULL_HANDLE;
-        uint32_t ParameterIndex = 0;  // Corresponding index of RootParameterDesc in RootSignatureDesc.Parameters
-    };
-
-    // Mapping type: one Vulkan-slot description per root parameter
-    enum class VKParamSlotType : uint8_t
-    {
-        None = 0,            // Parameter type not yet implemented / ignored
-        DescriptorSet,       // DescriptorTable -> bind to one VkDescriptorSet (set# stored)
-        PushConstant,        // Constants -> one or part of a VkPushConstantRange
-        RootDescriptor       // CBV / SRV / UAV at root level (handled by command list dynamically)
-    };
-
+    // Vulkan-side binding information for a root constants parameter; index matches RootSignatureDesc.Parameters.
     struct RootParameterSlotVK
     {
-        VKParamSlotType Type = VKParamSlotType::None;
-
-        // For Type == DescriptorSet:
-        // Index into m_SetLayouts, i.e. the 'set#' used in vkCmdBindDescriptorSets firstSet
-        uint32_t DescriptorSetIndex = 0;
-
-        // For Type == PushConstant:
-        // Index into m_PushConstantRanges
+        // Index of the push constant range used by this parameter.
         uint32_t PushRangeIndex = 0;
-        // Base offset *within* this push constant range, in 32-bit values (mul 4 for bytes)
-        uint32_t PushConstantBaseOffset32 = 0;
-        // Total size of this param's constants, in 32-bit values
+        // Number of 32-bit values occupied by this parameter.
         uint32_t PushConstantCount32 = 0;
-
-        // For Type == RootDescriptor:
-        VkDescriptorType RootDescType = VK_DESCRIPTOR_TYPE_MAX_ENUM;
-        uint32_t RootDescShaderRegister = 0;
-        uint32_t RootDescRegisterSpace = 0;
     };
 
-    class RHIRootSignatureVulkan : public RHIRootSignature
+    // Vulkan root signature object whose main product is VkPipelineLayout.
+    // Descriptor tables always use the global VkDescriptorSetLayout of the DescriptorHeapVulkan
+    // passed in on creation; the root signature does not create a second set layout.
+    class RHIRootSignatureVulkan final : public RHIRootSignature
     {
     public:
-        RHIRootSignatureVulkan();
+        RHIRootSignatureVulkan() = default;
         ~RHIRootSignatureVulkan() override;
 
-        bool Initialize(Device* device, const RootSignatureDesc& desc) override;
+        bool Initialize(Device* device, const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap) override;
         void Shutdown() override;
-
         bool IsValid() const override;
 
         VkPipelineLayout GetPipelineLayout() const { return m_PipelineLayout; }
-        uint32_t GetDescriptorSetLayoutCount() const { return static_cast<uint32_t>(m_SetLayouts.size()); }
-        const DescriptorSetLayoutInfo& GetDescriptorSetLayout(uint32_t index) const { return m_SetLayouts[index]; }
-
-        // Param-slot mapping accessors
         uint32_t GetParamCount() const { return static_cast<uint32_t>(m_ParamSlots.size()); }
         const RootParameterSlotVK& GetParamSlot(uint32_t rootParamIndex) const { return m_ParamSlots[rootParamIndex]; }
-        // Full root-parameter desc (deep-copied from the creation-time RootSignatureDesc)
-        const RootParameterDesc& GetRootParameterDesc(uint32_t rootParamIndex) const { return m_Desc.Parameters[rootParamIndex]; }
-        const RootSignatureDesc& GetDesc() const { return m_Desc; }
-
-        // Push constant ranges (used by vkCmdPushConstants stageFlags/offset)
         uint32_t GetPushConstantRangeCount() const { return static_cast<uint32_t>(m_PushConstantRanges.size()); }
-        const VkPushConstantRange& GetPushConstantRange(uint32_t idx) const { return m_PushConstantRanges[idx]; }
+        const VkPushConstantRange& GetPushConstantRange(uint32_t rangeIndex) const { return m_PushConstantRanges[rangeIndex]; }
 
-        const VkDevice GetDevice() const;
+        // Returns the logical root signature quota for a type; undeclared types return 0.
+        uint32_t GetDescriptorQuotaCount(RHIDescriptorQuotaType quotaType) const
+        {
+            const uint32_t typeIndex = static_cast<uint32_t>(quotaType);
+            if (typeIndex >= m_DescriptorQuotaCounts.size())
+            {
+                return 0u;
+            }
+            return m_DescriptorQuotaCounts[typeIndex];
+        }
+
+        VkDevice GetDevice() const { return m_Device != nullptr ? *m_Device : VK_NULL_HANDLE; }
 
     private:
-        // Here we just store device handle references
-        const VkDevice* m_Device;
+        const VkDevice* m_Device = nullptr;
         VkPipelineLayout m_PipelineLayout = VK_NULL_HANDLE;
 
-        // Deep copy of the creation-time RootSignatureDesc so we can re-read
-        // table ranges / parameter types at bind-time.
-        RootSignatureDesc m_Desc;
-
-        // A SetLayout for each DescriptorTable parameter (in the order they appear in RootSignatureDesc.Parameters)
-        std::vector<DescriptorSetLayoutInfo> m_SetLayouts;
-
-        // Slot mapping for ALL parameters, size == RootSignatureDesc.Parameters.size()
+        // Same length as RootSignatureDesc.Parameters; records the Vulkan binding for each explicit root parameter.
         std::vector<RootParameterSlotVK> m_ParamSlots;
 
-        // Merged (non-overlapping) push constant ranges referenced by ParamSlots
+        // Each root constants parameter maps to a non-overlapping push constant range.
         std::vector<VkPushConstantRange> m_PushConstantRanges;
+
+        // Logical root signature quota indexed by quota type.
+        std::array<uint32_t, static_cast<size_t>(RHIDescriptorQuotaType::Count)> m_DescriptorQuotaCounts{};
     };
 }

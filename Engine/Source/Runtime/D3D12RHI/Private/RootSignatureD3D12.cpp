@@ -1,73 +1,121 @@
-
 #include <Common/Checker.h>
 #include "DeviceD3D12.h"
 #include "RootSignatureD3D12.h"
 
+#include <string>
+#include <vector>
+
 namespace RHI
 {
-
     namespace
     {
-        D3D12_SHADER_VISIBILITY Translate(ShaderVisibility vis)
+        // ShaderVisibility -> D3D12_SHADER_VISIBILITY; None cannot be expressed in a D3D12 root signature and returns false.
+        bool TryTranslateVisibility(ShaderVisibility visibility, D3D12_SHADER_VISIBILITY& outVisibility)
         {
-            // RHI ShaderVisibility → to D3D12_SHADER_VISIBILITY enum
-            if (vis == ShaderVisibility::Vertex)   return D3D12_SHADER_VISIBILITY_VERTEX;
-            if (vis == ShaderVisibility::Pixel)    return D3D12_SHADER_VISIBILITY_PIXEL;
-            if (vis == ShaderVisibility::Hull)     return D3D12_SHADER_VISIBILITY_HULL;
-            if (vis == ShaderVisibility::Domain)   return D3D12_SHADER_VISIBILITY_DOMAIN;
-            if (vis == ShaderVisibility::Geometry) return D3D12_SHADER_VISIBILITY_GEOMETRY;
-            if (vis == ShaderVisibility::Amplification) return D3D12_SHADER_VISIBILITY_AMPLIFICATION;
-            if (vis == ShaderVisibility::Mesh)     return D3D12_SHADER_VISIBILITY_MESH;
-            if (vis == ShaderVisibility::All) return D3D12_SHADER_VISIBILITY_ALL;
-            // For the compute shader, it has its own root signature, and all visibility is set to ALL.
-            if (vis == ShaderVisibility::Compute) return D3D12_SHADER_VISIBILITY_ALL;
-
-            // default → return ALL
-            return D3D12_SHADER_VISIBILITY_ALL;
-        }
-
-        D3D12_DESCRIPTOR_RANGE_TYPE TranslateRangeType(DescriptorRangeType type)
-        {
-            switch (type)
+            switch (visibility)
             {
-            case DescriptorRangeType::SRV:     return D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-            case DescriptorRangeType::UAV:     return D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
-            case DescriptorRangeType::CBV:     return D3D12_DESCRIPTOR_RANGE_TYPE_CBV;
-            case DescriptorRangeType::Sampler: return D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
-            // default → SRV
-            default:                           return D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+            case ShaderVisibility::All:
+            case ShaderVisibility::Compute:
+                outVisibility = D3D12_SHADER_VISIBILITY_ALL;
+                return true;
+            case ShaderVisibility::Vertex:
+                outVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+                return true;
+            case ShaderVisibility::Hull:
+                outVisibility = D3D12_SHADER_VISIBILITY_HULL;
+                return true;
+            case ShaderVisibility::Domain:
+                outVisibility = D3D12_SHADER_VISIBILITY_DOMAIN;
+                return true;
+            case ShaderVisibility::Geometry:
+                outVisibility = D3D12_SHADER_VISIBILITY_GEOMETRY;
+                return true;
+            case ShaderVisibility::Pixel:
+                outVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+                return true;
+            case ShaderVisibility::Amplification:
+                outVisibility = D3D12_SHADER_VISIBILITY_AMPLIFICATION;
+                return true;
+            case ShaderVisibility::Mesh:
+                outVisibility = D3D12_SHADER_VISIBILITY_MESH;
+                return true;
+            default:
+                return false;
             }
         }
 
-        // 将 RHI 的 DescriptorRangeDesc 数组翻译为 D3D12_DESCRIPTOR_RANGE 数组
-        D3D12_DESCRIPTOR_RANGE* TranslateRanges(const DescriptorRangeDesc* src, uint32_t count)
+        // RHI quota type -> D3D12 descriptor range type.
+        bool TryTranslateQuotaType(RHIDescriptorQuotaType quotaType, D3D12_DESCRIPTOR_RANGE_TYPE& outRangeType)
         {
-            auto* ranges = new D3D12_DESCRIPTOR_RANGE[count];
-            for (uint32_t i = 0; i < count; ++i)
+            switch (quotaType)
             {
-                ranges[i].RangeType          = TranslateRangeType(src[i].RangeType);            // Type
-                ranges[i].NumDescriptors     = src[i].NumDescriptors;                                 // Num    
-                ranges[i].BaseShaderRegister = src[i].ShaderRegister;                          
-                ranges[i].RegisterSpace      = src[i].RegisterSpace;
-                ranges[i].OffsetInDescriptorsFromTableStart = src[i].OffsetInDescriptorsFromTableStart;     // Offset -> Append
+            case RHIDescriptorQuotaType::UniformBuffer:
+                outRangeType = D3D12_DESCRIPTOR_RANGE_TYPE_CBV;
+                return true;
+            case RHIDescriptorQuotaType::SampledImage:
+            case RHIDescriptorQuotaType::StorageBuffer:
+            case RHIDescriptorQuotaType::UniformTexelBuffer:
+                outRangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+                return true;
+            case RHIDescriptorQuotaType::StorageImage:
+            case RHIDescriptorQuotaType::StorageTexelBuffer:
+                outRangeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
+                return true;
+            case RHIDescriptorQuotaType::Sampler:
+                outRangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
+                return true;
+            default:
+                return false;
             }
-            return ranges;
         }
 
+        // The common root signature does not expose D3D12 shader registers or register spaces.
+        // The backend allocates registers sequentially per range type and always uses register space 0.
+        struct D3D12BindingCursor
+        {
+            uint32_t NextCBVRegister = 0;
+            uint32_t NextSRVRegister = 0;
+            uint32_t NextUAVRegister = 0;
+            uint32_t NextSamplerRegister = 0;
+        };
+
+        uint32_t AllocateShaderRegister(D3D12BindingCursor& cursor, D3D12_DESCRIPTOR_RANGE_TYPE rangeType, uint32_t count)
+        {
+            uint32_t* nextRegister = nullptr;
+            switch (rangeType)
+            {
+            case D3D12_DESCRIPTOR_RANGE_TYPE_CBV:
+                nextRegister = &cursor.NextCBVRegister;
+                break;
+            case D3D12_DESCRIPTOR_RANGE_TYPE_SRV:
+                nextRegister = &cursor.NextSRVRegister;
+                break;
+            case D3D12_DESCRIPTOR_RANGE_TYPE_UAV:
+                nextRegister = &cursor.NextUAVRegister;
+                break;
+            case D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER:
+                nextRegister = &cursor.NextSamplerRegister;
+                break;
+            default:
+                ThrowErrorMessage("RHIRootSignatureD3D12::Initialize: unsupported D3D12 descriptor range type");
+                return 0;
+            }
+
+            const uint32_t baseRegister = *nextRegister;
+            *nextRegister += count;
+            return baseRegister;
+        }
     }
 
-    /*
-     * ======================================================================
-     * Create a root signature with the given descriptor
-     */
-    std::shared_ptr<RHIRootSignature> DeviceD3D12::CreateRootSignature(const RootSignatureDesc& desc)
+    std::shared_ptr<RHIRootSignature> DeviceD3D12::CreateRootSignature(
+        const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap)
     {
         auto rootSignature = std::make_shared<RHIRootSignatureD3D12>();
-        if (rootSignature->Initialize(this, desc))
+        if (!rootSignature->Initialize(this, desc, pDescriptorHeap))
         {
-            return rootSignature;
+            return nullptr;
         }
-        return nullptr;
+        return rootSignature;
     }
 
     void DeviceD3D12::DeleteRootSignature(std::shared_ptr<RHIRootSignature>& rootSignature)
@@ -78,111 +126,150 @@ namespace RHI
             rootSignature.reset();
         }
     }
-    // ======================================================================
-
-    RHIRootSignatureD3D12::RHIRootSignatureD3D12()
-    {
-    }
 
     RHIRootSignatureD3D12::~RHIRootSignatureD3D12()
     {
         Shutdown();
     }
 
-    bool RHIRootSignatureD3D12::Initialize(Device* device, const RootSignatureDesc& desc)
+    bool RHIRootSignatureD3D12::Initialize(
+        Device* device, const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap)
     {
-        DeviceD3D12* dx12Device = static_cast<DeviceD3D12*>(device);
-        if (!dx12Device)
+        DeviceD3D12* dx12Device = SafeCast<DeviceD3D12>(device);
+        if (!dx12Device || !dx12Device->GetDevice())
         {
             return false;
         }
 
-        std::vector<D3D12_ROOT_PARAMETER> rootParameters;
-        rootParameters.reserve(desc.Parameters.size());
-
-        // A root signature can have multiple slots
-        for (const auto& paramDesc : desc.Parameters)
+        // A root signature cannot be initialized twice; callers must explicitly call Shutdown before rebuilding.
+        if (m_RootSignature != nullptr)
         {
-            D3D12_ROOT_PARAMETER rootParam = {};
-            rootParam.ShaderVisibility = Translate(paramDesc.Visibility);
-
-            switch (paramDesc.Type)
-            {
-            case RootParameterType::CBV:
-                rootParam.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-                rootParam.Descriptor.ShaderRegister = paramDesc.Descriptor.ShaderRegister;
-                rootParam.Descriptor.RegisterSpace  = paramDesc.Descriptor.RegisterSpace;
-                break;
-
-            case RootParameterType::SRV:
-                rootParam.ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
-                rootParam.Descriptor.ShaderRegister = paramDesc.Descriptor.ShaderRegister;
-                rootParam.Descriptor.RegisterSpace  = paramDesc.Descriptor.RegisterSpace;
-                break;
-
-            case RootParameterType::UAV:
-                rootParam.ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
-                rootParam.Descriptor.ShaderRegister = paramDesc.Descriptor.ShaderRegister;
-                rootParam.Descriptor.RegisterSpace  = paramDesc.Descriptor.RegisterSpace;
-                break;
-
-            case RootParameterType::Constants:
-                rootParam.ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-                rootParam.Constants.ShaderRegister = paramDesc.Constants.ShaderRegister;
-                rootParam.Constants.RegisterSpace  = paramDesc.Constants.RegisterSpace;
-                rootParam.Constants.Num32BitValues = paramDesc.Constants.Num32BitValues;
-                break;
-
-            // DescriptorTable can have multiple descriptor ranges, each range can point to multiple resources
-            case RootParameterType::DescriptorTable:
-                rootParam.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-                rootParam.DescriptorTable.NumDescriptorRanges = paramDesc.DescriptorTable.NumDescriptorRanges;
-                rootParam.DescriptorTable.pDescriptorRanges   = TranslateRanges(paramDesc.DescriptorTable.pDescriptorRanges, 
-                                                                                paramDesc.DescriptorTable.NumDescriptorRanges);
-                break;
-            }
-
-            rootParameters.push_back(rootParam);
+            ThrowErrorMessage("RHIRootSignatureD3D12::Initialize: root signature is already initialized");
         }
 
-        // Create root signature descriptor
-        CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc(
-            static_cast<UINT>(rootParameters.size()),
-            rootParameters.data(),
-            0,
-            nullptr,
-            static_cast<D3D12_ROOT_SIGNATURE_FLAGS>(desc.Flags)
-        );
+        RHIRootSignatureQuotaCounts quotaCounts{};
+        std::string quotaError;
+        if (!ResolveRootSignatureDescriptorQuota(desc, pDescriptorHeap, quotaCounts, quotaError))
+        {
+            ThrowErrorMessage("RHIRootSignatureD3D12::Initialize: " + quotaError);
+        }
 
-        ComPtr<ID3DBlob> signature;
-        ComPtr<ID3DBlob> error;
+        // Explicit root parameters come first; generated descriptor tables are appended after them
+        // so existing root constant parameter indices remain unchanged.
+        constexpr size_t QuotaTypeCount = static_cast<size_t>(RHIDescriptorQuotaType::Count);
+        std::vector<D3D12_ROOT_PARAMETER> rootParameters;
+        rootParameters.reserve(desc.Parameters.size() + QuotaTypeCount);
 
-        ThrowIfFailed(D3D12SerializeRootSignature(
+        // Each generated descriptor table owns one native range; reserve capacity first so stored pointers stay valid.
+        std::vector<D3D12_DESCRIPTOR_RANGE> descriptorRanges;
+        descriptorRanges.reserve(QuotaTypeCount);
+
+        D3D12BindingCursor bindingCursor;
+
+        for (uint32_t parameterIndex = 0; parameterIndex < static_cast<uint32_t>(desc.Parameters.size()); ++parameterIndex)
+        {
+            const RootParameterDesc& parameterDesc = desc.Parameters[parameterIndex];
+            const std::string parameterName = "Root parameter " + std::to_string(parameterIndex);
+
+            D3D12_SHADER_VISIBILITY visibility = D3D12_SHADER_VISIBILITY_ALL;
+            if (!TryTranslateVisibility(parameterDesc.Visibility, visibility))
+            {
+                ThrowErrorMessage(parameterName + ": unsupported shader visibility");
+            }
+
+            D3D12_ROOT_PARAMETER rootParameter{};
+            rootParameter.ShaderVisibility = visibility;
+
+            if (parameterDesc.Constants.Num32BitValues == 0)
+            {
+                ThrowErrorMessage(parameterName + ": constants Num32BitValues must be greater than zero");
+            }
+
+            rootParameter.ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+            rootParameter.Constants.ShaderRegister = AllocateShaderRegister(bindingCursor, D3D12_DESCRIPTOR_RANGE_TYPE_CBV, 1);
+            rootParameter.Constants.RegisterSpace = 0;
+            rootParameter.Constants.Num32BitValues = parameterDesc.Constants.Num32BitValues;
+
+            rootParameters.push_back(rootParameter);
+        }
+
+        // Generate descriptor tables in fixed quota type order; each table covers the full logical quota for that type.
+        m_DescriptorTableRootParameterIndices.fill(UINT32_MAX);
+        for (size_t quotaIndex = 0; quotaIndex < QuotaTypeCount; ++quotaIndex)
+        {
+            const uint32_t quotaCount = quotaCounts[quotaIndex];
+            if (quotaCount == 0u)
+            {
+                continue;
+            }
+
+            const RHIDescriptorQuotaType quotaType = static_cast<RHIDescriptorQuotaType>(quotaIndex);
+            D3D12_DESCRIPTOR_RANGE_TYPE rangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+            if (!TryTranslateQuotaType(quotaType, rangeType))
+            {
+                ThrowErrorMessage("RHIRootSignatureD3D12::Initialize: unsupported descriptor quota type");
+            }
+
+            D3D12_DESCRIPTOR_RANGE range{};
+            range.RangeType = rangeType;
+            range.NumDescriptors = quotaCount;
+            range.BaseShaderRegister = AllocateShaderRegister(bindingCursor, rangeType, quotaCount);
+            range.RegisterSpace = 0;
+            range.OffsetInDescriptorsFromTableStart = 0;
+            descriptorRanges.push_back(range);
+
+            D3D12_ROOT_PARAMETER rootParameter{};
+            rootParameter.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+            rootParameter.DescriptorTable.NumDescriptorRanges = 1;
+            rootParameter.DescriptorTable.pDescriptorRanges = &descriptorRanges.back();
+            rootParameter.ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+
+            m_DescriptorTableRootParameterIndices[quotaIndex] = static_cast<uint32_t>(rootParameters.size());
+            rootParameters.push_back(rootParameter);
+        }
+
+        D3D12_ROOT_SIGNATURE_DESC rootSignatureDesc{};
+        rootSignatureDesc.NumParameters = static_cast<UINT>(rootParameters.size());
+        rootSignatureDesc.pParameters = rootParameters.empty() ? nullptr : rootParameters.data();
+        rootSignatureDesc.NumStaticSamplers = 0;
+        rootSignatureDesc.pStaticSamplers = nullptr;
+        // The common root signature does not expose D3D12-specific flags; the backend allows input layout by default
+        // and leaves the other permissions open.
+        rootSignatureDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
+
+        Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
+        Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
+        const HRESULT serializeResult = D3D12SerializeRootSignature(
             &rootSignatureDesc,
             D3D_ROOT_SIGNATURE_VERSION_1_0,
-            &signature,
-            &error
-        ));
+            signatureBlob.GetAddressOf(),
+            errorBlob.GetAddressOf());
+        if (FAILED(serializeResult))
+        {
+            const char* errorText = errorBlob
+                ? static_cast<const char*>(errorBlob->GetBufferPointer())
+                : "unknown serialization error";
+            ThrowErrorMessage(std::string("RHIRootSignatureD3D12::Initialize: failed to serialize root signature: ") + errorText);
+        }
 
-        ThrowIfFailed(dx12Device->GetDevice()->CreateRootSignature(
+        const HRESULT createResult = dx12Device->GetDevice()->CreateRootSignature(
             0,
-            signature->GetBufferPointer(),
-            signature->GetBufferSize(),
-            IID_PPV_ARGS(m_pRootSignature.GetAddressOf())
-        ));
+            signatureBlob->GetBufferPointer(),
+            signatureBlob->GetBufferSize(),
+            IID_PPV_ARGS(m_RootSignature.GetAddressOf()));
+        ThrowIfFailed(createResult);
 
         return true;
     }
 
     void RHIRootSignatureD3D12::Shutdown()
     {
-        // release root signature
-        m_pRootSignature.Reset();
+        m_RootSignature.Reset();
+        m_DescriptorTableRootParameterIndices.fill(UINT32_MAX);
     }
 
     bool RHIRootSignatureD3D12::IsValid() const
     {
-        // check if root signature is valid
-        return m_pRootSignature != nullptr;
+        return m_RootSignature != nullptr;
     }
 }
