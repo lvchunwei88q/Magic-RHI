@@ -86,3 +86,30 @@ inline bool SupportsExtendedDynamicState(VkPhysicalDevice physicalDevice)
 
     return extendedDynamicStateFeatures.extendedDynamicState == VK_TRUE;
 }
+
+/**
+* @brief VK_KHR_shader_non_semantic_info is optional in Vulkan 1.2.
+* Debug SPIR-V with non-semantic debug info requires this extension on Vulkan 1.2.
+*/
+inline bool SupportsShaderNonSemanticInfo(VkPhysicalDevice physicalDevice)
+{
+    uint32_t extensionCount = 0;
+    if (vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr) != VK_SUCCESS)
+    {
+        return false;
+    }
+
+    std::vector<VkExtensionProperties> extensions(extensionCount);
+    if (vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, extensions.data()) != VK_SUCCESS)
+    {
+        return false;
+    }
+
+    return std::any_of(
+        extensions.begin(),
+        extensions.end(),
+        [](const VkExtensionProperties& extension)
+        {
+            return strcmp(extension.extensionName, VK_KHR_SHADER_NON_SEMANTIC_INFO_EXTENSION_NAME) == 0;
+        });
+}

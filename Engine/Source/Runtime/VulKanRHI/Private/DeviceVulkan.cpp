@@ -633,8 +633,12 @@ namespace RHI
         // Check each physical device for suitability
         for (VkPhysicalDevice device : devices)
         {
-            // Check if the device supports dynamic rendering, which is required for this application
-            if (!SupportsDynamicRendering(device) || !SupportsExtendedDynamicState(device))
+            // Check dynamic rendering and extended dynamic state support; Debug builds also require the non-semantic debug info extension
+            if (!SupportsDynamicRendering(device) || !SupportsExtendedDynamicState(device)
+#if RHI_ENABLE_DEBUG_INFO
+                || !SupportsShaderNonSemanticInfo(device)
+#endif
+            )
             {
                 continue;
             }
@@ -687,7 +691,11 @@ namespace RHI
         // IF no suitable GPU found, throw error
         if (candidates.empty())
         {
+#if RHI_ENABLE_DEBUG_INFO
+            ThrowErrorMessage("No suitable GPU with VK_KHR_dynamic_rendering, VK_EXT_extended_dynamic_state, and VK_KHR_shader_non_semantic_info support found");
+#else
             ThrowErrorMessage("No suitable GPU with VK_KHR_dynamic_rendering and VK_EXT_extended_dynamic_state support found");
+#endif
             return false;
         }
         
@@ -784,7 +792,11 @@ namespace RHI
             VK_KHR_SWAPCHAIN_EXTENSION_NAME,
             VK_KHR_SWAPCHAIN_MUTABLE_FORMAT_EXTENSION_NAME,
             VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME,
-            VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME
+            VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME,
+#if RHI_ENABLE_DEBUG_INFO
+            // Non-semantic debug info extension is enabled only in Debug builds for Debug shader debug info
+            VK_KHR_SHADER_NON_SEMANTIC_INFO_EXTENSION_NAME
+#endif
         };
 
         VkDeviceCreateInfo createInfo = {};
