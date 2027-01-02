@@ -108,10 +108,10 @@ namespace RHI
     }
 
     std::shared_ptr<RHIRootSignature> DeviceD3D12::CreateRootSignature(
-        const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap)
+        const RootSignatureDesc& desc, const RHIRootSignatureTemplateInfo* pTemplateInfo)
     {
         auto rootSignature = std::make_shared<RHIRootSignatureD3D12>();
-        if (!rootSignature->Initialize(this, desc, pDescriptorHeap))
+        if (!rootSignature->Initialize(this, desc, pTemplateInfo))
         {
             return nullptr;
         }
@@ -133,7 +133,7 @@ namespace RHI
     }
 
     bool RHIRootSignatureD3D12::Initialize(
-        Device* device, const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap)
+        Device* device, const RootSignatureDesc& desc, const RHIRootSignatureTemplateInfo* pTemplateInfo)
     {
         DeviceD3D12* dx12Device = SafeCast<DeviceD3D12>(device);
         if (!dx12Device || !dx12Device->GetDevice())
@@ -147,9 +147,21 @@ namespace RHI
             ThrowErrorMessage("RHIRootSignatureD3D12::Initialize: root signature is already initialized");
         }
 
+        const RHIRootSignatureQuotaCounts* pTemplateQuotaCounts = nullptr;
+        if (pTemplateInfo != nullptr)
+        {
+            const RHIRootSignatureTemplateInfoD3D12* pD3D12TemplateInfo =
+                SafeCast<const RHIRootSignatureTemplateInfoD3D12>(pTemplateInfo);
+            if (pD3D12TemplateInfo == nullptr)
+            {
+                ThrowErrorMessage("RHIRootSignatureD3D12::Initialize: template info is not a D3D12 root signature template");
+            }
+            pTemplateQuotaCounts = &pD3D12TemplateInfo->QuotaCounts;
+        }
+
         RHIRootSignatureQuotaCounts quotaCounts{};
         std::string quotaError;
-        if (!ResolveRootSignatureDescriptorQuota(desc, pDescriptorHeap, quotaCounts, quotaError))
+        if (!ResolveRootSignatureDescriptorQuota(desc, pTemplateQuotaCounts, quotaCounts, quotaError))
         {
             ThrowErrorMessage("RHIRootSignatureD3D12::Initialize: " + quotaError);
         }

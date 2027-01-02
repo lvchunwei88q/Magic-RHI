@@ -1,5 +1,4 @@
 #include <Common/Checker.h>
-#include "DescriptorHeapVulkan.h"
 #include "DeviceVulkan.h"
 #include "RootSignatureVulkan.h"
 
@@ -31,10 +30,10 @@ namespace RHI
     }
 
     std::shared_ptr<RHIRootSignature> DeviceVulkan::CreateRootSignature(
-        const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap)
+        const RootSignatureDesc& desc, const RHIRootSignatureTemplateInfo* pTemplateInfo)
     {
         auto rootSignature = std::make_shared<RHIRootSignatureVulkan>();
-        if (!rootSignature->Initialize(this, desc, pDescriptorHeap))
+        if (!rootSignature->Initialize(this, desc, pTemplateInfo))
         {
             return nullptr;
         }
@@ -56,7 +55,7 @@ namespace RHI
     }
 
     bool RHIRootSignatureVulkan::Initialize(
-        Device* device, const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap)
+        Device* device, const RootSignatureDesc& desc, const RHIRootSignatureTemplateInfo* pTemplateInfo)
     {
         DeviceVulkan* vkDevice = SafeCast<DeviceVulkan>(device);
         if (!vkDevice || !vkDevice->GetDevice() || *vkDevice->GetDevice() == VK_NULL_HANDLE)
@@ -72,9 +71,21 @@ namespace RHI
 
         const VkDevice deviceHandle = *vkDevice->GetDevice();
 
+        const RHIRootSignatureTemplateInfoVulkan* pVulkanTemplateInfo = nullptr;
+        if (pTemplateInfo != nullptr)
+        {
+            pVulkanTemplateInfo = SafeCast<const RHIRootSignatureTemplateInfoVulkan>(pTemplateInfo);
+            if (pVulkanTemplateInfo == nullptr)
+            {
+                ThrowErrorMessage("RHIRootSignatureVulkan::Initialize: template info is not a Vulkan root signature template");
+            }
+        }
+
         RHIRootSignatureQuotaCounts quotaCounts{};
         std::string quotaError;
-        if (!ResolveRootSignatureDescriptorQuota(desc, pDescriptorHeap, quotaCounts, quotaError))
+        const RHIRootSignatureQuotaCounts* pTemplateQuotaCounts =
+            pVulkanTemplateInfo != nullptr ? &pVulkanTemplateInfo->QuotaCounts : nullptr;
+        if (!ResolveRootSignatureDescriptorQuota(desc, pTemplateQuotaCounts, quotaCounts, quotaError))
         {
             ThrowErrorMessage("RHIRootSignatureVulkan::Initialize: " + quotaError);
         }
@@ -136,24 +147,22 @@ namespace RHI
             nextPushConstantOffset = static_cast<uint32_t>(endOffset);
         }
 
-        // Descriptor tables always use the physical VkDescriptorSetLayout of the descriptor heap;
-        // the logical root signature quota only constrains shader binding declarations and access ranges,
-        // and no separate set layout is created.
-        VkDescriptorSetLayout heapSetLayout = VK_NULL_HANDLE;
-        if (pDescriptorHeap != nullptr)
+        // Descriptor tables use the physical VkDescriptorSetLayout from the template info to create the pipeline layout;
+        // the logical root signature quota only constrains shader binding declarations and access ranges, so no second set layout is created here.
+        VkDescriptorSetLayout descriptorSetLayout = VK_NULL_HANDLE;
+        if (pVulkanTemplateInfo != nullptr)
         {
-            DescriptorHeapVulkan* vkHeap = SafeCast<DescriptorHeapVulkan>(pDescriptorHeap);
-            if (!vkHeap || vkHeap->GetSetLayout() == VK_NULL_HANDLE)
+            if (pVulkanTemplateInfo->SetLayout == VK_NULL_HANDLE)
             {
-                fail("RHIRootSignatureVulkan::Initialize: descriptor heap has no valid VkDescriptorSetLayout");
+                fail("RHIRootSignatureVulkan::Initialize: template info has no valid VkDescriptorSetLayout");
             }
-            heapSetLayout = vkHeap->GetSetLayout();
+            descriptorSetLayout = pVulkanTemplateInfo->SetLayout;
         }
 
         VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
         pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-        pipelineLayoutInfo.setLayoutCount = heapSetLayout != VK_NULL_HANDLE ? 1u : 0u;
-        pipelineLayoutInfo.pSetLayouts = heapSetLayout != VK_NULL_HANDLE ? &heapSetLayout : nullptr;
+        pipelineLayoutInfo.setLayoutCount = descriptorSetLayout != VK_NULL_HANDLE ? 1u : 0u;
+        pipelineLayoutInfo.pSetLayouts = descriptorSetLayout != VK_NULL_HANDLE ? &descriptorSetLayout : nullptr;
         pipelineLayoutInfo.pushConstantRangeCount = static_cast<uint32_t>(pushConstantRanges.size());
         pipelineLayoutInfo.pPushConstantRanges = pushConstantRanges.empty() ? nullptr : pushConstantRanges.data();
 

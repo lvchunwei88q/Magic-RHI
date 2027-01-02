@@ -9,7 +9,7 @@ namespace RHI
 
     bool ResolveRootSignatureDescriptorQuota(
         const RootSignatureDesc& desc,
-        const RHIDescriptorHeap* pDescriptorHeap,
+        const RHIRootSignatureQuotaCounts* pTemplateQuotaCounts,
         RHIRootSignatureQuotaCounts& outQuotaCounts,
         std::string& outError)
     {
@@ -67,29 +67,21 @@ namespace RHI
                 }
             }
 
-            if (pDescriptorHeap == nullptr)
+            if (pTemplateQuotaCounts == nullptr)
             {
-                outError = "Root signature descriptor quota requires a descriptor heap";
+                outError = "Root signature descriptor quota requires root signature template info";
                 return false;
             }
 
-            uint32_t heapCapacity = 0u;
-            for (const DescriptorPoolSize& heapSize : pDescriptorHeap->GetPoolSizes())
+            const uint32_t templateCapacity = (*pTemplateQuotaCounts)[typeIndex];
+            if (templateCapacity == 0u)
             {
-                if (heapSize.Type == size.Type)
-                {
-                    heapCapacity = heapSize.DescriptorCount;
-                    break;
-                }
-            }
-            if (heapCapacity == 0u)
-            {
-                outError = "Root signature descriptor quota type is not present in the descriptor heap";
+                outError = "Root signature descriptor quota type is not present in the descriptor heap template";
                 return false;
             }
-            if (size.DescriptorCount > heapCapacity)
+            if (size.DescriptorCount > templateCapacity)
             {
-                outError = "Root signature descriptor quota exceeds the descriptor heap capacity";
+                outError = "Root signature descriptor quota exceeds the descriptor heap template capacity";
                 return false;
             }
 
