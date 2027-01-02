@@ -4,6 +4,7 @@
 #include <RHIDescriptorHeap.h>
 
 #include <array>
+#include <memory>
 
 namespace RHI
 {
@@ -80,6 +81,9 @@ namespace RHI
          *        to this heap, or its index is out of range.
          */
         D3D12_GPU_DESCRIPTOR_HANDLE GetGPUHandle(const RHIDescriptorSlot& Slot) const;
+
+        // Returns template info for root signature creation from this heap; it only carries the physical capacity of each quota type.
+        std::unique_ptr<RHIRootSignatureTemplateInfo> GetRootSignatureTemplateInfo() const override;
 
         bool CreateConstantBufferView(const RHIDescriptorSlot& Slot, const ConstantBufferViewDesc& Desc) override;
         bool CreateShaderResourceView(const RHIDescriptorSlot& Slot, const ShaderResourceViewDesc& Desc) override;

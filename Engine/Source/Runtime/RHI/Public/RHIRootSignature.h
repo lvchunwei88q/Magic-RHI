@@ -12,6 +12,14 @@ namespace RHI
 {
     class Device;
 
+    // Common base class for root signature creation template info: it holds no common fields;
+    // each backend derives its own concrete type.
+    class RHI_API RHIRootSignatureTemplateInfo
+    {
+    public:
+        virtual ~RHIRootSignatureTemplateInfo() = default;
+    };
+
     // Shader stages that can see a root parameter; None is only an unset sentinel and must be replaced on creation.
     enum class ShaderVisibility : uint8_t
     {
@@ -52,13 +60,13 @@ namespace RHI
     using RHIRootSignatureQuotaCounts =
         std::array<uint32_t, static_cast<size_t>(RHIDescriptorQuotaType::Count)>;
 
-    // Resolves the root signature quota into per-type counts and validates:
+    // Resolves the logical root signature quota into per-type counts and validates it:
     // - quota types are valid and unique;
     // - counts do not exceed RHI hard limits;
-    // - each type does not exceed the corresponding heap quota (a heap is required for non-zero quotas).
+    // - each type does not exceed the template quota (template quota is required for non-zero quotas).
     RHI_API bool ResolveRootSignatureDescriptorQuota(
         const RootSignatureDesc& desc,
-        const RHIDescriptorHeap* pDescriptorHeap,
+        const RHIRootSignatureQuotaCounts* pTemplateQuotaCounts,
         RHIRootSignatureQuotaCounts& outQuotaCounts,
         std::string& outError);
 
@@ -69,8 +77,9 @@ namespace RHI
         RHIRootSignature();
         virtual ~RHIRootSignature();
 
-        // Creates the native root signature from the device, description, and validation descriptor heap; returns false on failure.
-        virtual bool Initialize(Device* device, const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap) = 0;
+        // Creates the native root signature from the device, description, and template info;
+        // template info may be null when no descriptor quota is declared; returns false on failure.
+        virtual bool Initialize(Device* device, const RootSignatureDesc& desc, const RHIRootSignatureTemplateInfo* pTemplateInfo) = 0;
 
         // Releases native root signature resources; safe to call repeatedly.
         virtual void Shutdown() = 0;

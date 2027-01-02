@@ -49,6 +49,7 @@ namespace RHI
     class RHIComputeShader;
 
     class RHIRootSignature;
+    class RHIRootSignatureTemplateInfo;
     struct RootSignatureDesc;
 
     class RHIPipelineState;
@@ -265,13 +266,13 @@ namespace RHI
         [[nodiscard]] virtual RHICommandQueue* GetBasicCommandQueue(RHICmdType Type) const = 0;
 
         /**
-         * @brief Creates a root signature from the description and the descriptor heap used for quota validation.
-         * @param desc Root signature description.
-         * @param pDescriptorHeap Descriptor heap used to validate the root signature quota limits.
+         * @brief Creates a root signature from the root signature description and descriptor heap template info.
+         * @param desc Root signature description containing the logical descriptor quota and root constant parameters.
+         * @param pTemplateInfo Template info obtained from RHIDescriptorHeap::GetRootSignatureTemplateInfo(); may be null when only root constants are declared.
          * @return
          */
         [[nodiscard]] virtual std::shared_ptr<RHIRootSignature> CreateRootSignature(
-            const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap) = 0;
+            const RootSignatureDesc& desc, const RHIRootSignatureTemplateInfo* pTemplateInfo) = 0;
         /**
          * @brief
          * @param rootSignature

@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace RHI
@@ -58,6 +59,7 @@ namespace RHI
     };
 
     class RHIDescriptorHeap;
+    class RHIRootSignatureTemplateInfo;
 
     /**
      * @brief Descriptor slot: a concrete position within one descriptor type array of a descriptor heap.
@@ -109,6 +111,9 @@ namespace RHI
 
         /** Per-type descriptor quotas. */
         const std::vector<DescriptorPoolSize>& GetPoolSizes() const { return PoolSizes; }
+
+        // Returns descriptor heap template info for root signature creation; each backend returns its own concrete template type.
+        virtual std::unique_ptr<RHIRootSignatureTemplateInfo> GetRootSignatureTemplateInfo() const = 0;
 
         /**
          * @brief Total number of descriptors across all quota types.

@@ -8,6 +8,16 @@
 
 namespace RHI
 {
+    // Vulkan root signature template info: needs the descriptor heap's physical quota counts and global descriptor set layout.
+    struct RHIRootSignatureTemplateInfoVulkan final : RHIRootSignatureTemplateInfo
+    {
+        // Physical capacity of each descriptor quota type in the heap, indexed by RHIDescriptorQuotaType.
+        RHIRootSignatureQuotaCounts QuotaCounts{};
+
+        // The descriptor heap's global VkDescriptorSetLayout; borrowed only while creating VkPipelineLayout, ownership is not transferred.
+        VkDescriptorSetLayout SetLayout = VK_NULL_HANDLE;
+    };
+
     // Vulkan-side binding information for a root constants parameter; index matches RootSignatureDesc.Parameters.
     struct RootParameterSlotVK
     {
@@ -18,15 +28,15 @@ namespace RHI
     };
 
     // Vulkan root signature object whose main product is VkPipelineLayout.
-    // Descriptor tables always use the global VkDescriptorSetLayout of the DescriptorHeapVulkan
-    // passed in on creation; the root signature does not create a second set layout.
+    // Descriptor tables use the global VkDescriptorSetLayout provided by the template info to create the pipeline layout;
+    // the root signature does not hold a descriptor heap pointer.
     class RHIRootSignatureVulkan final : public RHIRootSignature
     {
     public:
         RHIRootSignatureVulkan() = default;
         ~RHIRootSignatureVulkan() override;
 
-        bool Initialize(Device* device, const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap) override;
+        bool Initialize(Device* device, const RootSignatureDesc& desc, const RHIRootSignatureTemplateInfo* pTemplateInfo) override;
         void Shutdown() override;
         bool IsValid() const override;
 

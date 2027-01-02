@@ -4,6 +4,7 @@
 #include <RHIDescriptorHeap.h>
 
 #include <array>
+#include <memory>
 #include <vector>
 
 namespace RHI
@@ -27,6 +28,9 @@ namespace RHI
         VkDescriptorPool GetPool() const { return m_Pool; }
         VkDescriptorSetLayout GetSetLayout() const { return m_SetLayout; }
         VkDescriptorSet GetDescriptorSet() const { return m_DescriptorSet; }
+
+        // Returns template info for root signature creation from this heap; it carries per-type quota capacity and the global descriptor set layout.
+        std::unique_ptr<RHIRootSignatureTemplateInfo> GetRootSignatureTemplateInfo() const override;
 
         /** Binding number assigned to a quota type; UINT32_MAX when the type is absent. */
         uint32_t GetBinding(RHIDescriptorQuotaType Type) const

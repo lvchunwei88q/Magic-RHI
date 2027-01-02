@@ -1,9 +1,11 @@
 #include "DescriptorHeapVulkan.h"
+#include "RootSignatureVulkan.h"
 
 #include "CoreMinimal.h"
 #include "StateConversionVulkan.h"
 
 #include <array>
+#include <memory>
 #include <string>
 
 namespace RHI
@@ -250,6 +252,14 @@ namespace RHI
                 m_SetLayout = VK_NULL_HANDLE;
             }
         }
+    }
+
+    std::unique_ptr<RHIRootSignatureTemplateInfo> DescriptorHeapVulkan::GetRootSignatureTemplateInfo() const
+    {
+        auto templateInfo = std::make_unique<RHIRootSignatureTemplateInfoVulkan>();
+        templateInfo->QuotaCounts = m_CountByType;
+        templateInfo->SetLayout = m_SetLayout;
+        return templateInfo;
     }
 
     bool DescriptorHeapVulkan::ValidateSlot(const RHIDescriptorSlot& Slot,

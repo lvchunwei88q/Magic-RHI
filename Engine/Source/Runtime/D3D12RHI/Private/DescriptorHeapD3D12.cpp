@@ -1,8 +1,10 @@
 #include "DescriptorHeapD3D12.h"
+#include "RootSignatureD3D12.h"
 
 #include <CoreMinimal.h>
 #include "FormatD3D12.h"
 
+#include <memory>
 #include <string>
 
 namespace RHI
@@ -384,6 +386,20 @@ namespace RHI
     }
 
     DescriptorHeapD3D12::~DescriptorHeapD3D12() = default;
+
+    std::unique_ptr<RHIRootSignatureTemplateInfo> DescriptorHeapD3D12::GetRootSignatureTemplateInfo() const
+    {
+        auto templateInfo = std::make_unique<RHIRootSignatureTemplateInfoD3D12>();
+        for (const DescriptorPoolSize& poolSize : GetPoolSizes())
+        {
+            const uint32_t typeIndex = static_cast<uint32_t>(poolSize.Type);
+            if (typeIndex < static_cast<uint32_t>(RHIDescriptorQuotaType::Count))
+            {
+                templateInfo->QuotaCounts[typeIndex] += poolSize.DescriptorCount;
+            }
+        }
+        return templateInfo;
+    }
 
     DescriptorRegionD3D12 DescriptorHeapD3D12::GetRegion(RHIDescriptorQuotaType Type) const
     {

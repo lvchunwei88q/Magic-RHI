@@ -7,6 +7,13 @@
 
 namespace RHI
 {
+    // D3D12 root signature template info: only needs the descriptor heap's per-type quota counts.
+    struct RHIRootSignatureTemplateInfoD3D12 final : RHIRootSignatureTemplateInfo
+    {
+        // Physical capacity of each descriptor quota type in the heap, indexed by RHIDescriptorQuotaType.
+        RHIRootSignatureQuotaCounts QuotaCounts{};
+    };
+
     // D3D12 root signature object that directly owns ID3D12RootSignature.
     class RHIRootSignatureD3D12 final : public RHIRootSignature
     {
@@ -14,7 +21,7 @@ namespace RHI
         RHIRootSignatureD3D12() = default;
         ~RHIRootSignatureD3D12() override;
 
-        bool Initialize(Device* device, const RootSignatureDesc& desc, RHIDescriptorHeap* pDescriptorHeap) override;
+        bool Initialize(Device* device, const RootSignatureDesc& desc, const RHIRootSignatureTemplateInfo* pTemplateInfo) override;
         void Shutdown() override;
         bool IsValid() const override;
 
